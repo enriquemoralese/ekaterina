@@ -1,0 +1,37 @@
+# Estándar de calidad de Enrique: reglas de Ruff que atrapan bugs, huecos de seguridad y desperdicio.
+# Ninguna regla de estilo. Si una regla da falsos positivos, se ajusta aquí (el estándar), no repo por repo.
+# Se copia como ruff.toml en la raíz de cada repo (ver ESTANDAR.md). Lo propio del repo va al final, en la sección marcada.
+# Código de terceros o vendorizado que el repo no debe tocar: agrégalo aquí.
+extend-exclude = []
+
+[lint]
+select = [
+    "F",      # Pyflakes: nombres indefinidos, imports sin usar, llaves duplicadas (F601)
+    "E9",     # errores de sintaxis
+    "B",      # bugbear: argumentos mutables, closures en bucles, zip sin strict...
+    "PLE",    # errores de Pylint
+    "BLE",    # except Exception sin volver a lanzar ni registrar
+    "PERF",   # desperdicio en bucles
+    "ASYNC",  # llamadas bloqueantes dentro de async
+    "SIM115", # archivos abiertos sin with
+    "PLW1510",# subprocess.run sin check
+    # Seguridad (bandit), solo las de alta señal:
+    "S102", "S307",           # exec, eval
+    "S113",                   # peticiones HTTP sin timeout
+    "S301", "S506",           # pickle, yaml.load inseguros
+    "S306", "S108",           # archivos temporales inseguros
+    "S324",                   # hash débil (md5, sha1) para seguridad
+    "S501",                   # verify=False
+    "S602", "S604", "S605",   # shell=True / comandos por shell
+    "S608",                   # SQL armado con cadenas
+]
+ignore = [
+    "B008",   # Depends()/Form() en firmas de FastAPI: patrón del framework
+]
+
+[lint.per-file-ignores]
+"tests/**" = [
+    "F811",   # las fixtures de pytest se "redefinen" como argumentos
+    "S108",   # rutas temporales ficticias
+    "S608",   # SQL de prueba armado a mano
+]

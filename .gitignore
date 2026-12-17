@@ -1,0 +1,9 @@
+samples/
+listening/**/*.wav
+listening/**/*.flac
+references/
+build/
+external/
+.venv/
+__pycache__/
+.DS_Store

@@ -1,0 +1,9 @@
+[lint]
+python = "uvx ruff@0.17.7 check --no-cache --quiet ."
+
+[comentarios]
+excluir = ["external/**", "build/**"]
+
+[verificacion]
+excluir = [".claude/hooks/calidad/**"]
+sensibles = []
