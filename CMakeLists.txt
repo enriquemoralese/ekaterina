@@ -11,29 +11,30 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(EKATERINA_JUCE_VERSION "8.0.18")
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/JUCE/CMakeLists.txt")
-    message(FATAL_ERROR "Falta JUCE: git clone --depth 1 --branch 8.0.18-security https://github.com/juce-framework/JUCE.git external/JUCE")
+    message(FATAL_ERROR "JUCE missing: git clone --depth 1 --branch 8.0.18-security https://github.com/juce-framework/JUCE.git external/JUCE")
 endif()
-file(STRINGS "${CMAKE_SOURCE_DIR}/external/JUCE/CMakeLists.txt" EKATERINA_LINEA_JUCE REGEX "^project\\(JUCE VERSION")
-string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" EKATERINA_JUCE_ENCONTRADA "${EKATERINA_LINEA_JUCE}")
-if(NOT EKATERINA_JUCE_ENCONTRADA VERSION_EQUAL EKATERINA_JUCE_VERSION)
-    message(FATAL_ERROR "JUCE ${EKATERINA_JUCE_ENCONTRADA} no es la versión fijada ${EKATERINA_JUCE_VERSION}")
+file(STRINGS "${CMAKE_SOURCE_DIR}/external/JUCE/CMakeLists.txt" EKATERINA_JUCE_LINE REGEX "^project\\(JUCE VERSION")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" EKATERINA_JUCE_FOUND "${EKATERINA_JUCE_LINE}")
+if(NOT EKATERINA_JUCE_FOUND VERSION_EQUAL EKATERINA_JUCE_VERSION)
+    message(FATAL_ERROR "JUCE ${EKATERINA_JUCE_FOUND} is not the pinned version ${EKATERINA_JUCE_VERSION}")
 endif()
 add_subdirectory(external/JUCE)
 
-set(EKATERINA_AVISOS -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -Wno-float-conversion -Wno-implicit-int-float-conversion -Werror)
+set(EKATERINA_WARNINGS -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion -Wno-float-conversion -Wno-implicit-int-float-conversion -Werror)
 
-add_library(ekaterina_motor STATIC
-    engine/Motor.cpp)
-target_include_directories(ekaterina_motor PUBLIC engine)
-target_compile_options(ekaterina_motor PRIVATE ${EKATERINA_AVISOS})
+add_library(ekaterina_engine STATIC
+    engine/Engine.cpp
+    engine/Reverb.cpp)
+target_include_directories(ekaterina_engine PUBLIC engine)
+target_compile_options(ekaterina_engine PRIVATE ${EKATERINA_WARNINGS} -O3)
 
-add_library(ekaterina_carga INTERFACE)
-target_sources(ekaterina_carga INTERFACE ${CMAKE_SOURCE_DIR}/engine/carga/Cargador.cpp)
-target_link_libraries(ekaterina_carga INTERFACE ekaterina_motor juce::juce_audio_formats juce::juce_cryptography)
+add_library(ekaterina_loading INTERFACE)
+target_sources(ekaterina_loading INTERFACE ${CMAKE_SOURCE_DIR}/engine/loading/SampleLoader.cpp)
+target_link_libraries(ekaterina_loading INTERFACE ekaterina_engine juce::juce_audio_formats juce::juce_cryptography)
 
 add_subdirectory(plugin)
 add_subdirectory(render)
-add_subdirectory(tools/captura)
+add_subdirectory(tools/capture)
 
 enable_testing()
-add_subdirectory(tests/motor)
+add_subdirectory(tests/engine)

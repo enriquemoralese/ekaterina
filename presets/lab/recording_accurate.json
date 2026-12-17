@@ -1,0 +1,32 @@
+{
+ "name": "Lab B: recording (accurate)",
+ "samples": "accurate_mono/map.json",
+ "parameters": {},
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 30,
+   "lowShelfHz": 180,
+   "lowShelfDb": 2,
+   "highShelfHz": 4500,
+   "highShelfDb": -4
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 3.8,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0.35
+  }
+ }
+}

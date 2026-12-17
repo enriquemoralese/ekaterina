@@ -1,0 +1,185 @@
+{
+ "round": "round-01",
+ "intro": "Phase 2, soft piano. Every version in a clip is matched to the same loudness (-20 LUFS; the beat sits at the same level in every version). Labels are shuffled per test. Score each version 1 to 10, write notes, then reveal.",
+ "tests": [
+  {
+   "id": "piano",
+   "title": "1. Soft piano: three ways to build it",
+   "question": "Which one is closest to intimate, felt, glassy and dreamy, with no bright classical piano and no cheap synth?",
+   "candidates": [
+    {
+     "name": "A: synthesized only",
+     "preset": "presets/lab/synth.json",
+     "samples_folder": "",
+     "sample_format": "int16"
+    },
+    {
+     "name": "B: recording only (Noct, shaped)",
+     "preset": "presets/lab/recording_noct.json",
+     "samples_folder": "noct_mono",
+     "sample_format": "int16"
+    },
+    {
+     "name": "C: recording body + synthesized halo, glass and air",
+     "preset": "presets/lab/hybrid.json",
+     "samples_folder": "noct_mono",
+     "sample_format": "int16"
+    }
+   ],
+   "clips": [
+    {
+     "id": "soft",
+     "title": "Single notes, soft",
+     "midi": "soft"
+    },
+    {
+     "id": "medium",
+     "title": "Single notes, medium",
+     "midi": "medium"
+    },
+    {
+     "id": "hard",
+     "title": "Single notes, hard",
+     "midi": "hard"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    },
+    {
+     "id": "melody808",
+     "title": "Melody over an 808 beat",
+     "midi": "melody",
+     "with_beat": true
+    },
+    {
+     "id": "chordsdry",
+     "title": "Chords, dry (no effects)",
+     "midi": "chords",
+     "dry": true
+    },
+    {
+     "id": "melodydry",
+     "title": "Melody, dry (no effects)",
+     "midi": "melody",
+     "dry": true
+    }
+   ]
+  },
+  {
+   "id": "source",
+   "title": "2. Which recording for the body",
+   "question": "Same shaping on all three; only the recorded piano changes. Which body do you prefer?",
+   "notes": [
+    "Pleyel Felt's licence forbids using its samples inside another sampler; if it wins, I would ask its author for written permission before it goes into Ekaterina."
+   ],
+   "candidates": [
+    {
+     "name": "Accurate-Salamander, soft layers",
+     "preset": "presets/lab/recording_accurate.json",
+     "samples_folder": "accurate_mono",
+     "sample_format": "int16"
+    },
+    {
+     "name": "Noct-Salamander, soft layers",
+     "preset": "presets/lab/recording_noct.json",
+     "samples_folder": "noct_mono",
+     "sample_format": "int16"
+    },
+    {
+     "name": "Pleyel Felt (real felt upright)",
+     "preset": "presets/lab/recording_pleyel.json",
+     "samples_folder": "pleyel_mono",
+     "sample_format": "int16"
+    }
+   ],
+   "clips": [
+    {
+     "id": "medium",
+     "title": "Single notes, medium",
+     "midi": "medium"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    }
+   ]
+  },
+  {
+   "id": "stereo",
+   "title": "3. Stereo: fixing the phase problem",
+   "question": "Which image feels more intimate and real? Neither loses more than 3 dB on any note in mono.",
+   "candidates": [
+    {
+     "name": "A: best channel per note + our own width (half the RAM)",
+     "preset": "presets/lab/recording_noct.json",
+     "samples_folder": "noct_mono",
+     "sample_format": "int16"
+    },
+    {
+     "name": "B: phase-aligned channels, mono lows, natural stereo up high",
+     "preset": "presets/lab/stereo_aligned.json",
+     "samples_folder": "noct_aligned",
+     "sample_format": "int16"
+    }
+   ],
+   "clips": [
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    }
+   ]
+  },
+  {
+   "id": "bits",
+   "title": "4. Sample memory format",
+   "question": "Can you hear any difference? Listen to the quiet tails.",
+   "candidates": [
+    {
+     "name": "16-bit in RAM (normalised per sample, dithered)",
+     "preset": "presets/lab/recording_noct.json",
+     "samples_folder": "noct_mono",
+     "sample_format": "int16"
+    },
+    {
+     "name": "32-bit float in RAM from 24-bit files (reference)",
+     "preset": "presets/lab/recording_noct_24bit.json",
+     "samples_folder": "noct_mono24",
+     "sample_format": "float32"
+    }
+   ],
+   "clips": [
+    {
+     "id": "softdry",
+     "title": "Soft notes, dry",
+     "midi": "soft",
+     "dry": true
+    },
+    {
+     "id": "chordsdry",
+     "title": "Chords, dry (no effects)",
+     "midi": "chords",
+     "dry": true
+    }
+   ]
+  }
+ ]
+}

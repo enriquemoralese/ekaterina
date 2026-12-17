@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ekaterina listening kit</title>
+<style>
+  :root { --bg: #0f1113; --panel: #171a1d; --line: #2a2e33; --text: #e3e5e8; --dim: #8b9198; --accent: #c8b089; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 4px; }
+  p { margin: 6px 0; }
+  .dim { color: var(--dim); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 22px 0; }
+  .clip { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .clip .title { width: 230px; }
+  button { background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
+  .score { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .score select { width: 100%; margin-top: 4px; background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; }
+  textarea { width: 100%; min-height: 70px; margin-top: 12px; background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+  .reveal { margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .bar { position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 2; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ekaterina listening kit</h1>
+  <p class="dim" id="intro"></p>
+  <div class="bar">
+    <button id="stop">Stop</button>
+    <span class="dim">Keys: <kbd>1</kbd>–<kbd>4</kbd> switch version in the clip that is playing, <kbd>space</kbd> stop. Switching keeps the position.</span>
+    <span style="flex:1"></span>
+    <button id="copy">Copy my feedback</button>
+  </div>
+  <div id="tests"></div>
+</main>
+<script>
+const KIT = __KIT__;
+const store = JSON.parse(localStorage.getItem("ekaterina-" + KIT.round) || "{}");
+const save = () => localStorage.setItem("ekaterina-" + KIT.round, JSON.stringify(store));
+let playing = null;
+
+function stopAll() {
+  if (!playing) return;
+  playing.audios.forEach(a => a.pause());
+  playing.buttons.forEach(b => b.classList.remove("on"));
+  playing = null;
+}
+
+function select(clipState, label) {
+  const index = clipState.labels.indexOf(label);
+  if (index < 0) return;
+  if (playing !== clipState) {
+    stopAll();
+    const t = 0;
+    clipState.audios.forEach(a => { a.currentTime = t; a.muted = true; });
+    clipState.audios.forEach(a => a.play());
+    playing = clipState;
+  }
+  const lead = clipState.audios.find(a => !a.muted) || clipState.audios[0];
+  const position = lead.currentTime;
+  clipState.audios.forEach((a, i) => {
+    if (Math.abs(a.currentTime - position) > 0.03) a.currentTime = position;
+    a.muted = i !== index;
+  });
+  clipState.buttons.forEach((b, i) => b.classList.toggle("on", i === index));
+}
+
+function render() {
+  document.getElementById("intro").textContent = KIT.intro;
+  const root = document.getElementById("tests");
+  KIT.tests.forEach(test => {
+    store[test.id] = store[test.id] || { scores: {}, notes: "", same: false, revealed: false };
+    const s = store[test.id];
+    const section = document.createElement("section");
+    section.innerHTML = `<h2>${test.title}</h2><p>${test.question}</p>` + test.notes.map(n => `<p class="dim">${n}</p>`).join("");
+    test.clips.forEach(clip => {
+      const row = document.createElement("div");
+      row.className = "clip";
+      row.innerHTML = `<div class="title">${clip.title}</div>`;
+      const state = { labels: test.labels, audios: [], buttons: [] };
+      test.labels.forEach(label => {
+        const audio = new Audio(clip.files[label]);
+        audio.preload = "auto";
+        audio.addEventListener("ended", () => { if (playing === state) stopAll(); });
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.onclick = () => (playing === state && button.classList.contains("on")) ? stopAll() : select(state, label);
+        state.audios.push(audio);
+        state.buttons.push(button);
+        row.appendChild(button);
+      });
+      row.state = state;
+      section.appendChild(row);
+    });
+    const scores = document.createElement("div");
+    scores.className = "scores";
+    test.labels.forEach(label => {
+      const box = document.createElement("div");
+      box.className = "score";
+      const options = ['<option value="">score 1 to 10</option>'].concat([...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`));
+      box.innerHTML = `<b>${label}</b><select>${options.join("")}</select>`;
+      const sel = box.querySelector("select");
+      sel.value = s.scores[label] || "";
+      sel.onchange = () => { s.scores[label] = sel.value; save(); update(); };
+      scores.appendChild(box);
+    });
+    section.appendChild(scores);
+    const same = document.createElement("label");
+    same.innerHTML = `<p><input type="checkbox"> I hear no difference</p>`;
+    const box = same.querySelector("input");
+    box.checked = s.same;
+    box.onchange = () => { s.same = box.checked; save(); update(); };
+    section.appendChild(same);
+    const notes = document.createElement("textarea");
+    notes.placeholder = "Notes: what you like, what bothers you, where in the clip";
+    notes.value = s.notes;
+    notes.oninput = () => { s.notes = notes.value; save(); };
+    section.appendChild(notes);
+    const reveal = document.createElement("div");
+    reveal.className = "reveal";
+    const button = document.createElement("button");
+    button.textContent = "Reveal which is which";
+    const result = document.createElement("div");
+    button.onclick = () => { s.revealed = true; save(); update(); };
+    reveal.appendChild(button);
+    reveal.appendChild(result);
+    section.appendChild(reveal);
+    root.appendChild(section);
+
+    function update() {
+      const voted = s.same || test.labels.every(l => s.scores[l]);
+      button.disabled = !voted || s.revealed;
+      button.title = voted ? "" : "Score every version (or tick no difference) first";
+      if (s.revealed) {
+        const secret = JSON.parse(atob(test.reveal));
+        result.innerHTML = `<table><tr><th></th><th>Version</th><th>Your score</th><th>Install MB</th><th>RAM MB</th><th>CPU playing %</th><th>CPU silence %</th><th>Load s</th></tr>` +
+          test.labels.map(l => { const m = secret[l]; return `<tr><td><b>${l}</b></td><td>${m.name}</td><td>${s.scores[l] || "-"}</td><td>${m.install_mb}</td><td>${m.ram_mb}</td><td>${m.cpu_playing_percent}</td><td>${m.cpu_silence_percent ?? "-"}</td><td>${m.load_seconds}</td></tr>`; }).join("") + `</table>`;
+      }
+    }
+    update();
+  });
+}
+
+function feedback() {
+  const lines = [`Ekaterina listening ${KIT.round}`];
+  KIT.tests.forEach(test => {
+    const s = store[test.id] || { scores: {} };
+    lines.push("", `## ${test.title}`);
+    const secret = s.revealed ? JSON.parse(atob(test.reveal)) : null;
+    test.labels.forEach(l => lines.push(`- ${l}${secret ? " (" + secret[l].name + ")" : ""}: ${s.scores[l] || "no score"}`));
+    if (s.same) lines.push("- I hear no difference");
+    if (s.notes) lines.push(`- Notes: ${s.notes}`);
+    if (!secret) lines.push("- Not revealed yet");
+  });
+  return lines.join("\n");
+}
+
+document.getElementById("stop").onclick = stopAll;
+document.getElementById("copy").onclick = async () => {
+  const text = feedback();
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  document.getElementById("copy").textContent = "Copied";
+  setTimeout(() => document.getElementById("copy").textContent = "Copy my feedback", 1500);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); stopAll(); }
+  const n = parseInt(e.key, 10);
+  if (playing && n >= 1 && n <= playing.labels.length) select(playing, playing.labels[n - 1]);
+});
+render();
+</script>
+</body>
+</html>

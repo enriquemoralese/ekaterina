@@ -1,5 +1,5 @@
-#include "Motor.h"
-#include "carga/Cargador.h"
+#include "Engine.h"
+#include "loading/SampleLoader.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -10,195 +10,203 @@
 
 namespace
 {
-struct Opciones
+struct Options
 {
     juce::File preset;
     juce::File midi;
-    juce::File salida;
-    juce::File muestras = ekaterina::carpetaMuestrasInstaladas();
-    double fs = 48000.0;
-    int bloque = 256;
-    double colaMaxima = 40.0;
+    juce::File output;
+    juce::File samples = ekaterina::installedDataFolder().getChildFile ("Samples");
+    double rate = 48000.0;
+    int block = 256;
+    double maxTail = 40.0;
+    bool dry = false;
+    ekaterina::SampleFormat format = ekaterina::SampleFormat::int16;
 };
 
-int fallar (const juce::String& mensaje)
+int fail (const juce::String& message)
 {
-    std::cerr << "error: " << mensaje << std::endl;
+    std::cerr << "error: " << message << std::endl;
     return 1;
 }
 
-juce::File rutaArgumento (const juce::String& texto)
+juce::File argumentPath (const juce::String& text)
 {
-    return juce::File::getCurrentWorkingDirectory().getChildFile (texto);
+    return juce::File::getCurrentWorkingDirectory().getChildFile (text);
 }
 
-bool leerOpciones (const juce::StringArray& args, Opciones& o, juce::String& error)
+bool readOptions (const juce::StringArray& args, Options& o, juce::String& error)
 {
     for (int i = 1; i < args.size(); ++i)
     {
-        const auto& clave = args[i];
+        const auto& key = args[i];
+        if (key == "--dry")
+        {
+            o.dry = true;
+            continue;
+        }
         if (i + 1 >= args.size())
         {
-            error = "falta el valor de " + clave;
+            error = "missing value for " + key;
             return false;
         }
-        const auto valor = args[++i];
-        if (clave == "--preset") o.preset = rutaArgumento (valor);
-        else if (clave == "--midi") o.midi = rutaArgumento (valor);
-        else if (clave == "--salida") o.salida = rutaArgumento (valor);
-        else if (clave == "--muestras") o.muestras = rutaArgumento (valor);
-        else if (clave == "--fs") o.fs = valor.getDoubleValue();
-        else if (clave == "--bloque") o.bloque = valor.getIntValue();
+        const auto value = args[++i];
+        if (key == "--preset") o.preset = argumentPath (value);
+        else if (key == "--midi") o.midi = argumentPath (value);
+        else if (key == "--out") o.output = argumentPath (value);
+        else if (key == "--samples") o.samples = argumentPath (value);
+        else if (key == "--rate") o.rate = value.getDoubleValue();
+        else if (key == "--block") o.block = value.getIntValue();
+        else if (key == "--sample-format")
+        {
+            if (value == "int16") o.format = ekaterina::SampleFormat::int16;
+            else if (value == "float32") o.format = ekaterina::SampleFormat::float32;
+            else
+            {
+                error = "sample format must be int16 or float32";
+                return false;
+            }
+        }
         else
         {
-            error = ekaterina::texto ("opción desconocida ") + clave;
+            error = "unknown option " + key;
             return false;
         }
     }
-    if (o.preset == juce::File() || o.midi == juce::File() || o.salida == juce::File())
+    if (o.preset == juce::File() || o.midi == juce::File() || o.output == juce::File())
     {
-        error = "uso: ekaterina-render --preset p.json --midi m.mid --salida s.wav [--muestras dir] [--fs 48000] [--bloque 256]";
+        error = "usage: ekaterina-render --preset p.json --midi m.mid --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
         return false;
     }
-    if (o.fs < 8000.0 || o.fs > 384000.0 || o.bloque < 1 || o.bloque > 8192)
+    if (o.rate < 8000.0 || o.rate > 384000.0 || o.block < 1 || o.block > 8192)
     {
-        error = "frecuencia o bloque fuera de rango";
+        error = "sample rate or block size out of range";
         return false;
     }
     return true;
 }
 
-std::vector<ekaterina::EventoMidi> leerEventos (const juce::File& archivo, double fs, juce::String& error)
+std::vector<ekaterina::MidiEvent> readEvents (const juce::File& file, double rate, juce::String& error)
 {
-    std::vector<ekaterina::EventoMidi> eventos;
-    juce::FileInputStream flujo (archivo);
+    std::vector<ekaterina::MidiEvent> events;
+    juce::FileInputStream stream (file);
     juce::MidiFile midi;
-    if (! flujo.openedOk() || ! midi.readFrom (flujo))
+    if (! stream.openedOk() || ! midi.readFrom (stream))
     {
-        error = "no se pudo leer el MIDI: " + archivo.getFullPathName();
-        return eventos;
+        error = "could not read the MIDI file: " + file.getFullPathName();
+        return events;
     }
     midi.convertTimestampTicksToSeconds();
-    juce::MidiMessageSequence todo;
+    juce::MidiMessageSequence all;
     for (int t = 0; t < midi.getNumTracks(); ++t)
-        todo.addSequence (*midi.getTrack (t), 0.0);
-    todo.sort();
-    for (const auto* h : todo)
+        all.addSequence (*midi.getTrack (t), 0.0);
+    all.sort();
+    for (const auto* h : all)
     {
         const auto& m = h->message;
         if (m.getRawDataSize() < 1 || m.getRawDataSize() > 3 || m.isSysEx() || m.isMetaEvent())
             continue;
         const auto* d = m.getRawData();
-        ekaterina::EventoMidi e;
-        e.muestra = int (std::llround (m.getTimeStamp() * fs));
-        e.estado = d[0];
-        e.dato1 = m.getRawDataSize() > 1 ? d[1] : 0;
-        e.dato2 = m.getRawDataSize() > 2 ? d[2] : 0;
-        eventos.push_back (e);
+        ekaterina::MidiEvent e;
+        e.sample = int (std::llround (m.getTimeStamp() * rate));
+        e.status = d[0];
+        e.data1 = m.getRawDataSize() > 1 ? d[1] : 0;
+        e.data2 = m.getRawDataSize() > 2 ? d[2] : 0;
+        events.push_back (e);
     }
-    return eventos;
+    return events;
 }
 }
 
 int main (int argc, char* argv[])
 {
     juce::StringArray args (argv, argc);
-    Opciones o;
+    Options o;
     juce::String error;
-    if (! leerOpciones (args, o, error))
-        return fallar (error);
+    if (! readOptions (args, o, error))
+        return fail (error);
 
-    const auto preset = juce::JSON::parse (o.preset.loadFileAsString());
-    if (! preset.isObject())
-        return fallar (ekaterina::texto ("preset inválido: ") + o.preset.getFullPathName());
+    const auto loadStart = std::chrono::steady_clock::now();
+    auto loaded = ekaterina::loadPreset (o.preset, o.samples, o.format);
+    const double loadSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - loadStart).count();
+    if (loaded.program == nullptr)
+        return fail (loaded.error);
 
-    const auto mapa = o.muestras.getChildFile (preset["muestras"].toString());
-    const auto inicioCarga = std::chrono::steady_clock::now();
-    auto carga = ekaterina::cargarMapa (mapa);
-    const double segundosCarga = std::chrono::duration<double> (std::chrono::steady_clock::now() - inicioCarga).count();
-    if (carga.juego == nullptr)
-        return fallar (carga.error);
-
-    auto eventos = leerEventos (o.midi, o.fs, error);
+    auto events = readEvents (o.midi, o.rate, error);
     if (error.isNotEmpty())
-        return fallar (error);
+        return fail (error);
 
-    ekaterina::Motor motor;
-    if (const auto* parametros = preset["parametros"].getDynamicObject())
+    ekaterina::Engine engine;
+    for (const auto& [id, value] : loaded.parameters)
+        ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
+    engine.prepare (o.rate);
+    engine.setEffectsBypassed (o.dry);
+    engine.publishProgram (loaded.program.get());
+
+    const int lastEvent = events.empty() ? 0 : events.back().sample;
+    const int maximum = lastEvent + int (o.maxTail * o.rate);
+    const int silenceNeeded = int (2.0 * o.rate);
+    std::vector<float> left;
+    std::vector<float> right;
+    std::vector<float> blockLeft (size_t (o.block));
+    std::vector<float> blockRight (size_t (o.block));
+    std::vector<ekaterina::MidiEvent> inBlock;
+    inBlock.reserve (events.size());
+
+    size_t next = 0;
+    int silence = 0;
+    double processSeconds = 0.0;
+    double idleSeconds = 0.0;
+    int idleSamples = 0;
+    for (int start = 0; start < maximum; start += o.block)
     {
-        for (const auto& p : parametros->getProperties())
+        inBlock.clear();
+        while (next < events.size() && events[next].sample < start + o.block)
         {
-            const auto id = p.name.toString().toStdString();
-            auto* destino = ekaterina::parametroPorId (motor.parametros, id);
-            if (destino == nullptr)
-                return fallar (ekaterina::texto ("parámetro desconocido en el preset: ") + p.name.toString());
-            const auto valor = float (double (p.value));
-            for (const auto& d : ekaterina::descripcionesParametros)
-                if (id == d.id && ! (valor >= d.rango.minimo && valor <= d.rango.maximo))
-                    return fallar (ekaterina::texto ("parámetro fuera de rango en el preset: ") + p.name.toString());
-            destino->store (valor);
-        }
-    }
-    motor.preparar (o.fs);
-    motor.publicarMuestras (carga.juego.get());
-
-    const int ultimoEvento = eventos.empty() ? 0 : eventos.back().muestra;
-    const int maximo = ultimoEvento + int (o.colaMaxima * o.fs);
-    const int silencioNecesario = int (2.0 * o.fs);
-    std::vector<float> izq;
-    std::vector<float> der;
-    std::vector<float> bloqueIzq (size_t (o.bloque));
-    std::vector<float> bloqueDer (size_t (o.bloque));
-    std::vector<ekaterina::EventoMidi> enBloque;
-    enBloque.reserve (eventos.size());
-
-    size_t siguiente = 0;
-    int silencio = 0;
-    double segundosProceso = 0.0;
-    for (int inicio = 0; inicio < maximo; inicio += o.bloque)
-    {
-        enBloque.clear();
-        while (siguiente < eventos.size() && eventos[siguiente].muestra < inicio + o.bloque)
-        {
-            auto e = eventos[siguiente++];
-            e.muestra -= inicio;
-            enBloque.push_back (e);
+            auto e = events[next++];
+            e.sample -= start;
+            inBlock.push_back (e);
         }
         const auto t0 = std::chrono::steady_clock::now();
-        motor.procesar (bloqueIzq.data(), bloqueDer.data(), o.bloque, enBloque.data(), int (enBloque.size()));
-        segundosProceso += std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-        float picoBloque = 0.0f;
-        for (int i = 0; i < o.bloque; ++i)
-            picoBloque = std::max ({ picoBloque, std::abs (bloqueIzq[size_t (i)]), std::abs (bloqueDer[size_t (i)]) });
-        izq.insert (izq.end(), bloqueIzq.begin(), bloqueIzq.end());
-        der.insert (der.end(), bloqueDer.begin(), bloqueDer.end());
-        silencio = picoBloque < 1.0e-5f ? silencio + o.bloque : 0;
-        if (inicio > ultimoEvento && silencio >= silencioNecesario)
+        engine.process (blockLeft.data(), blockRight.data(), o.block, inBlock.data(), int (inBlock.size()));
+        const double spent = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        processSeconds += spent;
+        if (engine.isIdle())
+        {
+            idleSeconds += spent;
+            idleSamples += o.block;
+        }
+        float blockPeak = 0.0f;
+        for (int i = 0; i < o.block; ++i)
+            blockPeak = std::max ({ blockPeak, std::abs (blockLeft[size_t (i)]), std::abs (blockRight[size_t (i)]) });
+        left.insert (left.end(), blockLeft.begin(), blockLeft.end());
+        right.insert (right.end(), blockRight.begin(), blockRight.end());
+        silence = blockPeak < 1.0e-5f ? silence + o.block : 0;
+        if (start > lastEvent && silence >= silenceNeeded)
             break;
     }
 
-    const auto total = int (izq.size()) - std::max (0, silencio - int (0.5 * o.fs));
+    const auto total = int (left.size()) - std::max (0, silence - int (0.5 * o.rate));
     juce::AudioBuffer<float> buffer (2, total);
-    buffer.copyFrom (0, 0, izq.data(), total);
-    buffer.copyFrom (1, 0, der.data(), total);
+    buffer.copyFrom (0, 0, left.data(), total);
+    buffer.copyFrom (1, 0, right.data(), total);
 
-    o.salida.getParentDirectory().createDirectory();
-    o.salida.deleteFile();
+    o.output.getParentDirectory().createDirectory();
+    o.output.deleteFile();
     juce::WavAudioFormat wav;
-    std::unique_ptr<juce::OutputStream> flujo = std::make_unique<juce::FileOutputStream> (o.salida);
-    auto escritor = wav.createWriterFor (flujo, juce::AudioFormatWriterOptions {}
-                                                    .withSampleRate (o.fs)
-                                                    .withNumChannels (2)
-                                                    .withBitsPerSample (24));
-    if (escritor == nullptr || ! escritor->writeFromAudioSampleBuffer (buffer, 0, total))
-        return fallar ("no se pudo escribir " + o.salida.getFullPathName());
-    escritor.reset();
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (o.output);
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (o.rate).withNumChannels (2).withBitsPerSample (24));
+    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (buffer, 0, total))
+        return fail ("could not write " + o.output.getFullPathName());
+    writer.reset();
 
-    const double segundosAudio = total / o.fs;
-    std::cout << "{\"salida\": \"" << o.salida.getFullPathName() << "\", \"segundos\": " << segundosAudio
-              << ", \"pico_dbfs\": " << juce::Decibels::gainToDecibels (buffer.getMagnitude (0, total), -200.0f)
-              << ", \"carga_cpu_1_nucleo\": " << segundosProceso / std::max (segundosAudio, 1e-9)
-              << ", \"ram_muestras_mb\": " << double (carga.juego->bytes()) / 1.0e6
-              << ", \"segundos_carga\": " << segundosCarga << "}" << std::endl;
+    const double audioSeconds = total / o.rate;
+    const double renderedSeconds = double (left.size()) / o.rate;
+    const double idleAudioSeconds = idleSamples / o.rate;
+    std::cout << "{\"out\": \"" << o.output.getFullPathName() << "\", \"seconds\": " << audioSeconds
+              << ", \"peak_dbfs\": " << juce::Decibels::gainToDecibels (buffer.getMagnitude (0, total), -200.0f)
+              << ", \"cpu_one_core\": " << (processSeconds - idleSeconds) / std::max (renderedSeconds - idleAudioSeconds, 1e-9)
+              << ", \"cpu_silence_one_core\": " << (idleAudioSeconds > 0.1 ? idleSeconds / idleAudioSeconds : -1.0)
+              << ", \"ram_samples_mb\": " << double (loaded.samples != nullptr ? loaded.samples->bytes() : 0) / 1.0e6
+              << ", \"load_seconds\": " << loadSeconds << "}" << std::endl;
     return 0;
 }

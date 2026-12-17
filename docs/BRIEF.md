@@ -1,6 +1,6 @@
 # NEBLINA: build brief
 
-(Copia del brief original de Enrique, 16/12/2026. Es la fuente de verdad del alcance. El nombre definitivo es **Ekaterina**; "Neblina" fue el nombre de trabajo.)
+(Copy of the original brief, 16/12/2026. Its scope still holds where `docs/DIRECTION.md` (17/12/2026) does not override it; DIRECTION.md wins on any conflict. The final name is **Ekaterina**; "Neblina" was the working name.)
 
 You are the lead audio DSP engineer, sound designer and UI designer on this project. Build me a software instrument (VST3 + AU) for FL Studio on my Mac. "Neblina" is a working name. Ask me once, in Phase 0, if I want another one, because changing it later breaks saved FL projects.
 

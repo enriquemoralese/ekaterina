@@ -1,80 +1,59 @@
-# Plan y arquitectura (Fase 0, 16/12/2026)
+# Plan and architecture
 
-## 1. Herramientas en la Mac (medido)
-| Cosa | Estado |
+Written in Phase 0 (16/12/2026), updated for the hybrid direction (17/12/2026, `docs/DIRECTION.md`).
+
+## 1. Tools on the Mac (measured in Phase 0)
+| Item | State |
 |---|---|
-| Chip y RAM | M3 Pro, 18 GB según el sistema (el brief dice 16; no cambia nada) |
-| macOS | 27.2.1 |
-| Disco libre | 335 GB |
-| Compilador | Apple clang 17 (Command Line Tools). Sin Xcode completo |
-| CMake, Ninja | No instalados |
-| pluginval | No instalado. Última versión: v1.0.4 (zip de 9 MB) |
-| auval | Presente (`/usr/bin/auval`) |
-| clang-tidy / clang-format | No instalados |
-| Python | 3.15 del sistema; entorno del proyecto en `.venv` con Python 3.12, numpy, scipy, soundfile |
-| JUCE | Última: 9.0.7 (7/12/2026). Rama 8: 8.0.18-security (misma fecha) |
+| Chip and RAM | M3 Pro, 18 GB |
+| Compiler | Apple clang 17 (Command Line Tools), no full Xcode |
+| CMake, Ninja, pluginval | Installed in Phase 0 (pluginval in `tools/bin/`) |
+| auval | `/usr/bin/auval` |
+| clang-tidy | Not installed; ask if the audio thread needs it |
+| Python | `.venv` with Python 3.12, numpy, scipy, soundfile, pytest |
+| JUCE | 8.0.18-security, pinned |
 
-Xcode completo no hace falta para compilar VST3, AU y Standalone universales ni para firmar: basta Command Line Tools. Lo confirmo en la Fase 1 con el primer build. Xcode sí trae Instruments, útil para medir CPU y asignaciones en la Fase 6; se puede decidir entonces.
+## 2. Sources (measured)
+Detail and licences in `SOURCES.md`.
+- **Salamander family (Yamaha C5 grand, CC BY 3.0).** 48 kHz / 24-bit, 16 layers, a root every minor third. Clean (noise -72 to -95 dBFS). Uncorrected tuning (stretch of a grand). Partial phase inversion between the two mics on several notes (up to 9 dB lost in mono). Accurate is the faithful remaster; Noct is the softest of its four soundbanks.
+- **Pleyel Felt (Pianobook).** A real felt upright, 2 layers, a root every 7 semitones, noisier and uneven in level. Licence does not clearly allow use inside a plugin.
+- **VCSL (CC0).** Hand chimes, glasses and vibraphone are good raw material for bells and glass; no useful flutes or voices.
+- **VocalSet (CC BY 4.0).** The only clean female voice source found. Pending download.
+- **Ney / flute.** No free multisampled ney with a clear licence. Plan: bansuri plus modelling; buying only after listening.
 
-## 2. Lo que medí en el audio
-Herramienta: `tools/analizar_muestras.py` (ruido, afinación por parciales, brillo de ataque y sostén, decaimiento, imagen estéreo).
+## 3. Architecture in plain language
+Three programs share one engine:
+1. **`engine/` (the sound engine).** Plain C++20. Takes notes, returns audio. Knows nothing about windows.
+2. **`plugin/` (what FL Studio opens).** JUCE wraps the engine as VST3, AU and Standalone, saves state and draws the UI.
+3. **`render/` (the listening machine).** Preset + MIDI to WAV with the same engine, and it prints CPU, RAM and load time. What is approved in a WAV is what plays in FL.
 
-### Salamander (versión natural, la del repo de SFZ Instruments)
-- **Formato:** 48 kHz / 24 bits, estéreo, par AB de AKG C414. 16 capas de velocidad, una nota cada tercera menor.
-- **Ruido:** piso de -72 a -95 dBFS al final de las notas. Limpio. Arranque sin ruido previo; de 0 a 10 ms antes del golpe.
-- **Capas de velocidad (C4, v1 a v16):** pico de -19 a -1 dBFS; brillo del ataque (centroide) de 434 Hz a 1,136 Hz, subiendo en orden. La velocidad cambia el tono, además del volumen. Las capas v1 a v6 casi no tienen energía entre 2 y 5 kHz en el ataque: son redondas de origen. Es el mejor punto de partida que encontré para un piano suave.
-- **Afinación (respecto a temperamento igual):** centro casi perfecto (C4 -1, A3 +1, D#5 +3 cents). Graves bajos (A0 cerca de -25, C2 -11). Agudos altos (C6 +8, A6 +15, C7 +24, C8 cerca de +60, este último poco fiable de medir). Es el "estiramiento" normal de un piano de cola, exagerado arriba.
-- **Problema estéreo serio:** varias notas tienen los canales en contrafase parcial. A3 pierde 6 dB al sumar a mono, A6 pierde 5.4 dB, D#5 pierde 3.5 dB y además está 13 dB cargado a un lado. En mono (celular, club) esas notas quedarían más bajas que sus vecinas y la imagen suena "fasey".
-- **Ruidos mecánicos:** vienen en archivos separados (release, armónicos, pedal). Se excluyen sin esfuerzo.
-- **Loops:** los pianos no llevan loop; decaen solos de 12 a 25 s en graves y de 3 a 6 s en agudos. Los loops que necesitemos (halo, pads, voz, flauta) los hacemos nosotros con cruce suave y una prueba automática de clics.
+Plus **`tools/`**, offline Python that measures and prepares recordings before they reach the plugin, runs the gates and builds listening kits.
 
-### VCSL (CC0)
-- **Steinway B, micrófono cercano:** 44.1 kHz, 3 capas (sin la más suave), normalizado, una nota cada tono. Afinación excelente en el centro (menos de 1 cent). Mucho más brillante que Salamander (sostén de C4 en 1.2 a 1.7 kHz contra 0.5 a 0.9). Útil para "parte alta vidriosa"; débil como piano suave.
-- **Vertical Knight (grabado por Ivy Audio):** 2 capas, una nota cada tono. C#6 sube 12 cents. Carácter de vertical casero: candidato para el preset lo-fi y el estilo C418.
-- **Vertical Yamaha:** 3 capas con round robin, pero solo notas C y G (habría que estirar hasta 3.5 semitonos) y C4 con fuerte contrafase. Prioridad baja.
-- **Campanas de mano (Hand Chimes):** piso de ruido de -110 dBFS, ataque brillante y sostén puro (centroide 577 Hz), 4.8 s de cola. Excelente materia para campanas y capa de cristal.
-- **Copas frotadas y vibráfono con arco:** pocas notas; sirven como grano para halos y pads, no como instrumento tocable.
-- **Sin flautas útiles** (solo flautas dulces y ocarinas, que son justo lo "tierno" que no quieres) y **sin voces**.
+### Hybrid engine
+- **Synthesized layers** for what synthesis does well and cheaply: piano body (modal synthesis with measured inharmonicity and a felt lowpass), halo (slow, detuned harmonics), glass (bright detuned partials), air (filtered noise at the note's harmonics). Pads, bells, keys and textures will be synthesized too.
+- **Recordings** only where synthesis falls short: soft piano, flute and solo female voice, or elsewhere only if clearly better. Each one is shaped (felt filter, EQ, layers) until it sounds like Ekaterina.
+- **One small shared library** of lossless FLAC with no duplicates. Loaded into RAM as 16-bit, normalized per zone, mono where the stereo was broken, shared between all plugin instances in the same process.
+- **Tuning:** one curve for every layer (exact up to C5, at most +8 cents above).
+- **Effects:** EQ, a Tone filter and an 8-line FDN reverb with modulated taps and allpass diffusion. Skipped entirely in silence.
 
-### Lo que no pude medir todavía
-- Accurate-Salamander, VocalSet, bansuri, duduk: requieren descargas de más de 200 MB o cuenta. Quedan en la lista de la sección 6.
-- Probar si Zenodo permite bajar solo una parte del zip de VocalSet: el intento quedó bloqueado por los permisos de esta sesión.
+### Real-time rules
+The audio thread never allocates, never waits on a lock and never reads the disk. Presets load on another thread; the swap happens only once every voice is silent. In silence the engine returns zeros without processing, and with the window closed nothing is drawn.
 
-## 3. Veredicto sobre las fuentes
-- **Piano de fieltro:** no encontré una fuente gratuita, con licencia clara y archivos crudos, que sea un piano de fieltro de primer nivel. Lo honesto: Salamander en sus capas suaves es la mejor base medida, pero es un Yamaha C5 de cola, no un vertical con fieltro. El carácter de fieltro (golpe apagado, agudos cortos, "thump") se puede acercar con procesamiento, sin garantía de igualar una grabación real.
-  - Plan: en la Fase 2 comparo A/B el Salamander procesado contra un fieltro real de Pianobook (Pleyel Felt, necesita tu cuenta). Si ninguno te convence, la salida es grabar un vertical con tira de fieltro o comprar una librería de fieltro con WAV abiertos; investigo opciones y precios verificados en ese momento.
-- **Ney:** no existe gratis con multimuestreo y licencia clara (búsqueda negativa). Plan A: bansuri de Pianobook + respiración, scoop y sobresoplido modelados. Plan B si no convence: Rast Sound "Sufi Ney 3", listado en BestService a 49 USD/EUR con WAV incluidos (precio y contenido según la ficha de la tienda, sin verificar compra).
-- **Voz femenina:** VocalSet es la única con licencia limpia y WAV crudos.
-- **Duduk:** opcional. Licencia no especificada. Lo dejo fuera salvo que el ney lo necesite.
-
-## 4. Arquitectura, en lenguaje llano
-Tres piezas que comparten el mismo motor:
-1. **`engine/` (el motor de sonido).** C++ puro. Recibe notas y devuelve audio. No sabe nada de ventanas ni botones. Contiene: voces y capas (sampler, wavetable, FM/aditivo, granular), filtros, envolventes, LFOs, matriz de modulación, macros, cadena de efectos y el sistema de presets.
-2. **`plugin/` (lo que abre FL Studio).** JUCE envuelve el motor como VST3, AU y Standalone, guarda el estado en el proyecto y dibuja la interfaz.
-3. **`render/` (la máquina de escucha).** Programa de terminal: preset + MIDI → WAV, con el mismo motor. Lo que apruebas en un WAV es lo que suena en FL.
-
-Además:
-- **`tools/` (taller offline en Python):** analiza muestras, corrige afinación por nota, recorta, convierte la fuente en mono limpio, y genera los halos (quitar ataque, estirar, difuminar y congelar el espectro de cada nota). Corre antes, no dentro del plugin, para que el plugin solo reproduzca archivos ya preparados.
-- **Formato de muestras propio:** las muestras preparadas se guardan en `samples/built/` como FLAC 48 kHz con un mapa JSON (nota, capa, loop, afinación). El plugin las carga a RAM en un hilo aparte al cambiar de preset.
-
-Decisiones técnicas que tomo yo (explicadas):
-- **Audio en tiempo real:** el hilo de audio nunca pide memoria, nunca espera candados y nunca lee disco. Por eso cargamos todo antes y nos comunicamos con colas sin bloqueo. Esto es lo que evita clics y cortes.
-- **Interpolación del sampler:** sinc con ventana (8 a 16 puntos) para transponer sin ensuciar los agudos. Con muestras cada tercera menor el estiramiento máximo es ±1.5 semitonos.
-- **Osciladores sin aliasing:** wavetables con versiones filtradas por octava (mipmaps); FM con sobremuestreo donde haga falta.
-- **Reverb:** red de retardos con realimentación (FDN) de 8 a 16 líneas, retardos modulados lentamente, difusión previa con all-pass y filtros de absorción por banda. La modulación y la densidad evitan el sonido metálico. Shimmer como transposición dentro del bucle, mezclable. Es la pieza con más horas asignadas.
-- **Estéreo del piano:** el cuerpo se construye en mono limpio a partir de cada nota (elegimos por nota el micrófono o la suma alineada que no pierda nivel en mono), y el ancho lo creamos nosotros con paneo por nota, capas y reverb. Así el grave aguanta en mono, que es un gate del brief.
-- **Afinación del piano:** temperamento igual exacto hasta C5, donde viven el 808 y los acordes, y un estiramiento suave arriba (máximo +6 a +8 cents en C7) para que las octavas altas no suenen planas. El gate de 3 cents se mide contra esa curva. Si prefieres temperamento igual estricto en todo el teclado, lo cambio.
-- **Calidad del código:** pruebas automáticas del motor (afinación, clics, picos, DC, rendimiento) que corren en cada build; lint de C++ con clang-tidy si apruebas instalarlo.
-
-## 5. Plan por fases (resumen)
-| Fase | Qué sale | Riesgo principal |
+## 4. Limits (DIRECTION.md)
+| Item | Target | Maximum |
 |---|---|---|
-| 1 | Plugin mínimo real: una capa sampler con piano, interfaz sencilla, VST3/AU/Standalone universal, firmado, validado con auval y pluginval, instrucciones de escaneo en FL | Que FL no lo vea; se mitiga con binario universal y validación |
-| 2 | Laboratorio de sonido: 6 sonidos héroe × 2 versiones, kit de escucha con página HTML | El piano de fieltro y el ney |
-| 3 | Motor completo, macros, presets, guardado de estado, pruebas; re-render que demuestra que los 6 no cambiaron | Tamaño del motor |
-| 4 | Tres direcciones visuales en imagen; luego la elegida construida | Que la UI se vea genérica |
-| 5 | 34 presets en lotes de ~9 con kits de escucha | Presets parecidos entre sí |
-| 6 | Volumen parejo, macros probadas en todo, CPU, guía, backup | CPU de reverb y granular |
+| Install size | 150 MB | 250 MB |
+| RAM per preset | 150 MB or less | |
+| CPU, 8-note chords with long tails, 48 kHz, 256 samples | 8% of one core | 12% |
+| CPU in silence | almost 0% | |
+| Preset load | under 0.5 s | |
 
-## 6. Lo que necesito de ti (una sola lista)
-Ver el mensaje de cierre de la Fase 0 y `PROGRESS.md`.
+## 5. Phases
+| Phase | Output |
+|---|---|
+| 1 (approved) | Minimal real plugin: sampler piano, universal, signed, validated |
+| 2 | Sound lab. Part 1: soft piano (A synth / B recording / C hybrid). Then ambient piano, trap bell, pad, flute, female voice, one at a time, each approved by ear |
+| 3 | Full engine, macros, presets, state, tests; re-render proving approved sounds did not change |
+| 4 | UI: Play and Edit pages, central live vector visual, Bend Range in settings |
+| 5 | The 40 presets in batches with listening kits |
+| 6 | Level matching, CPU, guide, backup |

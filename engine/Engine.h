@@ -1,0 +1,199 @@
+#pragma once
+
+#include "Envelope.h"
+#include "Filters.h"
+#include "Interpolator.h"
+#include "Partials.h"
+#include "Patch.h"
+#include "Reverb.h"
+#include "Samples.h"
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace ekaterina
+{
+struct MidiEvent
+{
+    int sample = 0;
+    uint8_t status = 0;
+    uint8_t data1 = 0;
+    uint8_t data2 = 0;
+};
+
+struct ParameterRange
+{
+    float minimum;
+    float maximum;
+    float defaultValue;
+};
+
+struct Parameters
+{
+    static constexpr ParameterRange volumeRange { -48.0f, 6.0f, -6.0f };
+    static constexpr ParameterRange toneRange { 300.0f, 20000.0f, 20000.0f };
+    static constexpr ParameterRange attackRange { 0.5f, 500.0f, 1.0f };
+    static constexpr ParameterRange releaseRange { 0.05f, 8.0f, 0.8f };
+    static constexpr ParameterRange dynamicsRange { 0.0f, 1.0f, 0.6f };
+    static constexpr ParameterRange bendRangeRange { 0.0f, 24.0f, 2.0f };
+
+    std::atomic<float> volume { volumeRange.defaultValue };
+    std::atomic<float> tone { toneRange.defaultValue };
+    std::atomic<float> attack { attackRange.defaultValue };
+    std::atomic<float> release { releaseRange.defaultValue };
+    std::atomic<float> dynamics { dynamicsRange.defaultValue };
+    std::atomic<float> bendRange { bendRangeRange.defaultValue };
+};
+
+struct ParameterDescription
+{
+    const char* id;
+    const char* name;
+    ParameterRange range;
+    const char* unit;
+    bool logarithmic;
+};
+
+inline constexpr std::array<ParameterDescription, 6> parameterDescriptions { {
+    { "volume", "Volume", Parameters::volumeRange, "dB", false },
+    { "tone", "Tone", Parameters::toneRange, "Hz", true },
+    { "attack", "Attack", Parameters::attackRange, "ms", true },
+    { "release", "Release", Parameters::releaseRange, "s", true },
+    { "dynamics", "Dynamics", Parameters::dynamicsRange, "", false },
+    { "bendRange", "Bend Range", Parameters::bendRangeRange, "st", false },
+} };
+
+inline std::atomic<float>* parameterById (Parameters& p, std::string_view id) noexcept
+{
+    if (id == "volume") return &p.volume;
+    if (id == "tone") return &p.tone;
+    if (id == "attack") return &p.attack;
+    if (id == "release") return &p.release;
+    if (id == "dynamics") return &p.dynamics;
+    if (id == "bendRange") return &p.bendRange;
+    return nullptr;
+}
+
+struct Program
+{
+    std::string name;
+    Patch patch;
+    const SampleSet* samples = nullptr;
+};
+
+class Engine
+{
+public:
+    static constexpr int slots = 96;
+    static constexpr int polyphony = 48;
+    static constexpr int maxCandidates = 64;
+    static constexpr int internalBlock = 32;
+    static constexpr int strikePartials = 56;
+    static constexpr int haloPartials = 8;
+
+    Engine();
+
+    void prepare (double sampleRate);
+    void publishProgram (const Program* program) noexcept { pending.store (program, std::memory_order_release); }
+    const Program* programInUse() const noexcept { return inUse.load (std::memory_order_acquire); }
+    void process (float* left, float* right, int numSamples, const MidiEvent* events, int numEvents) noexcept;
+    void silenceAll() noexcept;
+    int activeVoices() const noexcept;
+    bool isIdle() const noexcept { return idle; }
+    void setEffectsBypassed (bool bypassed) noexcept { effectsBypassed = bypassed; }
+
+    Parameters parameters;
+
+private:
+    struct Reader
+    {
+        const SampleZone* zone = nullptr;
+        double position = 0.0;
+        double increment = 1.0;
+        float weight = 0.0f;
+    };
+
+    struct Voice
+    {
+        std::array<Reader, 2> readers;
+        Envelope envelope;
+        Envelope haloEnvelope;
+        Envelope airEnvelope;
+        PartialBank<strikePartials> strike;
+        PartialBank<haloPartials> halo;
+        StateVariableFilter feltLeft;
+        StateVariableFilter feltRight;
+        StateVariableFilter hammerFilter;
+        std::array<StateVariableFilter, 4> airFilters;
+        Noise noise;
+        float hammerLevel = 0.0f;
+        float hammerDecay = 0.0f;
+        float airGain = 0.0f;
+        float haloGain = 0.0f;
+        float feltMix = 0.0f;
+        float panLeft = 0.70710678f;
+        float panRight = 0.70710678f;
+        double fundamentalHz = 440.0;
+        int note = -1;
+        int velocity = 0;
+        float velocityGain = 1.0f;
+        uint64_t order = 0;
+        bool keyReleased = false;
+        bool heldByPedal = false;
+        float lastLeft = 0.0f;
+        float lastRight = 0.0f;
+
+        bool isActive() const noexcept { return envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive(); }
+        bool isReleasing() const noexcept { return envelope.isReleasing() || ! envelope.isActive(); }
+    };
+
+    void handleEvent (const MidiEvent& e) noexcept;
+    void noteOn (int note, int velocity) noexcept;
+    void noteOff (int note) noexcept;
+    void sustainPedal (bool down) noexcept;
+    void releaseVoice (Voice& v) noexcept;
+    void cutVoice (Voice& v, double seconds) noexcept;
+    void updatePitch (Voice& v) noexcept;
+    void updateBend() noexcept;
+    void cutAllVoices() noexcept;
+    void designVoice (Voice& v) noexcept;
+    void configureMaster (const Patch& patch) noexcept;
+    Voice* findSlot() noexcept;
+    void render (float* left, float* right, int start, int numSamples) noexcept;
+    void renderVoice (Voice& v, float* left, float* right, int numSamples) noexcept;
+
+    SincInterpolator interpolator;
+    std::array<Voice, slots> voices {};
+    std::atomic<const Program*> pending { nullptr };
+    std::atomic<const Program*> inUse { nullptr };
+    const Program* current = nullptr;
+    bool switchingProgram = false;
+
+    Reverb reverb;
+    std::array<Biquad, 2> highpass;
+    std::array<Biquad, 2> lowShelf;
+    std::array<Biquad, 2> highShelf;
+    std::array<StateVariableFilter, 2> toneFilter;
+    bool effectsBypassed = false;
+    bool idle = true;
+
+    double fs = 48000.0;
+    double bendSemitones = 0.0;
+    int bendValue = 8192;
+    float appliedBendRange = -1.0f;
+    float residueLeft = 0.0f;
+    float residueRight = 0.0f;
+    float residueCoefficient = 0.995f;
+    bool pedalDown = false;
+    uint64_t orderCounter = 0;
+    uint32_t noiseSeed = 0x12345u;
+    float smoothedGain = 0.0f;
+    float smoothedCutoff = 20000.0f;
+    float toneMix = 0.0f;
+    float toneMixStep = 1.0f / 256.0f;
+    float smoothingCoefficient = 0.999f;
+};
+}

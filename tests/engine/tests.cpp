@@ -1,0 +1,506 @@
+#include "Engine.h"
+#include "Tuning.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+namespace
+{
+std::atomic<bool> watchAllocations { false };
+std::atomic<int> watchedAllocations { 0 };
+}
+
+void* operator new (std::size_t n)
+{
+    if (watchAllocations.load())
+        watchedAllocations.fetch_add (1);
+    if (void* p = std::malloc (n == 0 ? 1 : n))
+        return p;
+    throw std::bad_alloc();
+}
+
+void operator delete (void* p) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { std::free (p); }
+
+namespace
+{
+using namespace ekaterina;
+
+int failures = 0;
+
+void check (bool condition, const std::string& description)
+{
+    std::printf ("%s  %s\n", condition ? "PASS" : "FAIL", description.c_str());
+    if (! condition)
+        ++failures;
+}
+
+struct Fixture
+{
+    SampleSet set;
+    Program program;
+};
+
+std::unique_ptr<Fixture> sineFixture (int root, double hz, double rate, double seconds, double phase = 0.0, float amplitude = 0.5f,
+                                      int lowVelocity = 1, int highVelocity = 127, SampleFormat format = SampleFormat::float32)
+{
+    const auto length = static_cast<int64_t> (seconds * rate);
+    std::vector<float> data (static_cast<size_t> (length));
+    for (int64_t i = 0; i < length; ++i)
+        data[size_t (i)] = amplitude * float (std::sin (2.0 * M_PI * hz * double (i) / rate + phase));
+    auto f = std::make_unique<Fixture>();
+    const float* channels[1] = { data.data() };
+    auto z = makeZone (channels, 1, length, rate, format);
+    z.rootNote = root;
+    z.lowVelocity = lowVelocity;
+    z.highVelocity = highVelocity;
+    f->set.zones.push_back (std::move (z));
+    f->program.samples = &f->set;
+    return f;
+}
+
+struct Take
+{
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+Take play (Engine& e, int samples, const std::vector<MidiEvent>& events, int block = 256)
+{
+    Take t;
+    t.left.resize (size_t (samples));
+    t.right.resize (size_t (samples));
+    std::vector<MidiEvent> inBlock;
+    inBlock.reserve (events.size());
+    size_t next = 0;
+    for (int start = 0; start < samples; start += block)
+    {
+        const int n = std::min (block, samples - start);
+        inBlock.clear();
+        while (next < events.size() && events[next].sample < start + n)
+        {
+            auto ev = events[next++];
+            ev.sample -= start;
+            inBlock.push_back (ev);
+        }
+        watchAllocations = true;
+        e.process (t.left.data() + start, t.right.data() + start, n, inBlock.data(), int (inBlock.size()));
+        watchAllocations = false;
+    }
+    return t;
+}
+
+void waitForProgram (Engine& e, double rate)
+{
+    std::vector<float> a (64);
+    std::vector<float> b (64);
+    for (int i = 0; i < int (rate / 64) && e.programInUse() == nullptr; ++i)
+        e.process (a.data(), b.data(), 64, nullptr, 0);
+}
+
+double measuredFrequency (const std::vector<float>& x, double rate, size_t from, size_t to)
+{
+    double first = -1.0;
+    double last = -1.0;
+    int crossings = 0;
+    for (size_t i = from + 1; i < to; ++i)
+    {
+        if (x[i - 1] < 0.0f && x[i] >= 0.0f)
+        {
+            const double t = double (i - 1) + double (-x[i - 1]) / double (x[i] - x[i - 1]);
+            if (first < 0.0)
+                first = t;
+            else
+                ++crossings;
+            last = t;
+        }
+    }
+    return crossings > 0 ? rate * crossings / (last - first) : 0.0;
+}
+
+double cents (double measured, double expected) { return 1200.0 * std::log2 (measured / expected); }
+
+float maxSecondDifference (const std::vector<float>& x)
+{
+    float m = 0.0f;
+    for (size_t i = 2; i < x.size(); ++i)
+        m = std::max (m, std::abs (x[i] - 2.0f * x[i - 1] + x[i - 2]));
+    return m;
+}
+
+void testCurve()
+{
+    check (tuning::curveCents (60) == 0.0 && tuning::curveCents (72) == 0.0, "curve: exact equal temperament up to C5 (MIDI 72)");
+    check (std::abs (tuning::curveCents (84) - 4.0) < 1e-9, "curve: +4 cents at MIDI 84");
+    check (tuning::curveCents (96) == 8.0 && tuning::curveCents (108) == 8.0, "curve: +8 cents cap from MIDI 96");
+}
+
+void testSampleTuning (double outputRate, int note, double correction)
+{
+    auto f = sineFixture (69, 440.0, 48000.0, 10.0);
+    f->set.zones[0].centsCorrection = correction;
+    Engine e;
+    e.prepare (outputRate);
+    e.publishProgram (&f->program);
+    waitForProgram (e, outputRate);
+    auto t = play (e, int (1.5 * outputRate), { { 0, 0x90, uint8_t (note), 100 } });
+    const double expected = 440.0 * std::exp2 ((note - 69 + (correction + tuning::curveCents (note)) / 100.0) / 12.0);
+    const double error = cents (measuredFrequency (t.left, outputRate, size_t (0.2 * outputRate), size_t (1.2 * outputRate)), expected);
+    bool finite = true;
+    for (auto v : t.left)
+        finite = finite && std::isfinite (v);
+    char text[160];
+    std::snprintf (text, sizeof text, "sample tuning, note %d at %.1f kHz, correction %+.1f: error %.3f cents", note, outputRate / 1000.0, correction, error);
+    check (finite && std::abs (error) < 0.5, text);
+}
+
+void testSynthTuning (int note)
+{
+    Program program;
+    program.patch.sample.enabled = 0.0f;
+    program.patch.halo.gainDb = 0.0f;
+    program.patch.halo.detuneCents = 0.0f;
+    program.patch.halo.brightness = 0.0f;
+    program.patch.halo.attack = 0.001f;
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    auto t = play (e, 48000, { { 0, 0x90, uint8_t (note), 100 } });
+    const double error = cents (measuredFrequency (t.left, 48000.0, 4800, 40000), tuning::frequencyHz (note));
+    char text[160];
+    std::snprintf (text, sizeof text, "synth halo follows the tuning curve, note %d: error %.3f cents", note, error);
+    check (std::abs (error) < 0.5, text);
+}
+
+Engine& prepareEngine (Engine& e, const Program* program)
+{
+    e.parameters.attack = 5.0f;
+    e.parameters.release = 0.05f;
+    e.prepare (48000.0);
+    e.publishProgram (program);
+    waitForProgram (e, 48000.0);
+    return e;
+}
+
+float jumpOfDifference (const Program* program, std::vector<MidiEvent> base, const std::vector<MidiEvent>& extra, int samples)
+{
+    Engine a;
+    Engine b;
+    prepareEngine (a, program);
+    prepareEngine (b, program);
+    auto withExtra = base;
+    withExtra.insert (withExtra.end(), extra.begin(), extra.end());
+    std::stable_sort (withExtra.begin(), withExtra.end(), [] (const MidiEvent& x, const MidiEvent& y) { return x.sample < y.sample; });
+    auto ta = play (a, samples, withExtra);
+    auto tb = play (b, samples, base);
+    std::vector<float> difference (ta.left.size());
+    for (size_t i = 0; i < difference.size(); ++i)
+        difference[i] = ta.left[i] - tb.left[i];
+    return maxSecondDifference (difference);
+}
+
+constexpr float clickLimit = 0.03f;
+
+void checkNoClick (const char* scenario, const std::function<float (int)>& measure)
+{
+    float worst = 0.0f;
+    for (int offset = 0; offset < 184; offset += 23)
+        worst = std::max (worst, measure (offset));
+    char text[200];
+    std::snprintf (text, sizeof text, "no click: %s (worst d2 %.4f, limit %.2f)", scenario, worst, clickLimit);
+    check (worst < clickLimit, text);
+}
+
+std::vector<MidiEvent> heldNotes (int count, int from, int spacing)
+{
+    std::vector<MidiEvent> events;
+    for (int i = 0; i < count; ++i)
+        events.push_back ({ from + i * spacing, 0x90, uint8_t (40 + i % 48), 100 });
+    return events;
+}
+
+void testNoClicks()
+{
+    auto f = sineFixture (60, 261.6256, 48000.0, 2.0);
+    auto shortSample = sineFixture (60, 261.6256, 48000.0, 78.25 / 261.6256);
+    auto nearlyConstant = sineFixture (60, 0.1, 48000.0, 2.0, M_PI_2, 1.0f);
+    const int length = 48000;
+    const Program* p = &f->program;
+
+    checkNoClick ("note start", [&] (int d) { return jumpOfDifference (p, {}, { { 1000 + d, 0x90, 60, 100 } }, length); });
+    checkNoClick ("note-off", [&] (int d) { return jumpOfDifference (p, { { 0, 0x90, 60, 100 } }, { { 13000 + d, 0x80, 60, 0 } }, length); });
+    checkNoClick ("repeating the same note", [&] (int d) { return jumpOfDifference (p, { { 0, 0x90, 60, 100 } }, { { 9000 + d, 0x90, 60, 100 } }, length); });
+    checkNoClick ("all-notes-off", [&] (int d) { return jumpOfDifference (p, { { 0, 0x90, 60, 100 } }, { { 9000 + d, 0xB0, 123, 0 } }, length); });
+    checkNoClick ("voice stealing", [&] (int d) {
+        return jumpOfDifference (p, heldNotes (Engine::polyphony, 0, 7), { { 20000 + d, 0x90, 30, 100 } }, length);
+    });
+    checkNoClick ("hard steal with every slot full, all voices loud", [&] (int d) {
+        auto base = heldNotes (Engine::polyphony, 0, 7);
+        auto burst = heldNotes (Engine::slots - Engine::polyphony, 20000, 1);
+        base.insert (base.end(), burst.begin(), burst.end());
+        return jumpOfDifference (&nearlyConstant->program, base, { { 20060 + d, 0x90, 31, 100 } }, length);
+    });
+    checkNoClick ("end of the sample", [&] (int d) {
+        Engine e;
+        prepareEngine (e, &shortSample->program);
+        return maxSecondDifference (play (e, length, { { d, 0x90, 60, 100 } }).left);
+    });
+
+    Engine e;
+    prepareEngine (e, p);
+    auto t = play (e, int (2.5 * 48000), { { 0, 0x90, 60, 100 }, { 2000, 0x80, 60, 0 } });
+    bool finite = true;
+    double sum = 0.0;
+    for (auto v : t.left)
+    {
+        finite = finite && std::isfinite (v);
+        sum += v;
+    }
+    check (finite, "finite output");
+    check (std::abs (sum / double (t.left.size())) < 1e-3, "no DC");
+    check (e.activeVoices() == 0, "every voice ends");
+}
+
+void testRepeatDoesNotExtendTail()
+{
+    auto f = sineFixture (60, 261.6256, 48000.0, 20.0);
+    Engine e;
+    e.parameters.release = 4.0f;
+    e.prepare (48000.0);
+    e.publishProgram (&f->program);
+    waitForProgram (e, 48000.0);
+    play (e, int (1.54 * 48000), { { 0, 0x90, 60, 100 }, { 48000, 0x90, 60, 100 }, { 50400, 0x80, 60, 0 } });
+    check (e.activeVoices() == 1, "the repeated voice ends in 0.12 s even when a note-off arrives (" + std::to_string (e.activeVoices()) + " voices)");
+}
+
+void testPedalDuringLoad()
+{
+    auto f = sineFixture (60, 261.6256, 48000.0, 2.0);
+    Engine e;
+    e.prepare (48000.0);
+    std::vector<float> a (64);
+    std::vector<float> b (64);
+    MidiEvent pedal { 0, 0xB0, 64, 127 };
+    e.process (a.data(), b.data(), 64, &pedal, 1);
+    e.publishProgram (&f->program);
+    waitForProgram (e, 48000.0);
+    auto t = play (e, 48000, { { 0, 0x90, 60, 100 }, { 100, 0x80, 60, 0 } });
+    float level = 0.0f;
+    for (size_t i = 46000; i < 48000; ++i)
+        level = std::max (level, std::abs (t.left[i]));
+    check (level > 0.05f, "a pedal pressed before loading still sustains");
+}
+
+void testBendRangeChange()
+{
+    auto f = sineFixture (69, 440.0, 48000.0, 3.0);
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&f->program);
+    waitForProgram (e, 48000.0);
+    play (e, 4800, { { 0, 0x90, 69, 100 }, { 10, 0xE0, 0x7F, 0x7F } });
+    e.parameters.bendRange = 12.0f;
+    auto t = play (e, 48000, {});
+    const double expected = 440.0 * std::exp2 ((8191.0 / 8192.0 * 12.0) / 12.0);
+    check (std::abs (cents (measuredFrequency (t.left, 48000.0, 4800, 40000), expected)) < 1.0, "changing the bend range during a bend updates the pitch");
+}
+
+void testInterpolatorEdges()
+{
+    SincInterpolator interpolator;
+    std::vector<float> data (64, 1.0f);
+    bool ok = true;
+    for (float f : { 0.0f, 0.99999994f, 1.0f, std::nextafter (1.0f, 2.0f) })
+        ok = ok && std::isfinite (interpolator.read (data.data(), 32, f)) && std::abs (interpolator.read (data.data(), 32, f) - 1.0f) < 1e-4f;
+    check (ok, "interpolator stable with a fraction at the 1.0 edge");
+}
+
+Program fullPatch (const SampleSet* set)
+{
+    Program p;
+    p.samples = set;
+    p.patch.body.gainDb = -6.0f;
+    p.patch.halo.gainDb = -12.0f;
+    p.patch.glass.gainDb = -12.0f;
+    p.patch.air.gainDb = -18.0f;
+    p.patch.felt.enabled = 1.0f;
+    p.patch.reverb.mix = 0.3f;
+    p.patch.stereo.spread = 0.4f;
+    return p;
+}
+
+void testNoAllocations()
+{
+    const double rate = 48000.0;
+    auto f = sineFixture (60, 261.6256, rate, 0.5);
+    auto program = fullPatch (&f->set);
+    Engine e;
+    e.prepare (rate);
+    e.publishProgram (&program);
+    waitForProgram (e, rate);
+    std::vector<MidiEvent> events;
+    for (int i = 0; i < 200; ++i)
+    {
+        events.push_back ({ i * 50, 0x90, uint8_t (30 + i % 60), 90 });
+        events.push_back ({ i * 50 + 25, 0xB0, 64, uint8_t (i % 2 ? 127 : 0) });
+        events.push_back ({ i * 50 + 30, 0xE0, uint8_t (i % 128), uint8_t (i % 128) });
+        events.push_back ({ i * 50 + 40, 0x80, uint8_t (30 + i % 60), 0 });
+    }
+    for (int i = 0; i < 150; ++i)
+        events.push_back ({ 10000 + i, 0x90, uint8_t (20 + i % 80), 100 });
+    std::stable_sort (events.begin(), events.end(), [] (const MidiEvent& x, const MidiEvent& y) { return x.sample < y.sample; });
+    watchedAllocations = 0;
+    play (e, int (rate), events);
+    check (watchedAllocations.load() == 0, "zero memory allocations on the audio thread with every layer and the reverb on ("
+                                               + std::to_string (watchedAllocations.load()) + ")");
+}
+
+void testVelocityLayers()
+{
+    const double rate = 48000.0;
+    auto soft = sineFixture (60, 261.6256, rate, 1.0, 0.0, 0.2f, 1, 64);
+    auto hard = sineFixture (60, 261.6256, rate, 1.0, M_PI_2, 0.6f, 65, 127);
+    Fixture both;
+    both.set.zones.push_back (std::move (soft->set.zones[0]));
+    both.set.zones.push_back (std::move (hard->set.zones[0]));
+    both.program.samples = &both.set;
+
+    double previous = 0.0;
+    double maxJump = 0.0;
+    bool monotonic = true;
+    for (int vel = 1; vel <= 127; ++vel)
+    {
+        Engine e;
+        e.parameters.dynamics = 0.0f;
+        e.prepare (rate);
+        e.publishProgram (&both.program);
+        waitForProgram (e, rate);
+        auto t = play (e, 9600, { { 0, 0x90, 60, uint8_t (vel) } });
+        double energy = 0.0;
+        for (size_t i = 4800; i < 9600; ++i)
+            energy += double (t.left[i]) * t.left[i];
+        const double level = 10.0 * std::log10 (energy / 4800.0);
+        if (vel > 1)
+        {
+            maxJump = std::max (maxJump, std::abs (level - previous));
+            monotonic = monotonic && level >= previous - 0.01;
+        }
+        previous = level;
+    }
+    char text[160];
+    std::snprintf (text, sizeof text, "smooth velocity layer crossfade: largest jump %.2f dB between neighbouring velocities", maxJump);
+    check (maxJump < 1.0, text);
+    check (monotonic, "level never drops as velocity rises");
+}
+
+void testProgramSwitch()
+{
+    const double rate = 48000.0;
+    auto first = sineFixture (60, 261.6256, rate, 2.0);
+    auto second = sineFixture (60, 261.6256, rate, 2.0, 0.0, 0.3f);
+    Engine e;
+    e.prepare (rate);
+    e.publishProgram (&first->program);
+    waitForProgram (e, rate);
+    play (e, 2400, { { 0, 0x90, 60, 100 } });
+    e.publishProgram (&second->program);
+    auto t = play (e, 4800, {});
+    check (e.programInUse() == &second->program, "the new program starts after the old voices are silenced");
+    const double step = 2.0 * M_PI * 261.6256 / rate;
+    check (maxSecondDifference (t.left) < float (3.0 * 0.5 * step * step) * 48.0f, "program switch without a click");
+}
+
+void testInt16Storage()
+{
+    auto reference = sineFixture (60, 261.6256, 48000.0, 1.0, 0.0, 0.4f, 1, 127, SampleFormat::float32);
+    auto quantized = sineFixture (60, 261.6256, 48000.0, 1.0, 0.0, 0.4f, 1, 127, SampleFormat::int16);
+    const auto& a = reference->set.zones[0];
+    const auto& b = quantized->set.zones[0];
+    double error = 0.0;
+    double signal = 0.0;
+    for (int64_t i = 0; i < a.length(); ++i)
+    {
+        const double x = a.pcm32[0][size_t (i + interpolationMargin)];
+        const double y = double (b.pcm16[0][size_t (i + interpolationMargin)]) * b.scale;
+        error += (x - y) * (x - y);
+        signal += x * x;
+    }
+    const double snr = 10.0 * std::log10 (signal / error);
+    char text[160];
+    std::snprintf (text, sizeof text, "16-bit storage normalised per zone: %.1f dB signal to quantisation noise, %zu bytes against %zu",
+                   snr, b.bytes(), a.bytes());
+    check (snr > 90.0 && b.bytes() * 2 == a.bytes(), text);
+}
+
+void testIdleInSilence()
+{
+    auto f = sineFixture (60, 261.6256, 48000.0, 0.3);
+    auto program = fullPatch (&f->set);
+    Engine e;
+    e.parameters.release = 0.05f;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    play (e, 48000 * 12, { { 0, 0x90, 60, 100 }, { 1000, 0x80, 60, 0 } });
+    check (e.isIdle(), "the engine goes idle once voices and the reverb tail have died away");
+    auto t = play (e, 4800, {});
+    check (*std::max_element (t.left.begin(), t.left.end()) == 0.0f, "idle output is exact silence");
+}
+
+void testFullPatchIsStable()
+{
+    auto f = sineFixture (60, 261.6256, 48000.0, 2.0);
+    auto program = fullPatch (&f->set);
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    std::vector<MidiEvent> events;
+    for (int i = 0; i < 8; ++i)
+        events.push_back ({ i * 10, 0x90, uint8_t (36 + i * 7), uint8_t (40 + i * 10) });
+    events.push_back ({ 60000, 0xB0, 123, 0 });
+    auto t = play (e, 48000 * 3, events);
+    bool finite = true;
+    float peak = 0.0f;
+    for (size_t i = 0; i < t.left.size(); ++i)
+    {
+        finite = finite && std::isfinite (t.left[i]) && std::isfinite (t.right[i]);
+        peak = std::max ({ peak, std::abs (t.left[i]), std::abs (t.right[i]) });
+    }
+    check (finite && peak < 4.0f, "every layer and the reverb together stay finite and bounded");
+}
+}
+
+int main()
+{
+    testCurve();
+    for (double rate : { 44100.0, 48000.0, 96000.0 })
+        for (int note : { 57, 69, 70, 84, 100 })
+            testSampleTuning (rate, note, 0.0);
+    testSampleTuning (48000.0, 69, 10.0);
+    testSampleTuning (48000.0, 69, -7.5);
+    for (int note : { 45, 69, 84, 96 })
+        testSynthTuning (note);
+    testInterpolatorEdges();
+    testNoClicks();
+    testRepeatDoesNotExtendTail();
+    testPedalDuringLoad();
+    testBendRangeChange();
+    testNoAllocations();
+    testVelocityLayers();
+    testProgramSwitch();
+    testInt16Storage();
+    testIdleInSilence();
+    testFullPatchIsStable();
+    std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
+    return failures == 0 ? 0 : 1;
+}

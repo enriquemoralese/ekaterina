@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Procesador.h"
+#include "Processor.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -10,25 +10,26 @@
 class Editor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit Editor (Procesador&);
+    explicit Editor (Processor&);
     ~Editor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
 
 private:
-    struct Perilla
+    struct Knob
     {
         juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
-        juce::Label etiqueta;
-        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> enlace;
+        juce::Label label;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     };
 
     void timerCallback() override;
 
-    Procesador& procesador;
-    juce::LookAndFeel_V4 estilo;
-    std::array<Perilla, ekaterina::descripcionesParametros.size()> perillas;
-    juce::Label estado;
-    juce::MidiKeyboardComponent teclado;
+    Processor& owner;
+    juce::LookAndFeel_V4 style;
+    std::array<Knob, ekaterina::parameterDescriptions.size()> knobs;
+    juce::Label status;
+    juce::MidiKeyboardComponent keyboard;
+    juce::String shownPreset;
 };

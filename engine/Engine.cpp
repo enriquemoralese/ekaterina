@@ -1,0 +1,721 @@
+#include "Engine.h"
+
+#include "Tuning.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ekaterina
+{
+namespace
+{
+constexpr double stealCutSeconds = 0.006;
+constexpr double switchCutSeconds = 0.010;
+constexpr double repeatReleaseSeconds = 0.12;
+constexpr double sampleEndFadeSeconds = 0.005;
+constexpr float partialSilence = 1.0e-6f;
+constexpr int maxBodyPartials = 24;
+
+float dbToGain (float db) noexcept { return db <= silentDb ? 0.0f : std::pow (10.0f, db / 20.0f); }
+
+double inharmonicity (int note) noexcept
+{
+    return std::clamp (std::pow (10.0, -3.5 + 0.04 * (note - 60)), 1.5e-4, 6.0e-3);
+}
+
+double stretchedRatio (double harmonic, double b) noexcept
+{
+    return harmonic * std::sqrt ((1.0 + b * harmonic * harmonic) / (1.0 + b));
+}
+
+double centsToRatio (double cents) noexcept { return std::exp2 (cents / 1200.0); }
+
+template <typename Sample>
+inline void readZone (const SincInterpolator& interpolator, const SampleZone& zone, const Sample* const* data, int64_t base, float fraction,
+                      float gain, float& left, float& right) noexcept
+{
+    const float l = interpolator.read (data[0], base, fraction) * gain;
+    if (zone.channels == 1)
+    {
+        left += l;
+        right += l;
+        return;
+    }
+    left += l;
+    right += interpolator.read (data[1], base, fraction) * gain;
+}
+}
+
+SampleZone makeZone (const float* const* channelData, int numChannels, int64_t length, double sampleRate, SampleFormat format)
+{
+    SampleZone z;
+    z.sampleRate = sampleRate;
+    z.channels = numChannels >= 2 ? 2 : 1;
+    z.format = format;
+    const auto total = static_cast<std::size_t> (length + 2 * interpolationMargin);
+    float peak = 0.0f;
+    for (int c = 0; c < z.channels; ++c)
+        for (int64_t i = 0; i < length; ++i)
+            peak = std::max (peak, std::abs (channelData[c][i]));
+
+    if (format == SampleFormat::float32)
+    {
+        z.scale = 1.0f;
+        for (int c = 0; c < z.channels; ++c)
+        {
+            z.pcm32[c].assign (total, 0.0f);
+            std::copy (channelData[c], channelData[c] + length, z.pcm32[c].begin() + interpolationMargin);
+        }
+        return z;
+    }
+
+    z.scale = peak > 0.0f ? peak / 32767.0f : 1.0f / 32768.0f;
+    const float toInteger = 1.0f / z.scale;
+    uint32_t state = 0x2545F491u;
+    const auto uniform = [&state]
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return float (state) * (1.0f / 4294967296.0f);
+    };
+    for (int c = 0; c < z.channels; ++c)
+    {
+        z.pcm16[c].assign (total, 0);
+        for (int64_t i = 0; i < length; ++i)
+        {
+            const float dither = uniform() - uniform();
+            const float v = std::round (channelData[c][i] * toInteger + dither);
+            z.pcm16[c][size_t (i + interpolationMargin)] = static_cast<int16_t> (std::clamp (v, -32768.0f, 32767.0f));
+        }
+    }
+    return z;
+}
+
+Engine::Engine() = default;
+
+void Engine::prepare (double sampleRate)
+{
+    fs = sampleRate;
+    for (auto& v : voices)
+    {
+        v.envelope = Envelope {};
+        v.envelope.prepare (fs);
+        v.haloEnvelope = Envelope {};
+        v.haloEnvelope.prepare (fs);
+        v.airEnvelope = Envelope {};
+        v.airEnvelope.prepare (fs);
+        v.note = -1;
+    }
+    reverb.prepare (fs);
+    smoothingCoefficient = float (std::exp (-1.0 / (0.02 * fs)));
+    residueCoefficient = float (std::exp (-1.0 / (0.002 * fs)));
+    toneMixStep = float (1.0 / (0.005 * fs));
+    toneMix = parameters.tone.load() >= Parameters::toneRange.maximum - 1.0f ? 0.0f : 1.0f;
+    residueLeft = 0.0f;
+    residueRight = 0.0f;
+    appliedBendRange = -1.0f;
+    smoothedGain = dbToGain (parameters.volume.load());
+    smoothedCutoff = parameters.tone.load();
+    for (auto& f : toneFilter)
+        f.reset();
+    if (current != nullptr)
+        configureMaster (current->patch);
+    idle = true;
+}
+
+int Engine::activeVoices() const noexcept
+{
+    return int (std::count_if (voices.begin(), voices.end(), [] (const Voice& v) { return v.isActive(); }));
+}
+
+void Engine::silenceAll() noexcept
+{
+    cutAllVoices();
+}
+
+void Engine::cutVoice (Voice& v, double seconds) noexcept
+{
+    v.envelope.cut (seconds);
+    v.haloEnvelope.cut (seconds);
+    v.airEnvelope.cut (seconds);
+}
+
+void Engine::cutAllVoices() noexcept
+{
+    for (auto& v : voices)
+    {
+        cutVoice (v, switchCutSeconds);
+        v.heldByPedal = false;
+        v.keyReleased = true;
+    }
+}
+
+void Engine::releaseVoice (Voice& v) noexcept
+{
+    v.envelope.release (parameters.release.load());
+    if (current != nullptr)
+    {
+        v.haloEnvelope.release (current->patch.halo.release);
+        v.airEnvelope.release (std::min (current->patch.air.decay, current->patch.halo.release));
+    }
+    else
+    {
+        v.haloEnvelope.release (parameters.release.load());
+        v.airEnvelope.release (parameters.release.load());
+    }
+}
+
+void Engine::configureMaster (const Patch& patch) noexcept
+{
+    for (int c = 0; c < 2; ++c)
+    {
+        highpass[size_t (c)].setHighpass (patch.eq.highpassHz, fs);
+        lowShelf[size_t (c)].setShelf (false, patch.eq.lowShelfHz, patch.eq.lowShelfDb, fs);
+        highShelf[size_t (c)].setShelf (true, patch.eq.highShelfHz, patch.eq.highShelfDb, fs);
+        highpass[size_t (c)].reset();
+        lowShelf[size_t (c)].reset();
+        highShelf[size_t (c)].reset();
+    }
+    reverb.configure (patch.reverb);
+    reverb.reset();
+}
+
+void Engine::updateBend() noexcept
+{
+    appliedBendRange = parameters.bendRange.load();
+    bendSemitones = (bendValue - 8192) / 8192.0 * appliedBendRange;
+    for (auto& v : voices)
+        if (v.isActive())
+            updatePitch (v);
+}
+
+void Engine::process (float* left, float* right, int numSamples, const MidiEvent* events, int numEvents) noexcept
+{
+    std::fill (left, left + numSamples, 0.0f);
+    std::fill (right, right + numSamples, 0.0f);
+
+    const auto* requested = pending.load (std::memory_order_acquire);
+    if (requested != current)
+    {
+        if (! switchingProgram)
+        {
+            silenceAll();
+            switchingProgram = true;
+        }
+        if (activeVoices() == 0)
+        {
+            current = requested;
+            switchingProgram = false;
+            if (current != nullptr)
+                configureMaster (current->patch);
+            inUse.store (current, std::memory_order_release);
+        }
+    }
+
+    if (parameters.bendRange.load() != appliedBendRange)
+        updateBend();
+
+    if (numEvents == 0 && activeVoices() == 0 && reverb.isIdle() && std::abs (residueLeft) + std::abs (residueRight) < 1.0e-7f)
+    {
+        if (! idle)
+        {
+            for (int c = 0; c < 2; ++c)
+            {
+                highpass[size_t (c)].reset();
+                lowShelf[size_t (c)].reset();
+                highShelf[size_t (c)].reset();
+                toneFilter[size_t (c)].reset();
+            }
+            residueLeft = 0.0f;
+            residueRight = 0.0f;
+        }
+        smoothedGain = dbToGain (parameters.volume.load());
+        smoothedCutoff = parameters.tone.load();
+        idle = true;
+        return;
+    }
+    idle = false;
+
+    int position = 0;
+    int nextEvent = 0;
+    while (position < numSamples)
+    {
+        while (nextEvent < numEvents && events[nextEvent].sample <= position)
+            handleEvent (events[nextEvent++]);
+
+        int end = std::min (numSamples, position + internalBlock);
+        if (nextEvent < numEvents)
+            end = std::min (end, std::max (position + 1, events[nextEvent].sample));
+
+        render (left, right, position, end - position);
+        position = end;
+    }
+    while (nextEvent < numEvents)
+        handleEvent (events[nextEvent++]);
+}
+
+void Engine::handleEvent (const MidiEvent& e) noexcept
+{
+    const int type = e.status & 0xF0;
+    if (type == 0x90 && e.data2 > 0)
+        noteOn (e.data1, e.data2);
+    else if (type == 0x80 || (type == 0x90 && e.data2 == 0))
+        noteOff (e.data1);
+    else if (type == 0xB0 && e.data1 == 64)
+        sustainPedal (e.data2 >= 64);
+    else if (type == 0xB0 && (e.data1 == 120 || e.data1 == 123))
+        silenceAll();
+    else if (type == 0xE0)
+    {
+        bendValue = (int (e.data2) << 7) | int (e.data1);
+        updateBend();
+    }
+}
+
+void Engine::updatePitch (Voice& v) noexcept
+{
+    v.fundamentalHz = tuning::frequencyHz (v.note, bendSemitones);
+    for (auto& r : v.readers)
+    {
+        if (r.zone == nullptr)
+            continue;
+        const double stretch = tuning::curveCents (v.note) - tuning::curveCents (r.zone->rootNote);
+        const double semitones = (v.note - r.zone->rootNote) + (r.zone->centsCorrection + stretch) / 100.0 + bendSemitones;
+        r.increment = std::exp2 (semitones / 12.0) * r.zone->sampleRate / fs;
+    }
+    v.strike.retune (v.fundamentalHz, fs);
+    v.halo.retune (v.fundamentalHz, fs);
+    if (current != nullptr && v.airGain > 0.0f)
+    {
+        const double q = current->patch.air.q;
+        v.airFilters[0].setup (2.0 * v.fundamentalHz, fs, q);
+        v.airFilters[1].setup (2.0 * v.fundamentalHz, fs, q);
+        v.airFilters[2].setup (3.0 * v.fundamentalHz, fs, q);
+        v.airFilters[3].setup (3.0 * v.fundamentalHz, fs, q);
+    }
+}
+
+Engine::Voice* Engine::findSlot() noexcept
+{
+    int sounding = 0;
+    for (const auto& v : voices)
+        if (v.isActive() && ! v.isReleasing())
+            ++sounding;
+
+    if (sounding >= polyphony)
+    {
+        Voice* victim = nullptr;
+        for (auto& v : voices)
+            if (v.isActive() && ! v.isReleasing() && (victim == nullptr || v.order < victim->order))
+                victim = &v;
+        if (victim != nullptr)
+            cutVoice (*victim, stealCutSeconds);
+    }
+
+    for (auto& v : voices)
+        if (! v.isActive())
+            return &v;
+
+    Voice* quietest = &voices[0];
+    for (auto& v : voices)
+        if (std::abs (v.lastLeft) + std::abs (v.lastRight) < std::abs (quietest->lastLeft) + std::abs (quietest->lastRight))
+            quietest = &v;
+    residueLeft += quietest->lastLeft;
+    residueRight += quietest->lastRight;
+    quietest->envelope = Envelope {};
+    quietest->envelope.prepare (fs);
+    quietest->haloEnvelope = Envelope {};
+    quietest->haloEnvelope.prepare (fs);
+    quietest->airEnvelope = Envelope {};
+    quietest->airEnvelope.prepare (fs);
+    return quietest;
+}
+
+void Engine::designVoice (Voice& v) noexcept
+{
+    const auto& patch = current->patch;
+    const float vel = float (v.velocity) / 127.0f;
+    const double f1 = v.fundamentalHz;
+    const double pitchFactor = f1 / 261.6256;
+
+    const float spread = patch.stereo.spread;
+    const float pan = std::clamp (float (v.note - 60) / 36.0f, -1.0f, 1.0f) * spread;
+    const float angle = float (M_PI_4) * (1.0f + pan);
+    v.panLeft = std::cos (angle);
+    v.panRight = std::sin (angle);
+
+    const double stretch = inharmonicity (v.note);
+    v.strike.clear();
+    v.halo.clear();
+    v.hammerLevel = 0.0f;
+    v.airGain = 0.0f;
+    v.haloGain = 0.0f;
+
+    const float bodyGain = dbToGain (patch.body.gainDb);
+    if (bodyGain > 0.0f)
+    {
+        const auto& b = patch.body;
+        const double bInharm = stretch;
+        const double cutoff = std::max (1.05 * f1, (300.0 + 300.0 * vel * vel) * (0.5 + 2.0 * b.brightness));
+        const double t60First = b.decay * 14.0 * std::pow (f1 / 55.0, -0.6);
+        const double unison = centsToRatio (0.5 * b.unisonCents);
+        std::array<double, maxBodyPartials> ratios {};
+        std::array<float, maxBodyPartials> amps {};
+        int count = 0;
+        double energy = 0.0;
+        for (int k = 1; k <= maxBodyPartials; ++k)
+        {
+            const double ratio = stretchedRatio (k, bInharm);
+            const double fk = ratio * f1;
+            if (fk > std::min (16000.0, 0.45 * fs))
+                break;
+            const double strike = std::abs (std::sin (M_PI * k * b.strikePosition));
+            const double felt = 1.0 / std::sqrt (1.0 + std::pow (fk / cutoff, 8.0));
+            const double a = strike * felt / std::pow (double (k), 0.7);
+            if (a < 1.0e-3)
+                continue;
+            ratios[size_t (count)] = ratio;
+            amps[size_t (count)] = float (a);
+            energy += a * a;
+            ++count;
+        }
+        const float norm = energy > 0.0 ? float (0.5 / std::sqrt (energy)) : 0.0f;
+        for (int i = 0; i < count; ++i)
+        {
+            const double ratio = ratios[size_t (i)];
+            const double fk = ratio * f1;
+            const double kk = ratio;
+            const double t60 = t60First / (1.0 + 0.08 * (kk - 1.0) + std::pow (fk / 2500.0, 2.0));
+            const float a = amps[size_t (i)] * norm * bodyGain;
+            v.strike.add (ratio / unison, a * (1.0f - b.aftersound), t60, v.panLeft, v.panRight, f1, fs);
+            v.strike.add (ratio * unison, a * b.aftersound, 3.5 * t60, v.panLeft, v.panRight, f1, fs);
+        }
+        v.hammerLevel = b.hammer * std::pow (vel, 1.5f) * bodyGain * 0.25f;
+        v.hammerDecay = float (std::exp (-1.0 / (0.012 * fs)));
+        v.hammerFilter.reset();
+        v.hammerFilter.setup (300.0 + 2500.0 * vel * vel, fs, 0.7);
+    }
+
+    const float glassGain = dbToGain (patch.glass.gainDb);
+    if (glassGain > 0.0f)
+    {
+        const auto& g = patch.glass;
+        const float level = glassGain * std::pow (vel, 1.3f) * 0.3f;
+        const double t60 = g.decay * std::pow (pitchFactor, -0.3);
+        const double detune = centsToRatio (0.5 * g.detuneCents);
+        constexpr std::array<float, 3> shape { 1.0f, 0.3f, 0.12f };
+        for (int k = 0; k < 3; ++k)
+        {
+            const double ratio = stretchedRatio (g.ratio * (k + 1), stretch);
+            const float a = level * shape[size_t (k)];
+            v.strike.add (ratio / detune, a, t60, 0.8f, 0.6f, f1, fs);
+            v.strike.add (ratio * detune, a, t60, 0.6f, 0.8f, f1, fs);
+        }
+    }
+
+    const float haloGain = dbToGain (patch.halo.gainDb);
+    if (haloGain > 0.0f)
+    {
+        const auto& h = patch.halo;
+        const std::array<float, 4> shape { 1.0f, 0.1f + 0.5f * h.brightness, 0.3f * h.brightness, 0.15f * h.brightness };
+        float total = 0.0f;
+        for (auto s : shape)
+            total += s * s;
+        const float norm = 0.3f / std::sqrt (total);
+        const double detune = centsToRatio (0.5 * h.detuneCents);
+        for (int k = 0; k < 4; ++k)
+        {
+            const float a = shape[size_t (k)] * norm;
+            const double ratio = stretchedRatio (k + 1, stretch);
+            v.halo.add (ratio / detune, a, 1000.0, 0.9f, 0.44f, f1, fs);
+            v.halo.add (ratio * detune, a, 1000.0, 0.44f, 0.9f, f1, fs);
+        }
+        v.haloGain = haloGain;
+        v.haloEnvelope.start (h.attack, h.sustain * std::pow (pitchFactor, -0.4));
+    }
+
+    const float airGain = dbToGain (patch.air.gainDb);
+    if (airGain > 0.0f && 3.0 * f1 < 0.45 * fs)
+    {
+        v.airGain = airGain * std::pow (vel, 0.8f) * 0.5f;
+        for (auto& f : v.airFilters)
+            f.reset();
+        v.noise.seed (noiseSeed += 0x9E3779B9u);
+        v.airEnvelope.start (patch.air.attack, patch.air.decay * std::pow (pitchFactor, -0.3));
+    }
+
+    v.feltMix = patch.felt.enabled > 0.5f ? 1.0f : 0.0f;
+    if (v.feltMix > 0.0f)
+    {
+        const auto& f = patch.felt;
+        const double cutoff = std::max (double (f.minimumHz), f1 * f.softCutoff * std::pow (double (f.hardCutoff / f.softCutoff), double (vel)));
+        v.feltLeft.reset();
+        v.feltRight.reset();
+        v.feltLeft.setup (cutoff, fs);
+        v.feltRight.setup (cutoff, fs);
+    }
+}
+
+void Engine::noteOn (int note, int velocity) noexcept
+{
+    if (current == nullptr || switchingProgram)
+        return;
+
+    const auto& patch = current->patch;
+    const SampleZone* low = nullptr;
+    const SampleZone* high = nullptr;
+    float highWeight = 0.0f;
+    if (current->samples != nullptr && patch.sample.enabled > 0.5f)
+    {
+        std::array<const SampleZone*, maxCandidates> candidates {};
+        int numCandidates = 0;
+        for (const auto& z : current->samples->zones)
+            if (note >= z.lowNote && note <= z.highNote && numCandidates < maxCandidates)
+                candidates[size_t (numCandidates++)] = &z;
+        if (numCandidates > 0)
+        {
+            std::sort (candidates.begin(), candidates.begin() + numCandidates,
+                       [] (const SampleZone* a, const SampleZone* b) { return a->velocityCentre() < b->velocityCentre(); });
+            low = candidates[0];
+            if (velocity >= candidates[size_t (numCandidates - 1)]->velocityCentre())
+                low = candidates[size_t (numCandidates - 1)];
+            else
+            {
+                for (int i = 0; i + 1 < numCandidates; ++i)
+                {
+                    const double c0 = candidates[size_t (i)]->velocityCentre();
+                    const double c1 = candidates[size_t (i + 1)]->velocityCentre();
+                    if (velocity >= c0 && velocity < c1)
+                    {
+                        low = candidates[size_t (i)];
+                        high = candidates[size_t (i + 1)];
+                        highWeight = float (std::clamp ((velocity - c0) / (c1 - c0), 0.0, 1.0));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    for (auto& v : voices)
+        if (v.isActive() && v.note == note && ! v.isReleasing())
+        {
+            v.envelope.release (repeatReleaseSeconds);
+            v.haloEnvelope.release (std::max (repeatReleaseSeconds, double (patch.halo.release) * 0.5));
+            v.airEnvelope.release (repeatReleaseSeconds);
+            v.keyReleased = true;
+            v.heldByPedal = false;
+        }
+
+    Voice* v = findSlot();
+    v->note = note;
+    v->velocity = velocity;
+    v->order = ++orderCounter;
+    v->keyReleased = false;
+    v->heldByPedal = false;
+    v->lastLeft = 0.0f;
+    v->lastRight = 0.0f;
+    const float sampleGain = dbToGain (patch.sample.gainDb);
+    v->readers[0] = { low, 0.0, 1.0, low != nullptr ? sampleGain * std::cos (float (M_PI_2) * highWeight) : 0.0f };
+    v->readers[1] = { high, 0.0, 1.0, high != nullptr ? sampleGain * std::sin (float (M_PI_2) * highWeight) : 0.0f };
+    const float rangeDb = 60.0f * parameters.dynamics.load();
+    v->velocityGain = dbToGain (-rangeDb * (1.0f - float (velocity - 1) / 126.0f));
+    v->fundamentalHz = tuning::frequencyHz (note, bendSemitones);
+    v->envelope.start (parameters.attack.load() / 1000.0);
+    v->haloEnvelope = Envelope {};
+    v->haloEnvelope.prepare (fs);
+    v->airEnvelope = Envelope {};
+    v->airEnvelope.prepare (fs);
+    designVoice (*v);
+    updatePitch (*v);
+}
+
+void Engine::noteOff (int note) noexcept
+{
+    for (auto& v : voices)
+    {
+        if (! v.isActive() || v.note != note || v.keyReleased)
+            continue;
+        v.keyReleased = true;
+        if (pedalDown)
+            v.heldByPedal = true;
+        else
+            releaseVoice (v);
+    }
+}
+
+void Engine::sustainPedal (bool down) noexcept
+{
+    pedalDown = down;
+    if (down)
+        return;
+    for (auto& v : voices)
+    {
+        if (v.isActive() && v.heldByPedal)
+        {
+            v.heldByPedal = false;
+            releaseVoice (v);
+        }
+    }
+}
+
+void Engine::render (float* left, float* right, int start, int numSamples) noexcept
+{
+    float* l = left + start;
+    float* r = right + start;
+    for (auto& v : voices)
+        if (v.isActive())
+            renderVoice (v, l, r, numSamples);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        l[i] += residueLeft;
+        r[i] += residueRight;
+        residueLeft *= residueCoefficient;
+        residueRight *= residueCoefficient;
+    }
+
+    if (current != nullptr)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            l[i] = highShelf[0].process (lowShelf[0].process (highpass[0].process (l[i])));
+            r[i] = highShelf[1].process (lowShelf[1].process (highpass[1].process (r[i])));
+        }
+    }
+
+    const float targetCutoff = parameters.tone.load();
+    const float targetToneMix = targetCutoff >= Parameters::toneRange.maximum - 1.0f ? 0.0f : 1.0f;
+    smoothedCutoff = targetCutoff + (smoothedCutoff - targetCutoff) * std::pow (smoothingCoefficient, float (numSamples));
+    if (toneMix > 0.0f || targetToneMix > 0.0f)
+    {
+        toneFilter[0].setup (smoothedCutoff, fs);
+        toneFilter[1].setup (smoothedCutoff, fs);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            toneMix = targetToneMix > toneMix ? std::min (targetToneMix, toneMix + toneMixStep) : std::max (targetToneMix, toneMix - toneMixStep);
+            l[i] += toneMix * (toneFilter[0].lowpass (l[i]) - l[i]);
+            r[i] += toneMix * (toneFilter[1].lowpass (r[i]) - r[i]);
+        }
+    }
+
+    if (! effectsBypassed && current != nullptr)
+        reverb.process (l, r, numSamples);
+
+    const float targetGain = dbToGain (parameters.volume.load());
+    for (int i = 0; i < numSamples; ++i)
+    {
+        smoothedGain = targetGain + (smoothedGain - targetGain) * smoothingCoefficient;
+        l[i] *= smoothedGain;
+        r[i] *= smoothedGain;
+    }
+}
+
+void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) noexcept
+{
+    bool readersAlive = false;
+    for (const auto& reader : v.readers)
+        readersAlive = readersAlive || reader.zone != nullptr;
+    if (v.envelope.isActive() && ! readersAlive && v.strike.size() == 0 && v.hammerLevel < 1.0e-6f)
+        v.envelope.cut (0.0);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float sl = 0.0f;
+        float sr = 0.0f;
+        const bool strikeActive = v.envelope.isActive();
+        for (auto& reader : v.readers)
+        {
+            if (! strikeActive)
+                break;
+            if (reader.zone == nullptr)
+                continue;
+            const auto& zone = *reader.zone;
+            const auto index = static_cast<int64_t> (reader.position);
+            if (index >= zone.length() - 1)
+            {
+                reader.zone = nullptr;
+                continue;
+            }
+            const float fraction = float (reader.position - double (index));
+            const int64_t base = index + interpolationMargin;
+            const double remaining = double (zone.length() - 1 - index) / reader.increment;
+            const float endFade = float (std::min (1.0, remaining / (sampleEndFadeSeconds * fs)));
+            const float g = reader.weight * zone.gain * zone.scale * endFade;
+            if (zone.format == SampleFormat::int16)
+            {
+                const int16_t* data[2] = { zone.pcm16[0].data(), zone.pcm16[zone.channels > 1 ? 1 : 0].data() };
+                readZone (interpolator, zone, data, base, fraction, g, sl, sr);
+            }
+            else
+            {
+                const float* data[2] = { zone.pcm32[0].data(), zone.pcm32[zone.channels > 1 ? 1 : 0].data() };
+                readZone (interpolator, zone, data, base, fraction, g, sl, sr);
+            }
+            reader.position += reader.increment;
+        }
+        if (v.feltMix > 0.0f)
+        {
+            sl = v.feltLeft.lowpass (sl);
+            sr = v.feltRight.lowpass (sr);
+        }
+        const bool monoSample = (v.readers[0].zone != nullptr && v.readers[0].zone->channels == 1)
+                                || (v.readers[1].zone != nullptr && v.readers[1].zone->channels == 1);
+        if (monoSample)
+        {
+            const float m = 0.5f * (sl + sr);
+            sl = m * v.panLeft * float (M_SQRT2);
+            sr = m * v.panRight * float (M_SQRT2);
+        }
+
+        float bl = 0.0f;
+        float br = 0.0f;
+        if (strikeActive)
+            v.strike.render (bl, br);
+        if (strikeActive && v.hammerLevel > 1.0e-6f)
+        {
+            const float h = v.hammerFilter.lowpass (v.noise.next()) * v.hammerLevel;
+            v.hammerLevel *= v.hammerDecay;
+            bl += h * v.panLeft;
+            br += h * v.panRight;
+        }
+
+        const float e = v.envelope.next() * v.velocityGain;
+        float outL = e * (sl + bl);
+        float outR = e * (sr + br);
+
+        if (v.haloGain > 0.0f && v.haloEnvelope.isActive())
+        {
+            float hl = 0.0f;
+            float hr = 0.0f;
+            v.halo.render (hl, hr);
+            const float he = v.haloEnvelope.next() * v.velocityGain * v.haloGain;
+            outL += he * hl;
+            outR += he * hr;
+        }
+
+        if (v.airGain > 0.0f && v.airEnvelope.isActive())
+        {
+            const float nl = v.noise.next();
+            const float nr = v.noise.next();
+            const float ae = v.airEnvelope.next() * v.velocityGain * v.airGain;
+            outL += ae * (v.airFilters[0].bandpass (nl) + 0.6f * v.airFilters[2].bandpass (nl));
+            outR += ae * (v.airFilters[1].bandpass (nr) + 0.6f * v.airFilters[3].bandpass (nr));
+        }
+
+        v.lastLeft = outL;
+        v.lastRight = outR;
+        left[i] += outL;
+        right[i] += outR;
+        if (! v.isActive())
+        {
+            v.lastLeft = 0.0f;
+            v.lastRight = 0.0f;
+            break;
+        }
+    }
+    v.strike.maintain (partialSilence);
+    v.halo.maintain (partialSilence);
+}
+}

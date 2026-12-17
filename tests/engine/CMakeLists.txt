@@ -1,0 +1,4 @@
+add_executable(ekaterina_engine_tests tests.cpp)
+target_link_libraries(ekaterina_engine_tests PRIVATE ekaterina_engine)
+target_compile_options(ekaterina_engine_tests PRIVATE ${EKATERINA_WARNINGS})
+add_test(NAME engine COMMAND ekaterina_engine_tests)

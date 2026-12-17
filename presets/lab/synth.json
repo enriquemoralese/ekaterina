@@ -1,0 +1,56 @@
+{
+ "name": "Lab A: synthesized",
+ "parameters": {},
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "body": {
+   "gainDb": 0,
+   "brightness": 0.5,
+   "decay": 1,
+   "unisonCents": 0.8,
+   "aftersound": 0.35,
+   "hammer": 0.3
+  },
+  "halo": {
+   "gainDb": -20,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.35
+  },
+  "glass": {
+   "gainDb": -24,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -30,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "eq": {
+   "highpassHz": 30,
+   "lowShelfHz": 180,
+   "lowShelfDb": 2,
+   "highShelfHz": 4500,
+   "highShelfDb": -4
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 3.8,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0.35
+  }
+ }
+}

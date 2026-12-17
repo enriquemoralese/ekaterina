@@ -1,24 +1,28 @@
-# Progreso
+# Progress
 
-## Dónde estamos
-Fase 1 terminada en la rama `fase-1`, en STOP: Enrique prueba que el plugin abre y suena en FL Studio.
+## Where we are
+Phase 2, part 1 (soft piano) on branch `fase-2`, at STOP: Enrique listens to `listening/round-01/index.html`.
 
-## Fase 0 (terminada, 16/12/2026)
-- Herramientas, fuentes y licencias revisadas; plan en `docs/PLAN.md`.
-- Respuestas de Enrique: nombre Ekaterina; JUCE 8.0.18-security; curva de afinación; CMake, Ninja y pluginval (LLVM no por ahora); descargas aprobadas; él baja Newari Bansuri y Pleyel Felt a `samples/inbox/`.
+## Phase 0 (done, 16/12/2026)
+- Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
 
-## Fase 1 (hecha, esperando prueba en FL)
-- Motor sampler, cargador, plugin VST3/AU/Standalone universal firmado, render y herramienta de capturas.
-- Piano: Accurate-Salamander, 5 capas (1, 4, 8, 12, 16), 150 zonas, 475 MB en RAM, estéreo tal como se grabó.
-- Validación: auval PASA, pluginval strictness 10 PASA en VST3 y AU.
-- Gates: ver `build/gates/gates.json` y el reporte del cierre de fase.
+## Phase 1 (approved and tagged `fase-1`, 17/12/2026)
+- Sampler engine, loader, universal signed VST3/AU/Standalone plugin, render CLI, screenshot tool.
+- Piano: Accurate-Salamander, 5 layers, 150 zones, 475 MB RAM (32-bit float stereo).
 
-## Problemas conocidos (se resuelven en Fase 2)
-- Contrafase de origen en varias notas (C5 pierde 8.4 dB en mono, A3 5.5, F#7 6.4). Comparar A/B las dos opciones estéreo acordadas.
-- RAM: solo caben 5 capas en 500 MB con estéreo en float. La opción estéreo A (mono por nota) libera la mitad.
-- Es un piano de cola brillante; el carácter suave y de fieltro es trabajo de Fase 2.
+## Phase 2, part 1 (in progress)
+- New direction saved in `docs/DIRECTION.md`. Everything renamed to English; parameter IDs frozen.
+- Section 5 fixes: declick test now fails when the declick is removed (0.0597 vs 0.0012 with it); keyboard labels MIDI 60 = C5; samples now int16 mono, 4 soft layers: 95 MB instead of 475 MB.
+- Hybrid engine: synthesized body, halo, glass, air, EQ and FDN reverb, all allocation-free.
+- Sources measured: Accurate, Noct (downloaded 17/12/2026) and Pleyel Felt. Shipped default (`Soft Piano`): Noct mono body plus synthesized halo, glass and air, until the listening test decides.
+- Listening kit round 01: (1) synth vs recording vs hybrid, (2) Accurate vs Noct vs Pleyel, (3) stereo A vs B, (4) 16-bit vs 32-bit float in RAM.
 
-## Pendiente de Enrique
-- Probar en FL Studio (pasos en el mensaje de cierre de Fase 1).
-- Bajar VocalSet v1.1 desde el navegador (Zenodo bloquea la descarga automática) a `samples/inbox/`.
-- Newari Bansuri y Pleyel Felt a `samples/inbox/` antes de la Fase 2.
+## Known issues
+- Pleyel Felt: licence does not clearly allow use inside Ekaterina (see SOURCES.md). Its recordings vary 10 to 15 dB in level between neighbouring roots and are noisier than Salamander.
+- The aliasing gate is not meaningful for synthesized layers (random phases differ between renders); it is valid for recordings only.
+- Synthesized piano tuning reads up to 2.5 cents off the curve at the top octave because the measurement fits stretched partials; recordings read 0.4 cents.
+
+## Waiting on Enrique
+- Listening round 01 and scores.
+- VocalSet v1.1 from a browser into `samples/inbox/` (Zenodo blocks automated downloads).
+- Newari Bansuri into `samples/inbox/` (for the flute, later).
