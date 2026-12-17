@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter, resample_poly, sosfiltfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -19,8 +19,6 @@ from tuning_curve import curve_cents
 
 SALAMANDER_FILE = re.compile(r"^(\d{3})_([A-G]#?\d)v(\d{2})\.flac$")
 SFZ_REGION = re.compile(r"sample=\S*?(\d{3}_[A-G]#?\dv\d{2}\.flac).*?lokey=(\d+).*?lovel=(\d+)")
-PLEYEL_FILE = re.compile(r"^Pleyel Felt-(rr\d)-([pf])-([a-g])(#?)(\d)\.wav$")
-PLEYEL_NOTES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
 ONSET_DB = -50.0
 END_DB = -72.0
 PRE_ROLL_S = 0.001
@@ -28,7 +26,8 @@ FADE_IN_S = 0.001
 MAX_FADE_OUT_S = 1.0
 LOW_CROSSOVER_HZ = 150.0
 MAX_MONO_LOSS_DB = 3.0
-QUIET_TAKE_DBFS = -40.0
+MIN_PARTIALS_FOR_INHARMONICITY = 5
+INHARMONICITY_RANGE = (1e-5, 0.02)
 
 
 @dataclass
@@ -181,40 +180,29 @@ def salamander_takes(origin: Path, sfz: Path, layers: list[int]) -> dict[int, li
     return takes
 
 
-def pleyel_root(m: re.Match) -> int:
-    return 12 * (int(m.group(5)) + 2) + PLEYEL_NOTES[m.group(3)] + (1 if m.group(4) else 0)
+def mid_side(y: np.ndarray, decimation: int) -> tuple[np.ndarray, np.ndarray]:
+    """Mid at full rate and side band-limited and decimated: above about 11 kHz the image becomes mono."""
+    mid = (y[:, 0] + y[:, 1]) / 2
+    side = (y[:, 0] - y[:, 1]) / 2
+    if decimation > 1:
+        side = resample_poly(side, 1, decimation)
+    return mid, side
 
 
-def usable_take(path: Path, root: int) -> bool:
-    """A take is usable when it is loud enough to be a note and its pitch can be measured near the expected root."""
-    x, sr = sf.read(path, always_2d=True)
-    if 20 * np.log10(np.max(np.abs(x)) + 1e-12) < QUIET_TAKE_DBFS:
-        return False
-    onset = int(np.argmax(np.abs(x[:, 0]) > 0.1 * np.max(np.abs(x[:, 0]))))
-    cents, _, _ = partial_fit_tuning(x[:, 0], sr, root, onset)
-    return bool(np.isfinite(cents)) and abs(cents) < 50
+def smoothed_inharmonicity(measured: dict[int, float | None]) -> dict[int, float]:
+    """Keeps reliable per-root measurements and fills the rest from a straight line in log B fitted to them."""
+    good = {r: b for r, b in measured.items() if b is not None}
+    if len(good) < 3:
+        return {}
+    roots = np.array(sorted(good))
+    slope, intercept = np.polyfit(roots, np.log10([good[r] for r in roots]), 1)
+    return {r: (good[r] if r in good else float(10 ** (intercept + slope * r))) for r in measured}
 
 
-def pleyel_takes(dspreset: Path) -> dict[int, list[Take]]:
-    """Pleyel Felt: two velocity layers (p, f) per root, roots read from the file names; the first round robin unless it is too quiet or not at the named pitch (rr1-f-a#5 plays G#5)."""
-    roots: dict[int, dict[str, dict[str, Path]]] = {}
-    for f in (dspreset.parent / "Samples").glob("Pleyel Felt-rr*.wav"):
-        m = PLEYEL_FILE.match(f.name)
-        if m:
-            roots.setdefault(pleyel_root(m), {}).setdefault(m.group(2), {})[m.group(1)] = f
-    takes: dict[int, list[Take]] = {}
-    for root in sorted(roots):
-        chosen = []
-        for layer, (dynamic, low_velocity) in enumerate((("p", 1), ("f", 81)), start=1):
-            options = roots[root].get(dynamic, {})
-            path = options.get("rr1") or options.get("rr2")
-            if path is None:
-                sys.exit(f"Pleyel Felt has no {dynamic} take for note {root}")
-            if "rr2" in options and not usable_take(path, root):
-                path = options["rr2"]
-            chosen.append(Take(path, root, layer, low_velocity))
-        takes[root] = chosen
-    return takes
+def reliable_inharmonicity(signal: np.ndarray, sr: int, root: int) -> float | None:
+    _, b, used = partial_fit_tuning(signal, sr, root, 0)
+    low, high = INHARMONICITY_RANGE
+    return float(b) if used >= MIN_PARTIALS_FOR_INHARMONICITY and np.isfinite(b) and low < b < high else None
 
 
 def write_flac(path: Path, y: np.ndarray, sr: int, bits: int) -> tuple[float, bytes]:
@@ -227,36 +215,28 @@ def write_flac(path: Path, y: np.ndarray, sr: int, bits: int) -> tuple[float, by
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--source", choices=["salamander", "pleyel"], required=True)
-    p.add_argument("--origin", type=Path, help="folder of NNN_NoteVxx.flac files (salamander)")
-    p.add_argument("--sfz", type=Path, help="original SFZ for velocity floors (salamander)")
-    p.add_argument("--dspreset", type=Path, help="Pleyel Felt .dspreset file (pleyel)")
+    p.add_argument("--origin", type=Path, required=True, help="folder of NNN_NoteVxx.flac files")
+    p.add_argument("--sfz", type=Path, required=True, help="original SFZ, for velocity floors")
     p.add_argument("--layers", default="1,4,8,12")
     p.add_argument("--stereo", choices=["mono", "aligned"], default="mono")
+    p.add_argument("--side-decimation", type=int, choices=[1, 2], default=2, help="aligned only: store the side at the full or half sample rate")
     p.add_argument("--bits", type=int, choices=[16, 24], default=16)
     p.add_argument("--name", default="Piano")
     p.add_argument("--credit", default="")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
 
-    if a.source == "salamander":
-        layers = [int(c) for c in a.layers.split(",")]
-        if layers != sorted(set(layers)) or not all(1 <= c <= 16 for c in layers):
-            sys.exit("invalid layers: numbers from 1 to 16, no repeats, in order")
-        if a.origin is None or a.sfz is None:
-            sys.exit("salamander needs --origin and --sfz")
-        takes = salamander_takes(a.origin, a.sfz, layers)
-    else:
-        if a.dspreset is None:
-            sys.exit("pleyel needs --dspreset")
-        takes = pleyel_takes(a.dspreset)
+    layers = [int(c) for c in a.layers.split(",")]
+    if layers != sorted(set(layers)) or not all(1 <= c <= 16 for c in layers):
+        sys.exit("invalid layers: numbers from 1 to 16, no repeats, in order")
+    takes = salamander_takes(a.origin, a.sfz, layers)
 
     a.out.mkdir(parents=True, exist_ok=True)
     for old in a.out.glob("*.flac"):
         old.unlink()
     roots = sorted(takes)
     channels = smoothed_channels([channel_balance_db(takes[r], max_seconds(r)) for r in roots]) if a.stereo == "mono" else [0] * len(roots)
-    zones, report, ram_bytes = [], [], 0
+    zones, report, ram_bytes, measured_b = [], [], 0, {}
     for root, (low_note, high_note), channel in zip(roots, note_ranges(roots), channels, strict=True):
         audio = []
         for take in takes[root]:
@@ -265,32 +245,54 @@ def main() -> None:
                 x = np.repeat(x, 2, axis=1)
             audio.append((trim(x[:, :2], sr, max_seconds(root)), sr))
         ranges = velocity_ranges([t.low_velocity for t in takes[root]])
+        root_b = []
         for take, (x, sr), (low_velocity, high_velocity) in zip(takes[root], audio, ranges, strict=True):
+            name = f"{root:03d}_l{take.layer:02d}.flac"
+            zone = {"file": name, "root": root, "lowNote": low_note, "highNote": high_note,
+                    "lowVelocity": low_velocity, "highVelocity": high_velocity}
             if a.stereo == "mono":
                 y = x[:, channel]
                 detail = {"channel": "left" if channel == 0 else "right"}
                 tuning_signal = y
+                zone["gainDb"], content = write_flac(a.out / name, y, sr, a.bits)
+                ram_bytes += y.size * 2
             else:
                 y, delay, width = aligned_stereo(x, sr)
                 detail = {"delay_samples": round(delay, 2), "side_width": round(width, 2), "mono_loss_db": round(mono_loss_db(y, sr), 2)}
-                tuning_signal = y[:, 0]
+                mid, side = mid_side(y, a.side_decimation)
+                tuning_signal = mid
+                zone["gainDb"], content = write_flac(a.out / name, mid, sr, a.bits)
+                ram_bytes += mid.size * 2
+                if np.max(np.abs(side)) > 1e-7:
+                    side_name = f"{root:03d}_l{take.layer:02d}_side.flac"
+                    zone["sideFile"] = side_name
+                    zone["sideDecimation"] = a.side_decimation
+                    zone["sideGainDb"], side_content = write_flac(a.out / side_name, side, sr // a.side_decimation, a.bits)
+                    zone["sideBytes"] = len(side_content)
+                    zone["sideSha256"] = hashlib.sha256(side_content).hexdigest()
+                    ram_bytes += side.size * 2
             measured = measured_cents(tuning_signal, sr, root)
-            name = f"{root:03d}_l{take.layer:02d}.flac"
-            gain_db, content = write_flac(a.out / name, y, sr, a.bits)
-            ram_bytes += y.size * 2
-            zones.append({
-                "file": name, "root": root, "lowNote": low_note, "highNote": high_note,
-                "lowVelocity": low_velocity, "highVelocity": high_velocity,
-                "cents": round(curve_cents(root) - measured, 2), "gainDb": round(gain_db, 3),
-                "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
-                "measuredCents": round(measured, 2), "seconds": round(len(y) / sr, 2), "source": take.path.name,
-            })
+            root_b.append(reliable_inharmonicity(tuning_signal, sr, root))
+            zone["gainDb"] = round(zone["gainDb"], 3)
+            if "sideGainDb" in zone:
+                zone["sideGainDb"] = round(zone["sideGainDb"], 3)
+            zone.update({"cents": round(curve_cents(root) - measured, 2), "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+                         "measuredCents": round(measured, 2), "seconds": round(len(y) / sr, 2), "source": take.path.name})
+            zones.append(zone)
             report.append({"root": root, "layer": take.layer, "measured_cents": round(measured, 2), **detail})
+        found = [b for b in root_b if b is not None]
+        measured_b[root] = float(np.median(found)) if found else None
+
+    inharmonicity = smoothed_inharmonicity(measured_b)
+    for zone in zones:
+        if zone["root"] in inharmonicity:
+            zone["inharmonicity"] = round(inharmonicity[zone["root"]], 7)
 
     sample_map = {"name": a.name, "credit": a.credit, "stereo": a.stereo, "zones": zones}
     (a.out / "map.json").write_text(json.dumps(sample_map, indent=1, ensure_ascii=False))
     disk = sum(f.stat().st_size for f in a.out.glob("*.flac"))
-    print(json.dumps({"zones": len(zones), "ram_mb_int16": round(ram_bytes / 1e6, 1), "disk_mb": round(disk / 1e6, 1), "detail": report}))
+    print(json.dumps({"zones": len(zones), "ram_mb_int16": round(ram_bytes / 1e6, 1), "disk_mb": round(disk / 1e6, 1),
+                      "inharmonicity_measured_roots": sum(b is not None for b in measured_b.values()), "detail": report}))
 
 
 if __name__ == "__main__":

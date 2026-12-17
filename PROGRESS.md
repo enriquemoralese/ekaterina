@@ -1,7 +1,7 @@
 # Progress
 
 ## Where we are
-Phase 2, part 1 (soft piano) on branch `fase-2`, at STOP: Enrique listens to `listening/round-01/index.html`.
+Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-02/index.html` (new soft piano against the round 01 winner; ambient piano A long halo against B frozen). Rule set by Enrique: the new soft piano is approved if it scores 8 or more and does not lose to the old one; if it loses, go back to the old one and explain what changed. Do not start the trap bell.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -17,12 +17,23 @@ Phase 2, part 1 (soft piano) on branch `fase-2`, at STOP: Enrique listens to `li
 - Sources measured: Accurate, Noct (downloaded 17/12/2026) and Pleyel Felt. Shipped default (`Soft Piano`): Noct mono body plus synthesized halo, glass and air, until the listening test decides.
 - Listening kit round 01: (1) synth vs recording vs hybrid, (2) Accurate vs Noct vs Pleyel, (3) stereo A vs B, (4) 16-bit vs 32-bit float in RAM.
 
+## Round 01 result (17/12/2026)
+- C hybrid won (9); Accurate body won (9); phase-aligned stereo won (8); 16-bit, no difference heard. Pleyel Felt removed.
+
+## Round 02 work (17/12/2026)
+- New soft piano (`presets/lab/soft_piano_v2.json`): Accurate body, aligned stereo stored as mid plus 24 kHz side (142 MB RAM instead of 190), halo, glass and air lowered 2.5 dB to keep the round 01 balance against the quieter Accurate body.
+- Aliasing gate rebuilt: the old test subtracted two sample rates and counted filter-shape differences and a one-sample phase offset as aliasing. Real aliasing: -80 dB.
+- Tuning: halo and glass now use each sample's measured inharmonicity; detuned pairs beat at most 0.8 Hz; the gate measures the mid with pairs centred.
+- Reverb: 16 lines, 6 input diffusers, 2 ms modulation; ringing 3.4 to 4.3 dB (was 4.6 to 6.7), density at 115 to 140 ms (was 150 to 175). Probe: `tools/reverb_probe.py`.
+- Ambient piano A (long halo) and B (frozen): `presets/lab/ambient_a_long_halo.json`, `presets/lab/ambient_b_frozen.json`.
+- The round 01 winner is rendered with the round 01 engine (`build/round01/ekaterina_render`, built from commit a2541a3) so the comparison is exact.
+
 ## Known issues
-- Pleyel Felt: licence does not clearly allow use inside Ekaterina (see SOURCES.md). Its recordings vary 10 to 15 dB in level between neighbouring roots and are noisier than Salamander.
-- The aliasing gate is not meaningful for synthesized layers (random phases differ between renders); it is valid for recordings only.
-- Synthesized piano tuning reads up to 2.5 cents off the curve at the top octave because the measurement fits stretched partials; recordings read 0.4 cents.
+- CPU of the new soft piano: 4.4 to 6.0% on 8-note chords (two channels read per note), against 2.8 to 3.5% for the round 01 winner. Within the 8% target.
+- Single-channel tuning readings reach 4.7 cents on some notes (one ear hears one member of a detuned pair, or the right mic of the recording); the mid stays within 3 cents.
+- The installed `Soft Piano` preset still uses the round 01 winner's settings until round 02 decides; it now plays through the new engine (new reverb, capped halo beating).
 
 ## Waiting on Enrique
-- Listening round 01 and scores.
+- Listening round 02 and scores.
 - VocalSet v1.1 from a browser into `samples/inbox/` (Zenodo blocks automated downloads).
 - Newari Bansuri into `samples/inbox/` (for the flute, later).

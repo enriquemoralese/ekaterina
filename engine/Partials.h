@@ -42,11 +42,11 @@ public:
         float r = 0.0f;
         for (int i = 0; i < count; ++i)
         {
+            const float v = im[size_t (i)] * amp[size_t (i)];
             const float nr = re[size_t (i)] * cosStep[size_t (i)] - im[size_t (i)] * sinStep[size_t (i)];
             const float ni = re[size_t (i)] * sinStep[size_t (i)] + im[size_t (i)] * cosStep[size_t (i)];
             re[size_t (i)] = nr;
             im[size_t (i)] = ni;
-            const float v = ni * amp[size_t (i)];
             amp[size_t (i)] *= decay[size_t (i)];
             l += v * left[size_t (i)];
             r += v * right[size_t (i)];

@@ -1,0 +1,134 @@
+{
+ "round": "round-02",
+ "intro": "Phase 2, round 02. Same notes, chords, melody and 808 beat as round 01. Every version in a clip is matched to -20 LUFS (the beat sits at the same level in every version). Labels are shuffled per test. Score each version 1 to 10, write notes, then reveal.",
+ "tests": [
+  {
+   "id": "soft",
+   "title": "1. Soft piano: new combined version against the round 01 winner",
+   "question": "Which soft piano is closer to intimate, felt, glassy and dreamy?",
+   "notes": [
+    "One of them is exactly the round 01 winner, rendered with the round 01 engine."
+   ],
+   "candidates": [
+    {
+     "name": "New: Accurate body, aligned mid/side stereo, 16-bit, rebalanced halo, glass and air, new reverb",
+     "preset": "presets/lab/soft_piano_v2.json",
+     "samples_folder": "accurate_ms"
+    },
+    {
+     "name": "Round 01 winner: Noct mono body with halo, glass and air (round 01 engine)",
+     "preset": "presets/lab/round01_winner.json",
+     "samples_folder": "noct_mono",
+     "renderer": "build/round01/ekaterina_render"
+    }
+   ],
+   "clips": [
+    {
+     "id": "soft",
+     "title": "Single notes, soft",
+     "midi": "soft"
+    },
+    {
+     "id": "medium",
+     "title": "Single notes, medium",
+     "midi": "medium"
+    },
+    {
+     "id": "hard",
+     "title": "Single notes, hard",
+     "midi": "hard"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    },
+    {
+     "id": "melody808",
+     "title": "Melody over an 808 beat",
+     "midi": "melody",
+     "with_beat": true
+    },
+    {
+     "id": "chordsdry",
+     "title": "Chords, dry (no effects)",
+     "midi": "chords",
+     "dry": true
+    },
+    {
+     "id": "melodydry",
+     "title": "Melody, dry (no effects)",
+     "midi": "melody",
+     "dry": true
+    }
+   ]
+  },
+  {
+   "id": "ambient",
+   "title": "2. Ambient piano: two directions",
+   "question": "Which direction do you want for the ambient piano? The reverb is half of this sound: listen for metallic ringing, and for whether the halo feels like part of the piano.",
+   "candidates": [
+    {
+     "name": "A: long halo (clear piano, wide glassy tail blooming behind)",
+     "preset": "presets/lab/ambient_a_long_halo.json",
+     "samples_folder": "accurate_ms"
+    },
+    {
+     "name": "B: frozen (the note dissolves into a dark, hazy pad)",
+     "preset": "presets/lab/ambient_b_frozen.json",
+     "samples_folder": "accurate_ms"
+    }
+   ],
+   "clips": [
+    {
+     "id": "soft",
+     "title": "Single notes, soft",
+     "midi": "soft"
+    },
+    {
+     "id": "medium",
+     "title": "Single notes, medium",
+     "midi": "medium"
+    },
+    {
+     "id": "hard",
+     "title": "Single notes, hard",
+     "midi": "hard"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    },
+    {
+     "id": "melody808",
+     "title": "Melody over an 808 beat",
+     "midi": "melody",
+     "with_beat": true
+    },
+    {
+     "id": "chordsdry",
+     "title": "Chords, dry (no effects)",
+     "midi": "chords",
+     "dry": true
+    },
+    {
+     "id": "melodydry",
+     "title": "Melody, dry (no effects)",
+     "midi": "melody",
+     "dry": true
+    }
+   ]
+  }
+ ]
+}

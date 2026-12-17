@@ -33,6 +33,7 @@ class Candidate:
     preset: str
     sample_format: str = "int16"
     samples_folder: str = ""
+    renderer: str = ""
 
 
 @dataclass
@@ -116,7 +117,8 @@ def write_compositions(folder: Path) -> dict[str, Path]:
 
 
 def render(renderer: Path, samples: Path, candidate: Candidate, midi: Path, out: Path, dry: bool) -> dict:
-    command = [str(renderer), "--preset", candidate.preset, "--midi", str(midi), "--out", str(out), "--samples", str(samples),
+    binary = Path(candidate.renderer) if candidate.renderer else renderer
+    command = [str(binary), "--preset", candidate.preset, "--midi", str(midi), "--out", str(out), "--samples", str(samples),
                "--rate", str(RATE), "--sample-format", candidate.sample_format]
     if dry:
         command.append("--dry")
@@ -143,7 +145,9 @@ def measure(renderer: Path, samples: Path, candidate: Candidate, paths: dict[str
 def match_clip(takes: dict[str, np.ndarray], beat: np.ndarray | None) -> dict[str, np.ndarray]:
     out = {}
     for label, x in takes.items():
-        y = x * 10 ** ((TARGET_LUFS - integrated_lufs(x, RATE)) / 20)
+        y = x
+        for _ in range(4):
+            y = y * 10 ** ((TARGET_LUFS - integrated_lufs(y, RATE)) / 20)
         if beat is not None:
             n = max(len(y), len(beat))
             mix = np.zeros((n, 2))

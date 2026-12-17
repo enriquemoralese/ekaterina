@@ -11,8 +11,8 @@ namespace ekaterina
 class Reverb
 {
 public:
-    static constexpr int lines = 8;
-    static constexpr int diffusers = 4;
+    static constexpr int lines = 16;
+    static constexpr int diffusers = 6;
 
     void prepare (double sampleRate);
     void configure (const Patch::ReverbSettings& settings) noexcept;

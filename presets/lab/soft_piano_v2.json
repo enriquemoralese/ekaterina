@@ -1,6 +1,6 @@
 {
- "name": "Lab B: recording (pleyel)",
- "samples": "pleyel_mono/map.json",
+ "name": "Soft Piano (round 02 candidate)",
+ "samples": "accurate_ms/map.json",
  "parameters": {},
  "patch": {
   "felt": {
@@ -26,7 +26,27 @@
    "lowCutHz": 200
   },
   "stereo": {
-   "spread": 0.35
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -22.5,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.35
+  },
+  "glass": {
+   "gainDb": -26.5,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
   }
  }
 }

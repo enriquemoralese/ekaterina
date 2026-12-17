@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Reverb.h"
 #include "loading/SampleLoader.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -20,6 +21,7 @@ struct Options
     int block = 256;
     double maxTail = 40.0;
     bool dry = false;
+    bool impulseResponse = false;
     ekaterina::SampleFormat format = ekaterina::SampleFormat::int16;
 };
 
@@ -42,6 +44,11 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
         if (key == "--dry")
         {
             o.dry = true;
+            continue;
+        }
+        if (key == "--impulse-response")
+        {
+            o.impulseResponse = true;
             continue;
         }
         if (i + 1 >= args.size())
@@ -72,9 +79,9 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
             return false;
         }
     }
-    if (o.preset == juce::File() || o.midi == juce::File() || o.output == juce::File())
+    if (o.preset == juce::File() || (o.midi == juce::File() && ! o.impulseResponse) || o.output == juce::File())
     {
-        error = "usage: ekaterina-render --preset p.json --midi m.mid --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
+        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
         return false;
     }
     if (o.rate < 8000.0 || o.rate > 384000.0 || o.block < 1 || o.block > 8192)
@@ -117,6 +124,51 @@ std::vector<ekaterina::MidiEvent> readEvents (const juce::File& file, double rat
 }
 }
 
+bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buffer, double rate)
+{
+    file.getParentDirectory().createDirectory();
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (32));
+    return writer != nullptr && writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+}
+
+int renderImpulseResponse (const Options& o, const ekaterina::Patch& patch)
+{
+    auto settings = patch.reverb;
+    settings.mix = 1.0f;
+    ekaterina::Reverb reverb;
+    reverb.prepare (o.rate);
+    reverb.configure (settings);
+    const int total = int ((std::max (1.0f, settings.decay) * 1.5f + 1.0f) * o.rate);
+    juce::AudioBuffer<float> buffer (2, total);
+    buffer.clear();
+    std::vector<float> left (size_t (o.block));
+    std::vector<float> right (size_t (o.block));
+    double processSeconds = 0.0;
+    for (int start = 0; start < total; start += o.block)
+    {
+        const int n = std::min (o.block, total - start);
+        std::fill (left.begin(), left.end(), 0.0f);
+        std::fill (right.begin(), right.end(), 0.0f);
+        if (start == 0)
+            left[0] = 1.0f;
+        const auto t0 = std::chrono::steady_clock::now();
+        reverb.process (left.data(), right.data(), n);
+        processSeconds += std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        if (start == 0)
+            left[0] -= 1.0f;
+        buffer.copyFrom (0, start, left.data(), n);
+        buffer.copyFrom (1, start, right.data(), n);
+    }
+    if (! writeWav (o.output, buffer, o.rate))
+        return fail ("could not write " + o.output.getFullPathName());
+    std::cout << "{\"out\": \"" << o.output.getFullPathName() << "\", \"seconds\": " << total / o.rate
+              << ", \"cpu_one_core\": " << processSeconds / (total / o.rate) << "}" << std::endl;
+    return 0;
+}
+
 int main (int argc, char* argv[])
 {
     juce::StringArray args (argv, argc);
@@ -130,6 +182,8 @@ int main (int argc, char* argv[])
     const double loadSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - loadStart).count();
     if (loaded.program == nullptr)
         return fail (loaded.error);
+    if (o.impulseResponse)
+        return renderImpulseResponse (o, loaded.program->patch);
 
     auto events = readEvents (o.midi, o.rate, error);
     if (error.isNotEmpty())

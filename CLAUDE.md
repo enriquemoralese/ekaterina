@@ -25,10 +25,11 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Build: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`
 - Tests: `./build/tests/engine/ekaterina_engine_tests` and `.venv/bin/python -m pytest -q tests`
 - Lint: `uvx ruff@0.17.7 check --no-cache --quiet .`
-- Prepare the soft piano (Noct, mono body): `.venv/bin/python -I tools/prepare_piano.py --source salamander --origin samples/raw/noct/48khz24bit --sfz samples/raw/noct/sfz_minimum/Noct-SalamanderGrandPiano_flat.sfz --layers 1,4,8,12 --stereo mono --name "Noct soft, mono" --credit "Noct-Salamander V6.3" --out samples/built/noct_mono` (`--stereo aligned` for option B, `--bits 24` for the reference; `--source pleyel --dspreset <file>` for Pleyel Felt)
+- Prepare the soft piano (Accurate, phase-aligned mid/side): `.venv/bin/python -I tools/prepare_piano.py --origin samples/raw/accurate/48khz24bit --sfz samples/raw/accurate/sfz_minimum/Accurate-SalamanderGrandPiano_flat.Recommended.sfz --layers 1,4,8,12 --stereo aligned --side-decimation 2 --name "Accurate soft, aligned mid/side" --credit "Accurate-Salamander V6.3" --out samples/built/accurate_ms` (`--stereo mono` for one channel per note, `--bits 24` for a reference)
 - Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]`
 - Gates: `.venv/bin/python -I tools/gates.py --render <ekaterina_render> --preset "presets/Soft Piano.json" --samples samples/built --out build/gates/soft`
-- Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-01/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-01`
+- Reverb probe (ringing, echo density, decay per band): `.venv/bin/python -I tools/reverb_probe.py --render <ekaterina_render> --preset <json> --samples samples/built --out build/ir.wav` (the renderer's `--impulse-response` writes the wet impulse response)
+- Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-02/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-02` (a candidate may name its own `renderer`, used to replay an earlier round exactly)
 - Install and validate: `scripts/install.sh && scripts/validate.sh`
 - UI screenshots: `./build/tools/capture/ekaterina_capture_artefacts/Release/ekaterina_capture build/captures`
 
@@ -47,10 +48,11 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - C++20, CMake + Ninja, JUCE **8.0.18-security** pinned by tag in `external/JUCE` (out of git) and checked by CMake. Universal `arm64;x86_64`, ad hoc signing, macOS 11+.
 - Tuning: exact equal temperament up to C5 (MIDI 72), linear stretch to +8 cents at MIDI 96, flat above. Every layer follows this curve, synthesized partials included. Gates measure against it.
 - Note names: FL Studio convention in the UI (MIDI 60 = C5). In code and docs, MIDI numbers.
-- Piano stereo: never sum L+R. Option A: best channel per note (running median over 5 roots) plus our own pan and width. Option B: channels aligned in phase, lows below 150 Hz in mono, side narrowed until mono loss is at most 3 dB.
+- Piano stereo: never sum L+R. Chosen in round 01: channels aligned in phase, lows below 150 Hz in mono, side narrowed until mono loss is at most 3 dB. Stored as mid at full rate plus side at half rate (side above 11 kHz measured at -73 dB median): 142 MB instead of 190, with every note at full length.
 - Samples in RAM: int16 normalized per zone with TPDF dither (93 dB SNR measured), mono or stereo, read by a 16-tap sinc interpolator. One process-wide cache shares a sample set between plugin instances. Files are FLAC, checked by size and SHA-256.
-- Synthesized layers: modal piano body (`PartialBank<56>`) with inharmonicity measured on Noct, felt lowpass fitted to the recordings' spectral centroid, halo (`PartialBank<8>`), glass, air (noise into bandpass filters), hammer noise.
-- Effects: EQ, Tone filter and an 8-line FDN reverb. `--dry` / `setEffectsBypassed` skips them for dry renders.
+- Synthesized layers: modal piano body (`PartialBank<56>`), felt lowpass fitted to the recordings' spectral centroid, halo (`PartialBank<16>`, up to 8 harmonics, width), glass, air (noise into bandpass filters), hammer noise. Halo and glass partials use each zone's measured inharmonicity (map key `inharmonicity`) so they line up with the recording; detuned pairs beat at most 0.8 Hz. Partials start at phase 0 on the note-on sample.
+- Felt filter steps aside when its cutoff would pass 18 kHz or 0.45 of the sample rate, so every sample rate sounds the same.
+- Effects: EQ, Tone filter and a 16-line FDN reverb (6 input allpass diffusers per side, modulated taps up to 2 ms). `--dry` / `setEffectsBypassed` skips them for dry renders.
 - Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers.
 - Audio thread: no allocation, no locks, no file access. Presets load on a separate thread; the program swaps only after all voices are silent. In silence the engine returns zeros without processing.
 - Plugin state: schema version (2) + parameters + preset name.
@@ -63,4 +65,5 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | A test with every code change | commit hook |
 | Clean-context review for large changes | commit hook |
 | Declick, tuning, zero allocations, idle in silence, int16 SNR | `tests/engine/tests.cpp` |
-| Mono loss at most 3 dB per note, tuning, CPU, RAM, load | `tools/gates.py` |
+| Mono loss at most 3 dB per note, tuning on the mid with pairs centred, real aliasing, CPU, RAM, load | `tools/gates.py` |
+| No metallic ringing in the reverb | `tools/reverb_probe.py` (measured, not yet a hard gate) |

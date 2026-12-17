@@ -7,14 +7,17 @@ namespace ekaterina
 {
 namespace
 {
-constexpr std::array<float, Reverb::lines> baseLengthsMs { 29.7f, 37.1f, 41.1f, 43.7f, 53.3f, 59.9f, 67.7f, 73.1f };
-constexpr std::array<float, Reverb::diffusers> diffuserMsLeft { 4.7f, 6.3f, 8.9f, 11.3f };
-constexpr std::array<float, Reverb::diffusers> diffuserMsRight { 5.1f, 6.9f, 9.4f, 12.1f };
-constexpr std::array<float, Reverb::lines> lfoHz { 0.11f, 0.17f, 0.23f, 0.29f, 0.13f, 0.19f, 0.31f, 0.37f };
-constexpr float maxModulationMs = 0.9f;
+constexpr std::array<float, Reverb::lines> baseLengthsMs { 23.3f, 27.1f, 31.7f, 36.1f, 39.7f, 44.3f, 49.1f, 53.9f,
+                                                           58.7f, 64.1f, 69.7f, 75.1f, 81.7f, 89.3f, 97.1f, 106.3f };
+constexpr std::array<float, Reverb::diffusers> diffuserMsLeft { 2.9f, 4.7f, 7.3f, 11.3f, 16.1f, 22.7f };
+constexpr std::array<float, Reverb::diffusers> diffuserMsRight { 3.3f, 5.3f, 8.1f, 12.1f, 17.3f, 24.1f };
+constexpr std::array<float, Reverb::lines> lfoHz { 0.071f, 0.113f, 0.157f, 0.199f, 0.241f, 0.283f, 0.331f, 0.373f,
+                                                   0.089f, 0.131f, 0.173f, 0.217f, 0.263f, 0.307f, 0.349f, 0.397f };
+constexpr float maxModulationMs = 2.0f;
 constexpr float maxSizeScale = 2.0f;
 constexpr float maxPredelayMs = 200.0f;
 constexpr float idleThreshold = 1.0e-6f;
+constexpr float outputScale = 0.6f;
 
 int nextPowerOfTwo (int n)
 {
@@ -69,7 +72,7 @@ void Reverb::prepare (double sampleRate)
     for (int i = 0; i < lines; ++i)
     {
         delays[size_t (i)].allocate (ms (baseLengthsMs[size_t (i)] * maxSizeScale + maxModulationMs) + 8);
-        lfoPhase[size_t (i)] = float (i) * 0.7f;
+        lfoPhase[size_t (i)] = float (i) * 2.39996f;
         lfoStep[size_t (i)] = float (2.0 * M_PI * lfoHz[size_t (i)] / fs);
     }
     configured = false;
@@ -162,12 +165,21 @@ void Reverb::process (float* left, float* right, int numSamples) noexcept
         const float householder = sum * (2.0f / float (lines));
         for (int l = 0; l < lines; ++l)
         {
-            const float input = l < lines / 2 ? inL : inR;
-            delays[size_t (l)].push (out[size_t (l)] - householder + 0.35f * input);
+            const float input = (l & 1) == 0 ? inL : inR;
+            const float sign = (l & 2) == 0 ? 1.0f : -1.0f;
+            delays[size_t (l)].push (out[size_t (l)] - householder + 0.25f * sign * input);
         }
 
-        const float wetL = out[0] - out[2] + out[4] - out[6] + 0.5f * (out[1] + out[5]);
-        const float wetR = out[1] - out[3] + out[5] - out[7] + 0.5f * (out[2] + out[6]);
+        float wetL = 0.0f;
+        float wetR = 0.0f;
+        for (int l = 0; l < lines; l += 2)
+        {
+            const float sign = (l & 4) == 0 ? 1.0f : -1.0f;
+            wetL += sign * out[size_t (l)];
+            wetR += sign * out[size_t (l + 1)];
+        }
+        wetL *= outputScale;
+        wetR *= outputScale;
         left[i] += wet * wetL;
         right[i] += wet * wetR;
         outputPeak = std::max ({ outputPeak, std::abs (wetL), std::abs (wetR) });

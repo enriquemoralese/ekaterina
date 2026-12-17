@@ -47,6 +47,38 @@ def mono_loss_db(x: np.ndarray, rate: int, lowpass_hz: float | None = None) -> f
     return float(10 * np.log10(mono / (stereo + 1e-30) + 1e-30))
 
 
+def aliasing_db(low_rate: np.ndarray, reference: np.ndarray, window: int = 8192, floor_db: float = -70.0, guard_bins: int = 4) -> float:
+    """Energy of a 44.1 kHz render that sits outside every partial of a 96 kHz reference, relative to the whole signal.
+
+    Differences in filter shape only change the level of partials that are already there, so they are not counted.
+    """
+    n = min(len(low_rate), len(reference))
+    low = low_rate[:n].reshape(n, -1).mean(axis=1)
+    ref = reference[:n].reshape(n, -1).mean(axis=1)
+    taper = np.hanning(window)
+    alias, total = 0.0, 0.0
+    for start in range(0, n - window, window // 2):
+        p_low = np.abs(np.fft.rfft(low[start : start + window] * taper)) ** 2
+        p_ref = np.abs(np.fft.rfft(ref[start : start + window] * taper)) ** 2
+        total += float(p_low.sum())
+        if p_ref.max() <= 0:
+            alias += float(p_low.sum())
+            continue
+        present = p_ref > p_ref.max() * 10 ** (floor_db / 10)
+        mask = np.convolve(present, np.ones(2 * guard_bins + 1), mode="same") > 0
+        alias += float(np.maximum(p_low[~mask] - p_ref[~mask], 0.0).sum())
+    return float(10 * np.log10(alias / total + 1e-30)) if total > 0 else float("-inf")
+
+
+def rate_difference_db(low_rate: np.ndarray, reference: np.ndarray, sr: int, below_hz: float) -> float:
+    """Waveform difference between two sample rates below a frequency: catches timing, tuning and level errors, not aliasing."""
+    n = min(len(low_rate), len(reference))
+    sos = butter(8, below_hz, "low", fs=sr, output="sos")
+    a = sosfilt(sos, low_rate[:n], axis=0)
+    b = sosfilt(sos, reference[:n], axis=0)
+    return float(10 * np.log10(np.mean((a - b) ** 2) / (np.mean(a**2) + 1e-30) + 1e-30))
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--render", type=Path, required=True)
@@ -56,8 +88,14 @@ def main() -> None:
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
 
-    def run(name: str, rate: int = 48000, dry: bool = False) -> tuple[dict, np.ndarray, int]:
-        info = render(a.render, a.preset, a.samples, a.out / f"{name}.mid", a.out / f"{name}_{rate}.wav", rate, dry=dry)
+    centred = json.loads(a.preset.read_text())
+    for section in ("halo", "glass"):
+        centred.setdefault("patch", {}).setdefault(section, {})["detuneCents"] = 0
+    centred_preset = a.out / "centred_preset.json"
+    centred_preset.write_text(json.dumps(centred))
+
+    def run(name: str, rate: int = 48000, dry: bool = False, preset: Path | None = None) -> tuple[dict, np.ndarray, int]:
+        info = render(a.render, preset or a.preset, a.samples, a.out / f"{name}.mid", a.out / f"{name}_{rate}.wav", rate, dry=dry)
         x, r = sf.read(a.out / f"{name}_{rate}.wav", always_2d=True)
         return info, x, r
 
@@ -71,13 +109,18 @@ def main() -> None:
 
     results: dict = {}
     info, x, rate = run("sweep", dry=True)
-    errors, losses = {}, {}
+    _, centred_sweep, _ = run("sweep", dry=True, preset=centred_preset)
+    errors, losses, per_ear = {}, {}, {}
     for i, n in enumerate(range(21, 109)):
         segment = x[int(i * SPACING * rate) : int((i * SPACING + 1.5) * rate)]
-        errors[n] = round(tuning_error(segment[:, 0], rate, n), 2)
+        centred_segment = centred_sweep[int(i * SPACING * rate) : int((i * SPACING + 1.5) * rate)]
+        errors[n] = round(tuning_error(centred_segment.mean(axis=1), rate, n), 2)
+        per_ear[n] = round(max(tuning_error(segment[:, c], rate, n) for c in (0, 1)), 2), round(min(tuning_error(segment[:, c], rate, n) for c in (0, 1)), 2)
         losses[n] = round(mono_loss_db(segment, rate), 2)
     worst = max(errors, key=lambda k: abs(errors[k]))
-    results["tuning"] = {"worst_note": worst, "worst_error_cents": errors[worst], "errors": errors}
+    results["tuning"] = {"measured_on": "mid, halo and glass pairs centred", "worst_note": worst, "worst_error_cents": errors[worst], "errors": errors}
+    ear = max(per_ear, key=lambda k: max(abs(v) for v in per_ear[k]))
+    results["tuning_single_channel_worst"] = [ear, max(per_ear[ear], key=abs)]
     worst_mono = min(losses, key=losses.get)
     results["mono_loss"] = {"worst_note": worst_mono, "loss_db": losses[worst_mono], "pass": losses[worst_mono] >= -MONO_LOSS_LIMIT_DB, "per_note": losses}
     results["ram_samples_mb"] = info["ram_samples_mb"]
@@ -92,8 +135,8 @@ def main() -> None:
 
     per_rate = {}
     for test_rate in (44100, 48000, 96000):
-        _, z, rz = run("few", test_rate, dry=True)
-        per_rate[test_rate] = round(max(abs(tuning_error(z[int(i * SPACING * rz) : int((i * SPACING + 1.5) * rz), 0], rz, n))
+        _, z, rz = run("few", test_rate, dry=True, preset=centred_preset)
+        per_rate[test_rate] = round(max(abs(tuning_error(z[int(i * SPACING * rz) : int((i * SPACING + 1.5) * rz)].mean(axis=1), rz, n))
                                         for i, n in enumerate((33, 45, 60, 84, 100))), 2)
     results["tuning_per_rate"] = per_rate
 
@@ -127,10 +170,8 @@ def main() -> None:
         rendered.append(sf.read(a.out / f"high_{test_rate}.wav", always_2d=True)[0])
     low_rate, high_rate = rendered
     reference = resample_poly(high_rate, 147, 320, axis=0)
-    n = min(len(low_rate), len(reference))
-    sos = butter(8, 18000, "low", fs=44100, output="sos")
-    error = sosfilt(sos, low_rate[:n] - reference[:n], axis=0)
-    results["aliasing_db_below_signal_noise_layers_off"] = round(float(10 * np.log10(np.mean(error**2) / np.mean(low_rate[:n] ** 2))), 1)
+    results["aliasing_db"] = round(aliasing_db(low_rate, reference), 1)
+    results["rate_difference_db_below_10k"] = round(rate_difference_db(low_rate, reference, 44100, 10000.0), 1)
 
     (a.out / "gates.json").write_text(json.dumps(results, indent=1))
     summary = {k: v for k, v in results.items() if k not in ("tuning", "mono_loss")}

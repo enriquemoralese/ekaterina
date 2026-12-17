@@ -1,13 +1,11 @@
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from prepare_piano import PLEYEL_FILE, aligned_stereo, mono_loss_db, note_ranges, pleyel_root, smoothed_channels, usable_take, velocity_ranges
+from prepare_piano import aligned_stereo, mid_side, mono_loss_db, note_ranges, smoothed_channels, smoothed_inharmonicity, velocity_ranges
 
 SR = 48000
 
@@ -55,18 +53,31 @@ def test_aligned_stereo_leaves_a_coherent_pair_alone():
     assert mono_loss_db(y, SR) > -0.5
 
 
-def test_pleyel_root_from_file_name():
-    m = PLEYEL_FILE.match("Pleyel Felt-rr1-p-a#5.wav")
-    assert pleyel_root(m) == 94
-    assert pleyel_root(PLEYEL_FILE.match("Pleyel Felt-rr2-f-c0.wav")) == 24
-    assert re.match(PLEYEL_FILE, "Pleyel Felt-rt-a#5.wav") is None
+def test_mid_side_rebuilds_left_and_right():
+    rng = np.random.default_rng(5)
+    x = rng.standard_normal((SR, 2)) * 0.1
+    mid, side = mid_side(x, 1)
+    assert np.allclose(mid + side, x[:, 0]) and np.allclose(mid - side, x[:, 1])
+    _, half = mid_side(x, 2)
+    assert len(half) == SR // 2
 
 
-def test_usable_take_rejects_quiet_and_wrong_pitch(tmp_path):
-    f = 440.0 * 2 ** ((94 - 69) / 12)
-    sf.write(tmp_path / "good.wav", 0.5 * _tone(f), SR)
-    sf.write(tmp_path / "quiet.wav", 0.001 * _tone(f), SR)
-    sf.write(tmp_path / "wrong.wav", 0.5 * _tone(440.0 * 2 ** ((92 - 69) / 12)), SR)
-    assert usable_take(tmp_path / "good.wav", 94)
-    assert not usable_take(tmp_path / "quiet.wav", 94)
-    assert not usable_take(tmp_path / "wrong.wav", 94)
+def test_half_rate_side_keeps_everything_below_ten_khz():
+    t = np.arange(SR) / SR
+    side_tone = 0.2 * np.sin(2 * np.pi * 3000 * t)
+    x = np.stack([0.5 * np.sin(2 * np.pi * 440 * t) + side_tone, 0.5 * np.sin(2 * np.pi * 440 * t) - side_tone], axis=1)
+    _, side = mid_side(x, 2)
+    from scipy.signal import resample_poly
+
+    rebuilt = resample_poly(side, 2, 1)[: len(t)]
+    error = rebuilt[1000:-1000] - side_tone[1000:-1000]
+    assert 10 * np.log10(np.mean(error**2) / np.mean(side_tone**2)) < -50
+
+
+def test_smoothed_inharmonicity_fills_gaps_on_the_fitted_line():
+    measured = {21: 2e-4, 33: None, 45: 4e-4, 57: 8e-4, 69: None}
+    filled = smoothed_inharmonicity(measured)
+    assert filled[21] == 2e-4 and filled[57] == 8e-4
+    assert 2e-4 < filled[33] < 4e-4
+    assert filled[69] > 8e-4
+    assert smoothed_inharmonicity({21: None, 33: 1e-4}) == {}

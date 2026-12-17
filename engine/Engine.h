@@ -92,7 +92,7 @@ public:
     static constexpr int maxCandidates = 64;
     static constexpr int internalBlock = 32;
     static constexpr int strikePartials = 56;
-    static constexpr int haloPartials = 8;
+    static constexpr int haloPartials = 16;
 
     Engine();
 

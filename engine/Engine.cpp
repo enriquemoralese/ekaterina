@@ -15,6 +15,10 @@ constexpr double repeatReleaseSeconds = 0.12;
 constexpr double sampleEndFadeSeconds = 0.005;
 constexpr float partialSilence = 1.0e-6f;
 constexpr int maxBodyPartials = 24;
+constexpr double feltBypassFraction = 0.45;
+constexpr double feltBypassHz = 18000.0;
+constexpr double maxPairBeatHz = 0.8;
+constexpr int maxHaloHarmonics = 8;
 
 float dbToGain (float db) noexcept { return db <= silentDb ? 0.0f : std::pow (10.0f, db / 20.0f); }
 
@@ -30,6 +34,15 @@ double stretchedRatio (double harmonic, double b) noexcept
 
 double centsToRatio (double cents) noexcept { return std::exp2 (cents / 1200.0); }
 
+double pairSpread (double cents, double partialHz) noexcept
+{
+    const double half = centsToRatio (0.5 * cents);
+    const double beatHz = partialHz * (half * half - 1.0);
+    if (beatHz <= maxPairBeatHz)
+        return half;
+    return std::sqrt (1.0 + maxPairBeatHz / partialHz);
+}
+
 template <typename Sample>
 inline void readZone (const SincInterpolator& interpolator, const SampleZone& zone, const Sample* const* data, int64_t base, float fraction,
                       float gain, float& left, float& right) noexcept
@@ -43,6 +56,65 @@ inline void readZone (const SincInterpolator& interpolator, const SampleZone& zo
     }
     left += l;
     right += interpolator.read (data[1], base, fraction) * gain;
+}
+
+template <typename Sample>
+inline void readMidSide (const SincInterpolator& interpolator, const SampleZone& zone, const Sample* const* data, int64_t base, float fraction,
+                         double position, float gain, float& left, float& right) noexcept
+{
+    const float m = interpolator.read (data[0], base, fraction) * gain;
+    const double sidePosition = position / double (zone.sideDecimation);
+    const auto sideIndex = static_cast<int64_t> (sidePosition);
+    float s = 0.0f;
+    if (sideIndex < zone.sideLength() - 1)
+        s = interpolator.read (data[1], sideIndex + interpolationMargin, float (sidePosition - double (sideIndex))) * gain * zone.sideScale;
+    left += m + s;
+    right += m - s;
+}
+
+template <typename Sample>
+inline void readAny (const SincInterpolator& interpolator, const SampleZone& zone, const Sample* const* data, int64_t base, float fraction,
+                     double position, float gain, float& left, float& right) noexcept
+{
+    if (zone.sideDecimation > 0)
+        readMidSide (interpolator, zone, data, base, fraction, position, gain, left, right);
+    else
+        readZone (interpolator, zone, data, base, fraction, gain, left, right);
+}
+}
+
+namespace
+{
+float storeChannel (const float* data, int64_t length, SampleFormat format, std::vector<int16_t>& pcm16, std::vector<float>& pcm32, uint32_t seed)
+{
+    const auto total = static_cast<std::size_t> (length + 2 * interpolationMargin);
+    if (format == SampleFormat::float32)
+    {
+        pcm32.assign (total, 0.0f);
+        std::copy (data, data + length, pcm32.begin() + interpolationMargin);
+        return 1.0f;
+    }
+    float peak = 0.0f;
+    for (int64_t i = 0; i < length; ++i)
+        peak = std::max (peak, std::abs (data[i]));
+    const float scale = peak > 0.0f ? peak / 32767.0f : 1.0f / 32768.0f;
+    const float toInteger = 1.0f / scale;
+    uint32_t state = seed;
+    const auto uniform = [&state]
+    {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return float (state) * (1.0f / 4294967296.0f);
+    };
+    pcm16.assign (total, 0);
+    for (int64_t i = 0; i < length; ++i)
+    {
+        const float dither = uniform() - uniform();
+        const float v = std::round (data[i] * toInteger + dither);
+        pcm16[size_t (i + interpolationMargin)] = static_cast<int16_t> (std::clamp (v, -32768.0f, 32767.0f));
+    }
+    return scale;
 }
 }
 
@@ -89,6 +161,20 @@ SampleZone makeZone (const float* const* channelData, int numChannels, int64_t l
             z.pcm16[c][size_t (i + interpolationMargin)] = static_cast<int16_t> (std::clamp (v, -32768.0f, 32767.0f));
         }
     }
+    return z;
+}
+
+SampleZone makeMidSideZone (const float* mid, int64_t midLength, const float* side, int64_t sideLength, double sampleRate, int sideDecimation,
+                            float sideRelativeGain, SampleFormat format)
+{
+    SampleZone z;
+    z.sampleRate = sampleRate;
+    z.channels = 2;
+    z.format = format;
+    z.sideDecimation = std::max (1, sideDecimation);
+    z.scale = storeChannel (mid, midLength, format, z.pcm16[0], z.pcm32[0], 0x2545F491u);
+    const float sideScale = storeChannel (side, sideLength, format, z.pcm16[1], z.pcm32[1], 0x9E3779B9u);
+    z.sideScale = sideScale * sideRelativeGain / z.scale;
     return z;
 }
 
@@ -345,7 +431,8 @@ void Engine::designVoice (Voice& v) noexcept
     v.panLeft = std::cos (angle);
     v.panRight = std::sin (angle);
 
-    const double stretch = inharmonicity (v.note);
+    const SampleZone* bodyZone = v.readers[0].zone != nullptr ? v.readers[0].zone : v.readers[1].zone;
+    const double stretch = bodyZone != nullptr && bodyZone->inharmonicity > 0.0 ? bodyZone->inharmonicity : inharmonicity (v.note);
     v.strike.clear();
     v.halo.clear();
     v.hammerLevel = 0.0f;
@@ -403,11 +490,11 @@ void Engine::designVoice (Voice& v) noexcept
         const auto& g = patch.glass;
         const float level = glassGain * std::pow (vel, 1.3f) * 0.3f;
         const double t60 = g.decay * std::pow (pitchFactor, -0.3);
-        const double detune = centsToRatio (0.5 * g.detuneCents);
         constexpr std::array<float, 3> shape { 1.0f, 0.3f, 0.12f };
         for (int k = 0; k < 3; ++k)
         {
             const double ratio = stretchedRatio (g.ratio * (k + 1), stretch);
+            const double detune = pairSpread (g.detuneCents, ratio * f1);
             const float a = level * shape[size_t (k)];
             v.strike.add (ratio / detune, a, t60, 0.8f, 0.6f, f1, fs);
             v.strike.add (ratio * detune, a, t60, 0.6f, 0.8f, f1, fs);
@@ -418,18 +505,28 @@ void Engine::designVoice (Voice& v) noexcept
     if (haloGain > 0.0f)
     {
         const auto& h = patch.halo;
-        const std::array<float, 4> shape { 1.0f, 0.1f + 0.5f * h.brightness, 0.3f * h.brightness, 0.15f * h.brightness };
+        const int harmonics = std::clamp (int (std::lround (h.harmonics)), 1, maxHaloHarmonics);
+        std::array<float, maxHaloHarmonics> shape {};
+        shape[0] = 1.0f;
+        shape[1] = 0.1f + 0.5f * h.brightness;
+        shape[2] = 0.3f * h.brightness;
+        shape[3] = 0.15f * h.brightness;
+        for (int k = 4; k < maxHaloHarmonics; ++k)
+            shape[size_t (k)] = 0.15f * h.brightness * 16.0f / float ((k + 1) * (k + 1));
         float total = 0.0f;
-        for (auto s : shape)
-            total += s * s;
+        for (int k = 0; k < harmonics; ++k)
+            total += shape[size_t (k)] * shape[size_t (k)];
         const float norm = 0.3f / std::sqrt (total);
-        const double detune = centsToRatio (0.5 * h.detuneCents);
-        for (int k = 0; k < 4; ++k)
+        const float haloAngle = float (M_PI_4) * (1.0f - std::clamp (h.width, 0.0f, 1.0f));
+        const float near = std::cos (haloAngle);
+        const float far = std::sin (haloAngle);
+        for (int k = 0; k < harmonics; ++k)
         {
             const float a = shape[size_t (k)] * norm;
             const double ratio = stretchedRatio (k + 1, stretch);
-            v.halo.add (ratio / detune, a, 1000.0, 0.9f, 0.44f, f1, fs);
-            v.halo.add (ratio * detune, a, 1000.0, 0.44f, 0.9f, f1, fs);
+            const double detune = pairSpread (h.detuneCents, ratio * f1);
+            v.halo.add (ratio / detune, a, 1000.0, near, far, f1, fs);
+            v.halo.add (ratio * detune, a, 1000.0, far, near, f1, fs);
         }
         v.haloGain = haloGain;
         v.haloEnvelope.start (h.attack, h.sustain * std::pow (pitchFactor, -0.4));
@@ -445,11 +542,13 @@ void Engine::designVoice (Voice& v) noexcept
         v.airEnvelope.start (patch.air.attack, patch.air.decay * std::pow (pitchFactor, -0.3));
     }
 
-    v.feltMix = patch.felt.enabled > 0.5f ? 1.0f : 0.0f;
-    if (v.feltMix > 0.0f)
+    v.feltMix = 0.0f;
+    if (patch.felt.enabled > 0.5f)
     {
         const auto& f = patch.felt;
         const double cutoff = std::max (double (f.minimumHz), f1 * f.softCutoff * std::pow (double (f.hardCutoff / f.softCutoff), double (vel)));
+        if (cutoff < std::min (feltBypassHz, feltBypassFraction * fs))
+            v.feltMix = 1.0f;
         v.feltLeft.reset();
         v.feltRight.reset();
         v.feltLeft.setup (cutoff, fs);
@@ -646,12 +745,12 @@ void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) n
             if (zone.format == SampleFormat::int16)
             {
                 const int16_t* data[2] = { zone.pcm16[0].data(), zone.pcm16[zone.channels > 1 ? 1 : 0].data() };
-                readZone (interpolator, zone, data, base, fraction, g, sl, sr);
+                readAny (interpolator, zone, data, base, fraction, reader.position, g, sl, sr);
             }
             else
             {
                 const float* data[2] = { zone.pcm32[0].data(), zone.pcm32[zone.channels > 1 ? 1 : 0].data() };
-                readZone (interpolator, zone, data, base, fraction, g, sl, sr);
+                readAny (interpolator, zone, data, base, fraction, reader.position, g, sl, sr);
             }
             reader.position += reader.increment;
         }

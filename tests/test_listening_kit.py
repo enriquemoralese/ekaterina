@@ -61,3 +61,13 @@ def test_808_is_tuned_and_beat_is_finite():
     assert abs(peak - 55.0) < 1.5
     beat = trap_beat(2, BPM, [33, 30], 48000)
     assert beat.shape[1] == 2 and np.all(np.isfinite(beat))
+
+
+def test_match_clip_converges_for_very_quiet_takes():
+    t = np.arange(10 * 48000) / 48000
+    decaying = np.sin(2 * np.pi * 220 * t) * 10 ** (-3 * t / 4) * 10 ** (-55 / 20)
+    quiet = np.stack([decaying] * 2, axis=1)
+    loud = np.stack([_sine(330.0, 10.0, 0.1)] * 2, axis=1)
+    matched = match_clip({"X": quiet, "Y": loud}, None)
+    levels = [integrated_lufs(y, RATE) for y in matched.values()]
+    assert abs(levels[0] - levels[1]) < 0.1

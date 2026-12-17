@@ -28,13 +28,20 @@ struct SampleZone
     int channels = 1;
     SampleFormat format = SampleFormat::int16;
     float scale = 1.0f / 32768.0f;
+    int sideDecimation = 0;
+    float sideScale = 0.0f;
+    double inharmonicity = 0.0;
     std::vector<int16_t> pcm16[2];
     std::vector<float> pcm32[2];
 
-    int64_t length() const noexcept
+    int64_t length() const noexcept { return paddedLength (0) - 2 * interpolationMargin; }
+
+    int64_t sideLength() const noexcept { return sideDecimation > 0 ? paddedLength (1) - 2 * interpolationMargin : 0; }
+
+    int64_t paddedLength (int channel) const noexcept
     {
-        const auto padded = format == SampleFormat::int16 ? pcm16[0].size() : pcm32[0].size();
-        return static_cast<int64_t> (padded) - 2 * interpolationMargin;
+        const auto padded = format == SampleFormat::int16 ? pcm16[channel].size() : pcm32[channel].size();
+        return static_cast<int64_t> (padded);
     }
 
     double velocityCentre() const noexcept { return 0.5 * (lowVelocity + highVelocity); }
@@ -49,6 +56,9 @@ struct SampleZone
 };
 
 SampleZone makeZone (const float* const* channelData, int numChannels, int64_t length, double sampleRate, SampleFormat format);
+
+SampleZone makeMidSideZone (const float* mid, int64_t midLength, const float* side, int64_t sideLength, double sampleRate, int sideDecimation,
+                            float sideRelativeGain, SampleFormat format);
 
 struct SampleSet
 {

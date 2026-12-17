@@ -1,0 +1,53 @@
+{
+ "name": "Ambient Piano B: frozen",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "release": 3.0
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 14,
+   "minimumHz": 300
+  },
+  "eq": {
+   "highpassHz": 30,
+   "lowShelfHz": 180,
+   "lowShelfDb": 2,
+   "highShelfHz": 3000,
+   "highShelfDb": -8
+  },
+  "reverb": {
+   "mix": 0.6,
+   "decay": 12,
+   "predelayMs": 20,
+   "dampingHz": 2200,
+   "size": 2.0,
+   "modulation": 1.0,
+   "lowCutHz": 120
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -8,
+   "attack": 2.5,
+   "sustain": 40,
+   "release": 9,
+   "detuneCents": 9,
+   "brightness": 0.25,
+   "width": 0.75,
+   "harmonics": 8
+  },
+  "glass": {
+   "gainDb": -96
+  },
+  "air": {
+   "gainDb": -26,
+   "attack": 1.5,
+   "decay": 12,
+   "q": 3
+  }
+ }
+}

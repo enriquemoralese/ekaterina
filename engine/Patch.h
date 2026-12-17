@@ -42,6 +42,8 @@ struct Patch
         float release = 3.0f;
         float detuneCents = 4.0f;
         float brightness = 0.4f;
+        float width = 0.42f;
+        float harmonics = 4.0f;
     } halo;
 
     struct Glass
@@ -116,6 +118,8 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "halo.release", 0.05f, 12.0f, &p.halo.release },
         { "halo.detuneCents", 0.0f, 30.0f, &p.halo.detuneCents },
         { "halo.brightness", 0.0f, 1.0f, &p.halo.brightness },
+        { "halo.width", 0.0f, 1.0f, &p.halo.width },
+        { "halo.harmonics", 1.0f, 8.0f, &p.halo.harmonics },
         { "glass.gainDb", -96.0f, 24.0f, &p.glass.gainDb },
         { "glass.ratio", 1.0f, 8.0f, &p.glass.ratio },
         { "glass.decay", 0.05f, 10.0f, &p.glass.decay },

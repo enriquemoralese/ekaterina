@@ -478,6 +478,139 @@ void testFullPatchIsStable()
     }
     check (finite && peak < 4.0f, "every layer and the reverb together stay finite and bounded");
 }
+void testPartialStartsAtPhaseZero()
+{
+    PartialBank<4> bank;
+    bank.add (1.0, 0.5f, 10.0, 1.0f, 1.0f, 1000.0, 48000.0);
+    float l0 = 0.0f, r0 = 0.0f, l1 = 0.0f, r1 = 0.0f;
+    bank.render (l0, r0);
+    bank.render (l1, r1);
+    const float expected = 0.5f * float (std::sin (2.0 * M_PI * 1000.0 / 48000.0));
+    check (l0 == 0.0f && std::abs (l1 - expected) < 1.0e-4f, "a synthesized partial starts at phase zero on the note-on sample, at every sample rate");
+}
+
+void testHaloPairBeatsSlowly()
+{
+    Program program;
+    program.patch.sample.enabled = 0.0f;
+    program.patch.halo.gainDb = 0.0f;
+    program.patch.halo.detuneCents = 5.0f;
+    program.patch.halo.brightness = 0.0f;
+    program.patch.halo.attack = 0.001f;
+    program.patch.halo.sustain = 60.0f;
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    const int window = 960;
+    auto t = play (e, 48000 * 6, { { 0, 0x90, 100, 100 } });
+    std::vector<double> envelope;
+    for (size_t start = 4800; start + size_t (window) <= t.left.size(); start += size_t (window))
+    {
+        double sum = 0.0;
+        for (size_t i = start; i < start + size_t (window); ++i)
+        {
+            const double m = 0.5 * (double (t.left[i]) + double (t.right[i]));
+            sum += m * m;
+        }
+        envelope.push_back (std::sqrt (sum / window));
+    }
+    double mean = 0.0;
+    for (auto v : envelope)
+        mean += v / double (envelope.size());
+    const double frameRate = 48000.0 / window;
+    double bestHz = 0.0;
+    double bestPower = -1.0;
+    for (double hz = 0.25; hz < 20.0; hz += 0.05)
+    {
+        double re = 0.0;
+        double im = 0.0;
+        for (size_t i = 0; i < envelope.size(); ++i)
+        {
+            re += (envelope[i] - mean) * std::cos (2.0 * M_PI * hz * double (i) / frameRate);
+            im += (envelope[i] - mean) * std::sin (2.0 * M_PI * hz * double (i) / frameRate);
+        }
+        if (re * re + im * im > bestPower)
+        {
+            bestPower = re * re + im * im;
+            bestHz = hz;
+        }
+    }
+    char text[160];
+    std::snprintf (text, sizeof text, "the halo pair beats slowly even at MIDI 100 with 5 cents of detune: %.2f Hz (limit 1.2)", bestHz);
+    check (bestHz < 1.2, text);
+}
+
+void testHaloWidthAndHarmonics()
+{
+    auto render = [] (float width, float harmonics)
+    {
+        Program program;
+        program.patch.sample.enabled = 0.0f;
+        program.patch.halo.gainDb = 0.0f;
+        program.patch.halo.attack = 0.001f;
+        program.patch.halo.brightness = 1.0f;
+        program.patch.halo.width = width;
+        program.patch.halo.harmonics = harmonics;
+        Engine e;
+        e.prepare (48000.0);
+        e.publishProgram (&program);
+        waitForProgram (e, 48000.0);
+        return play (e, 24000, { { 0, 0x90, 48, 100 } });
+    };
+    const auto centred = render (0.0f, 4.0f);
+    float sideLevel = 0.0f;
+    for (size_t i = 0; i < centred.left.size(); ++i)
+        sideLevel = std::max (sideLevel, std::abs (centred.left[i] - centred.right[i]));
+    check (sideLevel < 1.0e-6f, "halo width 0 is mono");
+
+    const auto rich = render (0.5f, 8.0f);
+    const auto plain = render (0.5f, 1.0f);
+    const double f8 = 8.0 * tuning::frequencyHz (48);
+    auto energyAt = [] (const std::vector<float>& x, double hz)
+    {
+        double re = 0.0;
+        double im = 0.0;
+        for (size_t i = 4800; i < x.size(); ++i)
+        {
+            re += x[i] * std::cos (2.0 * M_PI * hz * double (i) / 48000.0);
+            im += x[i] * std::sin (2.0 * M_PI * hz * double (i) / 48000.0);
+        }
+        return re * re + im * im;
+    };
+    double richBest = 0.0;
+    double plainBest = 0.0;
+    for (double hz = f8 * 0.995; hz <= f8 * 1.03; hz += 0.5)
+    {
+        richBest = std::max (richBest, energyAt (rich.left, hz));
+        plainBest = std::max (plainBest, energyAt (plain.left, hz));
+    }
+    check (richBest > 100.0 * plainBest, "halo harmonics reach the 8th partial only when asked");
+}
+
+void testFeltBypassAboveNyquist()
+{
+    auto f = sineFixture (108, 4186.009, 44100.0, 1.0);
+    auto render = [&f] (bool felt)
+    {
+        Program program;
+        program.samples = &f->set;
+        program.patch.felt.enabled = felt ? 1.0f : 0.0f;
+        program.patch.felt.softCutoff = 4.0f;
+        program.patch.felt.hardCutoff = 30.0f;
+        Engine e;
+        e.prepare (44100.0);
+        e.publishProgram (&program);
+        waitForProgram (e, 44100.0);
+        return play (e, 8000, { { 0, 0x90, 108, 127 } });
+    };
+    const auto with = render (true);
+    const auto without = render (false);
+    float difference = 0.0f;
+    for (size_t i = 0; i < with.left.size(); ++i)
+        difference = std::max (difference, std::abs (with.left[i] - without.left[i]));
+    check (difference == 0.0f, "the felt filter steps aside when its cutoff would be above 18 kHz or 0.45 of the sample rate");
+}
 }
 
 int main()
@@ -501,6 +634,10 @@ int main()
     testInt16Storage();
     testIdleInSilence();
     testFullPatchIsStable();
+    testPartialStartsAtPhaseZero();
+    testFeltBypassAboveNyquist();
+    testHaloPairBeatsSlowly();
+    testHaloWidthAndHarmonics();
     std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
 }

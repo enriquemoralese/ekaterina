@@ -15,13 +15,44 @@ namespace ekaterina
 {
 namespace
 {
-bool dataIsIntact (const juce::MemoryBlock& data, const juce::var& zone)
+bool dataIsIntact (const juce::MemoryBlock& data, const juce::var& zone, const char* bytesKey = "bytes", const char* hashKey = "sha256")
 {
-    if (! zone.hasProperty ("bytes") || ! zone.hasProperty ("sha256"))
+    if (! zone.hasProperty (bytesKey) || ! zone.hasProperty (hashKey))
         return false;
-    if (static_cast<juce::int64> (data.getSize()) != static_cast<juce::int64> (zone["bytes"]))
+    if (static_cast<juce::int64> (data.getSize()) != static_cast<juce::int64> (zone[bytesKey]))
         return false;
-    return juce::SHA256 (data).toHexString() == zone["sha256"].toString();
+    return juce::SHA256 (data).toHexString() == zone[hashKey].toString();
+}
+
+struct Decoded
+{
+    juce::AudioBuffer<float> buffer;
+    double sampleRate = 0.0;
+};
+
+juce::String decodeFile (const juce::File& file, const juce::var& z, const char* bytesKey, const char* hashKey, Decoded& out)
+{
+    juce::MemoryBlock data;
+    if (! file.loadFileAsData (data) || ! dataIsIntact (data, z, bytesKey, hashKey))
+        return "sample file incomplete, damaged or missing its checksum in the map: " + file.getFullPathName();
+
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (data, false)));
+    if (reader == nullptr)
+        return "could not read: " + file.getFullPathName();
+    if (reader->lengthInSamples < 1 || reader->lengthInSamples > std::numeric_limits<int>::max() || reader->sampleRate < 8000.0
+        || reader->numChannels < 1 || reader->numChannels > 2)
+        return "unsupported format: " + file.getFullPathName();
+
+    const auto length = static_cast<int> (reader->lengthInSamples);
+    const int channels = int (reader->numChannels);
+    out.buffer.setSize (channels, length);
+    out.buffer.clear();
+    out.sampleRate = reader->sampleRate;
+    if (! reader->read (&out.buffer, 0, length, 0, true, channels > 1))
+        return "could not decode: " + file.getFullPathName();
+    return {};
 }
 
 juce::String validateZone (const juce::var& z)
@@ -43,36 +74,39 @@ juce::String validateZone (const juce::var& z)
 
 juce::String loadZone (const juce::File& map, const juce::var& z, SampleFormat format, SampleZone& target)
 {
-    const auto file = map.getSiblingFile (z["file"].toString());
-    juce::MemoryBlock data;
-    if (! file.loadFileAsData (data) || ! dataIsIntact (data, z))
-        return "sample file incomplete, damaged or missing its checksum in the map: " + file.getFullPathName();
+    Decoded main;
+    if (auto problem = decodeFile (map.getSiblingFile (z["file"].toString()), z, "bytes", "sha256", main); problem.isNotEmpty())
+        return problem;
+    const auto gainDb = double (z.getProperty ("gainDb", 0.0));
 
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (std::make_unique<juce::MemoryInputStream> (data, false)));
-    if (reader == nullptr)
-        return "could not read: " + file.getFullPathName();
-    if (reader->lengthInSamples < 1 || reader->lengthInSamples > std::numeric_limits<int>::max() || reader->sampleRate < 8000.0
-        || reader->numChannels < 1 || reader->numChannels > 2)
-        return "unsupported format: " + file.getFullPathName();
-
-    const auto length = static_cast<int> (reader->lengthInSamples);
-    const int channels = int (reader->numChannels);
-    juce::AudioBuffer<float> buffer (channels, length);
-    buffer.clear();
-    if (! reader->read (&buffer, 0, length, 0, true, channels > 1))
-        return "could not decode: " + file.getFullPathName();
-
-    const float* pointers[2] = { buffer.getReadPointer (0), buffer.getReadPointer (channels > 1 ? 1 : 0) };
-    target = makeZone (pointers, channels, length, reader->sampleRate, format);
+    if (z.hasProperty ("sideFile"))
+    {
+        Decoded side;
+        const auto sideFile = map.getSiblingFile (z["sideFile"].toString());
+        if (auto problem = decodeFile (sideFile, z, "sideBytes", "sideSha256", side); problem.isNotEmpty())
+            return problem;
+        const int decimation = int (z.getProperty ("sideDecimation", 0));
+        if (main.buffer.getNumChannels() != 1 || side.buffer.getNumChannels() != 1 || decimation < 1 || decimation > 4
+            || std::abs (main.sampleRate / decimation - side.sampleRate) > 1.0)
+            return "mid and side files do not match: " + sideFile.getFullPathName();
+        const auto relative = std::pow (10.0f, float (double (z.getProperty ("sideGainDb", 0.0)) - gainDb) / 20.0f);
+        target = makeMidSideZone (main.buffer.getReadPointer (0), main.buffer.getNumSamples(), side.buffer.getReadPointer (0),
+                                  side.buffer.getNumSamples(), main.sampleRate, decimation, relative, format);
+    }
+    else
+    {
+        const int channels = main.buffer.getNumChannels();
+        const float* pointers[2] = { main.buffer.getReadPointer (0), main.buffer.getReadPointer (channels > 1 ? 1 : 0) };
+        target = makeZone (pointers, channels, main.buffer.getNumSamples(), main.sampleRate, format);
+    }
     target.rootNote = z["root"];
     target.lowNote = z["lowNote"];
     target.highNote = z["highNote"];
     target.lowVelocity = z["lowVelocity"];
     target.highVelocity = z["highVelocity"];
     target.centsCorrection = z.getProperty ("cents", 0.0);
-    target.gain = std::pow (10.0f, float (double (z.getProperty ("gainDb", 0.0))) / 20.0f);
+    target.gain = std::pow (10.0f, float (gainDb) / 20.0f);
+    target.inharmonicity = std::clamp (double (z.getProperty ("inharmonicity", 0.0)), 0.0, 0.05);
     return {};
 }
 
