@@ -1,6 +1,6 @@
 # NEBLINA: build brief
 
-(Copia del brief original de Enrique, 16/12/2026. Es la fuente de verdad del alcance.)
+(Copia del brief original de Enrique, 16/12/2026. Es la fuente de verdad del alcance. El nombre definitivo es **Ekaterina**; "Neblina" fue el nombre de trabajo.)
 
 You are the lead audio DSP engineer, sound designer and UI designer on this project. Build me a software instrument (VST3 + AU) for FL Studio on my Mac. "Neblina" is a working name. Ask me once, in Phase 0, if I want another one, because changing it later breaks saved FL projects.
 

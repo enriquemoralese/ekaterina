@@ -1,20 +1,24 @@
 # Progreso
 
 ## Dónde estamos
-Fase 0 terminada, en STOP esperando respuestas de Enrique (16/12/2026).
+Fase 1 terminada en la rama `fase-1`, en STOP: Enrique prueba que el plugin abre y suena en FL Studio.
 
-## Hecho en Fase 0
-- Revisión de herramientas, fuentes y licencias.
-- Análisis de 81 muestras de Salamander y 18 de VCSL con `tools/analizar_muestras.py`.
-- Arquitectura y plan en `docs/PLAN.md`. Brief en `docs/BRIEF.md`.
+## Fase 0 (terminada, 16/12/2026)
+- Herramientas, fuentes y licencias revisadas; plan en `docs/PLAN.md`.
+- Respuestas de Enrique: nombre Ekaterina; JUCE 8.0.18-security; curva de afinación; CMake, Ninja y pluginval (LLVM no por ahora); descargas aprobadas; él baja Newari Bansuri y Pleyel Felt a `samples/inbox/`.
 
-## Esperando respuesta
-1. Nombre definitivo del plugin (fija los IDs que guarda FL).
-2. Versión de JUCE: 8.0.18-security (propuesta) o 9.0.7.
-3. Permiso para instalar: CMake y Ninja (Homebrew), pluginval v1.0.4 en `tools/bin` del proyecto, y opcional LLVM (clang-tidy) para lint de C++.
-4. Permiso para descargar: Accurate-Salamander FLAC (0.8 GB), selección de VCSL (hasta 1.2 GB), VocalSet v1.1 (2.1 GB).
-5. Descargas con cuenta (las hace Enrique y las deja en `samples/inbox/`): Newari Bansuri y, opcional, Pleyel Felt.
-6. Afinación del piano: temperamento igual hasta C5 con estiramiento suave arriba (propuesta) o igual estricto.
+## Fase 1 (hecha, esperando prueba en FL)
+- Motor sampler, cargador, plugin VST3/AU/Standalone universal firmado, render y herramienta de capturas.
+- Piano: Accurate-Salamander, 5 capas (1, 4, 8, 12, 16), 150 zonas, 475 MB en RAM, estéreo tal como se grabó.
+- Validación: auval PASA, pluginval strictness 10 PASA en VST3 y AU.
+- Gates: ver `build/gates/gates.json` y el reporte del cierre de fase.
 
-## Siguiente
-Fase 1, solo después de la respuesta: plugin mínimo que carga y suena en FL Studio.
+## Problemas conocidos (se resuelven en Fase 2)
+- Contrafase de origen en varias notas (C5 pierde 8.4 dB en mono, A3 5.5, F#7 6.4). Comparar A/B las dos opciones estéreo acordadas.
+- RAM: solo caben 5 capas en 500 MB con estéreo en float. La opción estéreo A (mono por nota) libera la mitad.
+- Es un piano de cola brillante; el carácter suave y de fieltro es trabajo de Fase 2.
+
+## Pendiente de Enrique
+- Probar en FL Studio (pasos en el mensaje de cierre de Fase 1).
+- Bajar VocalSet v1.1 desde el navegador (Zenodo bloquea la descarga automática) a `samples/inbox/`.
+- Newari Bansuri y Pleyel Felt a `samples/inbox/` antes de la Fase 2.

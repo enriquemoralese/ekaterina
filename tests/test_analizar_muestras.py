@@ -81,3 +81,39 @@ def test_muestras_no_finitas_se_reportan(tmp_path):
 def test_muestra_corta_no_inventa_cola(tmp_path):
     sf.write(tmp_path / "corta_C4.wav", _nota_sintetica(60, 0.0)[: int(0.2 * 48000)], 48000)
     assert analizar(tmp_path / "corta_C4.wav")["ruido_cola_db"] is None
+
+
+def test_fase_estereo_detecta_contrafase_y_retardo(tmp_path):
+    x = _nota_sintetica(57, 0.0)
+    contrafase = np.stack([x[:, 0], -0.5 * x[:, 0]], axis=1)
+    sf.write(tmp_path / "A3v1.wav", contrafase, 48000, subtype="PCM_24")
+    r = analizar(tmp_path / "A3v1.wav")
+    assert r["correlacion_lr"] < -0.99
+    assert r["perdida_mono_db"] < -8
+    assert abs(r["desbalance_lr_db"] - 6.0) < 0.2
+
+    retrasada = np.stack([x[:, 0], np.roll(x[:, 0], 7)], axis=1)
+    sf.write(tmp_path / "A3v2.wav", retrasada, 48000, subtype="PCM_24")
+    assert analizar(tmp_path / "A3v2.wav")["retardo_lr_muestras"] == -7
+
+    sf.write(tmp_path / "A3v3.wav", x, 48000, subtype="PCM_24")
+    r = analizar(tmp_path / "A3v3.wav")
+    assert r["perdida_mono_db"] == 0.0
+    assert r["retardo_lr_muestras"] == 0
+
+
+def test_ajuste_de_parciales_con_inarmonicidad_y_batido(tmp_path):
+    from analizar_muestras import afinacion_parciales
+
+    sr, midi, cents, b = 48000, 45, 5.0, 3e-4
+    f = 440.0 * 2 ** ((midi - 69 + cents / 100) / 12) / np.sqrt(1 + b)
+    t = np.arange(3 * sr) / sr
+    x = np.zeros_like(t)
+    for k in range(1, 9):
+        fk = k * f * np.sqrt(1 + b * k * k)
+        x += (1 / k) * (np.sin(2 * np.pi * fk * t) + 0.6 * np.sin(2 * np.pi * fk * 1.0015 * t))
+    x *= np.exp(-t / 2)
+    medido, b_medido, usados = afinacion_parciales(x, sr, midi, 0)
+    assert usados >= 5
+    assert abs(medido - cents) < 1.5
+    assert abs(b_medido - b) / b < 0.5
