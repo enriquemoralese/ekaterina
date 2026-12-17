@@ -1,4 +1,4 @@
-# Neblina (nombre de trabajo)
+# Ekaterina
 
 Instrumento VST3 + AU + Standalone para FL Studio en Mac. Piano suave con halo, pads, campanas trap, ney, voces. 40 presets excelentes.
 Brief completo: `docs/BRIEF.md`. Plan y arquitectura: `docs/PLAN.md`.
@@ -29,7 +29,11 @@ Brief completo: `docs/BRIEF.md`. Plan y arquitectura: `docs/PLAN.md`.
 - Detalle en `docs/PLAN.md`.
 
 ## Decisiones técnicas vigentes
-- C++20, CMake, JUCE fijado por tag exacto en `CMakeLists.txt` (propuesta: 8.0.18-security, pendiente de confirmar).
+- Nombre definitivo: **Ekaterina** (16/12/2026). Fija los IDs del plugin; no se cambia.
+- C++20, CMake, JUCE **8.0.18-security** fijado por tag en `external/JUCE` (clon superficial, fuera de git) y comprobado por CMake.
+- Curva de afinación única para todo el instrumento: temperamento igual exacto hasta C5 (MIDI 72); de C5 a C7 (MIDI 96) sube lineal hasta +8 cents; arriba de C7 se queda en +8. **Todas las capas de un preset siguen la misma curva** (halo y cristal incluidos). El gate de 3 cents se mide contra esta curva.
+- Estéreo del piano: nunca sumar L+R para hacer mono (las notas en contrafase pierden cuerpo). En Fase 2 se comparan A (mejor canal por nota + ancho nuestro) y B (canales alineados en fase por nota, grave en mono, estéreo natural arriba). Meta: íntimo y real, sin ancho artificial.
+- LLVM/clang-tidy: no instalado. Si hace falta para revisar el hilo de audio, se pide en Fase 3.
 - Binario universal `arm64;x86_64`, firma ad hoc.
 - El audio thread no asigna memoria, no bloquea y no toca archivos. Muestras cargadas en RAM al cambiar preset, en un hilo aparte.
 - Estado del plugin: versión de esquema + parámetros + nombre del preset; compatible hacia adelante.

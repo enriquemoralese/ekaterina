@@ -1,0 +1,4 @@
+add_executable(ekaterina_pruebas_motor pruebas.cpp)
+target_link_libraries(ekaterina_pruebas_motor PRIVATE ekaterina_motor)
+target_compile_options(ekaterina_pruebas_motor PRIVATE ${EKATERINA_AVISOS})
+add_test(NAME motor COMMAND ekaterina_pruebas_motor)

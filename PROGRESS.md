@@ -1,20 +1,23 @@
 # Progreso
 
 ## Dónde estamos
-Fase 0 terminada, en STOP esperando respuestas de Enrique (16/12/2026).
+Fase 1 en curso (rama `fase-1`): plugin mínimo real que carga y suena en FL Studio.
 
-## Hecho en Fase 0
-- Revisión de herramientas, fuentes y licencias.
-- Análisis de 81 muestras de Salamander y 18 de VCSL con `tools/analizar_muestras.py`.
-- Arquitectura y plan en `docs/PLAN.md`. Brief en `docs/BRIEF.md`.
+## Fase 0 (terminada, 16/12/2026)
+- Herramientas, fuentes y licencias revisadas; 81 muestras de Salamander y 18 de VCSL medidas. Plan en `docs/PLAN.md`.
+- Respuestas de Enrique: nombre Ekaterina; JUCE 8.0.18-security; curva de afinación (ver `CLAUDE.md`); instalar CMake, Ninja y pluginval (LLVM no por ahora); descargar Accurate-Salamander, selección de VCSL y VocalSet v1.1; Enrique baja Newari Bansuri y Pleyel Felt a `samples/inbox/` antes de la Fase 2.
 
-## Esperando respuesta
-1. Nombre definitivo del plugin (fija los IDs que guarda FL).
-2. Versión de JUCE: 8.0.18-security (propuesta) o 9.0.7.
-3. Permiso para instalar: CMake y Ninja (Homebrew), pluginval v1.0.4 en `tools/bin` del proyecto, y opcional LLVM (clang-tidy) para lint de C++.
-4. Permiso para descargar: Accurate-Salamander FLAC (0.8 GB), selección de VCSL (hasta 1.2 GB), VocalSet v1.1 (2.1 GB).
-5. Descargas con cuenta (las hace Enrique y las deja en `samples/inbox/`): Newari Bansuri y, opcional, Pleyel Felt.
-6. Afinación del piano: temperamento igual hasta C5 con estiramiento suave arriba (propuesta) o igual estricto.
+## Fase 1: tareas
+- [x] CMake 4.5.1 y Ninja instalados; pluginval 1.0.4 en `tools/bin/`; JUCE 8.0.18-security en `external/JUCE`.
+- [ ] Descargas aprobadas.
+- [ ] Re-medir afinación y fase en Accurate-Salamander (no asumir que ya está corregido).
+- [ ] Preparación de muestras con la curva de afinación.
+- [ ] Motor: capa sampler, voces, envolvente, pedal.
+- [ ] Plugin VST3/AU/Standalone universal, firmado, instalado.
+- [ ] `render/` y pruebas automáticas del motor.
+- [ ] auval y pluginval (strictness 10).
+- [ ] Pasos para escanear en FL Studio. STOP.
 
-## Siguiente
-Fase 1, solo después de la respuesta: plugin mínimo que carga y suena en FL Studio.
+## Pendiente para Fase 2
+- Comparar estéreo A/B del piano (ver `CLAUDE.md`).
+- A/B Salamander procesado contra Pleyel Felt.
