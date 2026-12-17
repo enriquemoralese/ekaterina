@@ -6,7 +6,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from beat import bass_808, trap_beat
-from listening_kit import BPM, RATE, dark_trap_melody, match_clip, slow_minor_chords
+from listening_kit import BPM, RATE, bell_melody, dark_trap_melody, match_clip, pad_under_melody, slow_minor_chords
 from loudness import integrated_lufs, true_peak_dbtp
 
 
@@ -71,3 +71,16 @@ def test_match_clip_converges_for_very_quiet_takes():
     matched = match_clip({"X": quiet, "Y": loud}, None)
     levels = [integrated_lufs(y, RATE) for y in matched.values()]
     assert abs(levels[0] - levels[1]) < 0.1
+
+
+def test_level_offset_places_a_take_under_the_backing():
+    take = np.stack([_sine(330.0, 4.0, 0.05)] * 2, axis=1)
+    silent = np.zeros((6 * RATE, 2))
+    mixed = match_clip({"X": take}, silent, -4.0)["X"]
+    assert len(mixed) == len(silent)
+    assert abs(integrated_lufs(mixed[: len(take)], RATE) + 24.0) < 0.1
+
+
+def test_bell_line_is_monophonic_enough_and_pad_stays_above_the_808():
+    assert min(n.note for n in bell_melody()) >= 66
+    assert min(n.note for n in pad_under_melody()) >= 56

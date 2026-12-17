@@ -33,7 +33,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 8.0; }
+    double getTailLengthSeconds() const override { return 20.0; }
 
     int getNumPrograms() override { return std::max (1, presetNames.size()); }
     int getCurrentProgram() override;
@@ -58,7 +58,8 @@ private:
     void handleNoteOn (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
     void handleNoteOff (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
     void pushKeyboardEvent (uint8_t status, uint8_t data1, uint8_t data2) noexcept;
-    void finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message, bool applyParameters);
+    void finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message, const juce::String& name, int serial);
+    juce::String currentChoice() const;
     void requestPreset (const juce::String& name, bool applyParameters);
     void releaseRetiredPrograms();
     void handleAsyncUpdate() override;
@@ -90,6 +91,7 @@ private:
     juce::String requestedName { defaultPreset };
     bool requestedApplyParameters = false;
     int requestSerial = 1;
+    bool parametersWaiting = false;
     std::vector<std::pair<juce::String, float>> parametersToApply;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Processor)

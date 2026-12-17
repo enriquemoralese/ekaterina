@@ -57,3 +57,20 @@ The audio thread never allocates, never waits on a lock and never reads the disk
 | 4 | UI: Play and Edit pages, central live vector visual, Bend Range in settings |
 | 5 | The 40 presets in batches with listening kits |
 | 6 | Level matching, CPU, guide, backup |
+
+## 6. Flute and voice (plan only, 17/12/2026)
+- Newari Bansuri: its Pianobook page shows no licence of its own, so the general Pianobook EULA appears to apply, the same one that blocked Pleyel Felt. The zip needs an account and was not checked. Do not use it without written permission from its author.
+- Flute sources with clear terms: University of Iowa (sustained notes at pp, mf and ff, with and without vibrato; "may be downloaded and used for any projects, without restrictions"); VSCO 2 Community Edition (CC0; 120 MB of flute, at least 14 long vibrato recordings between C3 and C6 by file name, one dynamic). No clean bansuri or ney was found.
+- Ney: modelled tube, breath and overblow on top of a real flute's breath. The risk is the attack and the transitions between notes.
+- Voice: VocalSet, CC BY 4.0, credit Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo.
+
+## 7. Presets near the dropped ambient B, rethought (17/12/2026)
+Rule: the note stays clear, the space behind it is light and open. Starting point for each one is the approved Ambient Piano, never B.
+| Preset | Before | Now |
+|---|---|---|
+| 11 Frozen | the piano becomes a pad | the piano stays on top; a frozen, bright halo holds behind it and slowly thins out |
+| 12 Underwater | dark and filtered | only the space moves like water: slow pitch drift in the halo, clear note, air kept on top |
+| 13 Reversed | swell swallows the note | a soft airy swell leads into a clean note |
+| 14 Dusty grains | grains around the notes | sparse, high and quiet grains, low mids kept clear |
+| 23 Hazy pad | washed out | haze made of shimmer and air, not of low mids |
+| 21, 28, 40 Dark | heavy | dark in mood: few highs in the body, light low mids, an airy tail |

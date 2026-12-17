@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Drift.h"
 #include "Envelope.h"
 #include "Filters.h"
 #include "Interpolator.h"
@@ -7,6 +8,7 @@
 #include "Patch.h"
 #include "Reverb.h"
 #include "Samples.h"
+#include "Wavetable.h"
 
 #include <array>
 #include <atomic>
@@ -93,6 +95,8 @@ public:
     static constexpr int internalBlock = 32;
     static constexpr int strikePartials = 56;
     static constexpr int haloPartials = 16;
+    static constexpr int padOscillators = 6;
+    static constexpr int shimmerPartials = 12;
 
     Engine();
 
@@ -116,18 +120,56 @@ private:
         float weight = 0.0f;
     };
 
+    struct PadOscillator
+    {
+        uint32_t phase = 0;
+        uint32_t increment = 0;
+        double ratio = 1.0;
+        float left = 0.0f;
+        float right = 0.0f;
+        Drift pitch;
+    };
+
+    struct ShimmerPartial
+    {
+        double ratio = 0.0;
+        uint32_t phase = 0;
+        uint32_t increment = 0;
+        float amplitude = 0.0f;
+        float left = 0.0f;
+        float right = 0.0f;
+        float level = 0.0f;
+        Drift swell;
+    };
+
     struct Voice
     {
         std::array<Reader, 2> readers;
         Envelope envelope;
         Envelope haloEnvelope;
         Envelope airEnvelope;
+        Envelope padEnvelope;
+        Envelope shimmerEnvelope;
         PartialBank<strikePartials> strike;
         PartialBank<haloPartials> halo;
         StateVariableFilter feltLeft;
         StateVariableFilter feltRight;
         StateVariableFilter hammerFilter;
         std::array<StateVariableFilter, 4> airFilters;
+        std::array<PadOscillator, padOscillators> padOscillator;
+        std::array<StateVariableFilter, 4> padFilter;
+        std::array<ShimmerPartial, shimmerPartials> shimmer;
+        Drift padCutoff;
+        Drift padShape;
+        Drift bodyDrift;
+        PadWaves::View padWaves {};
+        uint32_t subPhase = 0;
+        uint32_t subIncrement = 0;
+        float padGain = 0.0f;
+        float padMorph = 0.0f;
+        float shimmerGain = 0.0f;
+        int driftCountdown = 0;
+        double driftRatio = 1.0;
         Noise noise;
         float hammerLevel = 0.0f;
         float hammerDecay = 0.0f;
@@ -146,8 +188,18 @@ private:
         float lastLeft = 0.0f;
         float lastRight = 0.0f;
 
-        bool isActive() const noexcept { return envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive(); }
-        bool isReleasing() const noexcept { return envelope.isReleasing() || ! envelope.isActive(); }
+        bool isActive() const noexcept
+        {
+            return envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive() || padEnvelope.isActive() || shimmerEnvelope.isActive();
+        }
+        bool isReleasing() const noexcept
+        {
+            if (padEnvelope.isActive())
+                return padEnvelope.isReleasing();
+            if (envelope.isActive())
+                return envelope.isReleasing();
+            return ! isActive() || (keyReleased && ! heldByPedal);
+        }
     };
 
     void handleEvent (const MidiEvent& e) noexcept;
@@ -160,12 +212,18 @@ private:
     void updateBend() noexcept;
     void cutAllVoices() noexcept;
     void designVoice (Voice& v) noexcept;
+    void designBell (Voice& v, double stretch) noexcept;
+    void designPad (Voice& v) noexcept;
+    void designShimmer (Voice& v) noexcept;
+    void resetEnvelopes (Voice& v) noexcept;
+    void moveVoice (Voice& v, int numSamples) noexcept;
     void configureMaster (const Patch& patch) noexcept;
     Voice* findSlot() noexcept;
     void render (float* left, float* right, int start, int numSamples) noexcept;
     void renderVoice (Voice& v, float* left, float* right, int numSamples) noexcept;
 
     SincInterpolator interpolator;
+    const PadWaves& padWaves;
     std::array<Voice, slots> voices {};
     std::atomic<const Program*> pending { nullptr };
     std::atomic<const Program*> inUse { nullptr };
@@ -176,6 +234,8 @@ private:
     std::array<Biquad, 2> highpass;
     std::array<Biquad, 2> lowShelf;
     std::array<Biquad, 2> highShelf;
+    std::array<Biquad, 2> presence;
+    Biquad sideHighpass;
     std::array<StateVariableFilter, 2> toneFilter;
     bool effectsBypassed = false;
     bool idle = true;
@@ -184,6 +244,8 @@ private:
     double bendSemitones = 0.0;
     int bendValue = 8192;
     float appliedBendRange = -1.0f;
+    bool bendPending = false;
+    int samplesUntilBend = 0;
     float residueLeft = 0.0f;
     float residueRight = 0.0f;
     float residueCoefficient = 0.995f;

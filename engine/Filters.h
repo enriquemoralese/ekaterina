@@ -19,6 +19,15 @@ public:
         a3 = g * a2;
     }
 
+    void copyCoefficients (const StateVariableFilter& other) noexcept
+    {
+        g = other.g;
+        k = other.k;
+        a1 = other.a1;
+        a2 = other.a2;
+        a3 = other.a3;
+    }
+
     void reset() noexcept
     {
         ic1 = 0.0f;

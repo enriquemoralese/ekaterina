@@ -89,8 +89,8 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
 
     centred = json.loads(a.preset.read_text())
-    for section in ("halo", "glass"):
-        centred.setdefault("patch", {}).setdefault(section, {})["detuneCents"] = 0
+    for section, settings in {"halo": ("detuneCents",), "glass": ("detuneCents",), "bell": ("detuneCents", "driftCents"), "pad": ("detuneCents", "driftCents")}.items():
+        centred.setdefault("patch", {}).setdefault(section, {}).update(dict.fromkeys(settings, 0))
     centred_preset = a.out / "centred_preset.json"
     centred_preset.write_text(json.dumps(centred))
 
@@ -118,7 +118,7 @@ def main() -> None:
         per_ear[n] = round(max(tuning_error(segment[:, c], rate, n) for c in (0, 1)), 2), round(min(tuning_error(segment[:, c], rate, n) for c in (0, 1)), 2)
         losses[n] = round(mono_loss_db(segment, rate), 2)
     worst = max(errors, key=lambda k: abs(errors[k]))
-    results["tuning"] = {"measured_on": "mid, halo and glass pairs centred", "worst_note": worst, "worst_error_cents": errors[worst], "errors": errors}
+    results["tuning"] = {"measured_on": "mid, detuned pairs centred, drift off", "worst_note": worst, "worst_error_cents": errors[worst], "errors": errors}
     ear = max(per_ear, key=lambda k: max(abs(v) for v in per_ear[k]))
     results["tuning_single_channel_worst"] = [ear, max(per_ear[ear], key=abs)]
     worst_mono = min(losses, key=losses.get)

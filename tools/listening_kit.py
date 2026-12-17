@@ -43,6 +43,9 @@ class Clip:
     midi: str
     dry: bool = False
     with_beat: bool = False
+    backing_preset: str = ""
+    backing_midi: str = ""
+    level_lu: float = 0.0
 
 
 @dataclass
@@ -96,6 +99,33 @@ def dark_trap_melody() -> tuple[list[Note], list[tuple[float, int, int]]]:
     return notes, controls
 
 
+def bell_melody() -> list[Note]:
+    """The top line of the dark trap melody on its own, without pedal or left hand."""
+    notes, _ = dark_trap_melody()
+    return [n for n in notes if n.note >= 66]
+
+
+def bell_single_notes() -> list[Note]:
+    return [Note(i * 4.0, 0.5, n, v) for i, (n, v) in enumerate(((61, 80), (68, 80), (73, 80), (80, 80), (73, 35), (73, 115)))]
+
+
+def pad_long_notes() -> list[Note]:
+    return [Note(0.0, 14.0, 45, 75), Note(18.0, 14.0, 61, 75), Note(36.0, 14.0, 73, 75)]
+
+
+def pad_chords() -> list[Note]:
+    """Original slow i - VI - iv - v in C# minor, 7 s per chord."""
+    progression = [[49, 56, 63, 64], [45, 56, 61, 64], [42, 57, 61, 64], [44, 56, 59, 66]]
+    return [Note(i * 7.0, 6.9, n, 72) for i, chord in enumerate(progression) for n in chord]
+
+
+def pad_under_melody() -> list[Note]:
+    """One chord per bar under the dark trap melody, kept above the 808."""
+    bar = 4 * 60.0 / BPM
+    left = [[56, 61, 64], [57, 61, 64], [57, 61, 66], [56, 59, 63]]
+    return [Note(b * bar, bar * 0.98, n, 72) for b in range(8) for n in left[b % 4]]
+
+
 def write_compositions(folder: Path) -> dict[str, Path]:
     paths = {}
     for name, velocity in (("soft", 35), ("medium", 75), ("hard", 115)):
@@ -107,6 +137,10 @@ def write_compositions(folder: Path) -> dict[str, Path]:
     notes, controls = dark_trap_melody()
     paths["melody"] = folder / "melody.mid"
     write_midi(paths["melody"], notes, controls)
+    for name, part in (("bell_notes", bell_single_notes()), ("bell_melody", bell_melody()), ("pad_notes", pad_long_notes()),
+                       ("pad_chords", pad_chords()), ("pad_bed", pad_under_melody())):
+        paths[name] = folder / f"{name}.mid"
+        write_midi(paths[name], part)
     eighth = 60.0 / BPM / 2
     chords8 = [Note(i * 4.0, 3.8, base + interval, 100) for i, base in enumerate([45, 41, 48, 43]) for interval in (0, 7, 12, 15, 19, 22, 24, 27)]
     paths["load"] = folder / "load_chords8.mid"
@@ -142,12 +176,17 @@ def measure(renderer: Path, samples: Path, candidate: Candidate, paths: dict[str
     }
 
 
-def match_clip(takes: dict[str, np.ndarray], beat: np.ndarray | None) -> dict[str, np.ndarray]:
+def at_loudness(x: np.ndarray, lufs: float) -> np.ndarray:
+    for _ in range(4):
+        x = x * 10 ** ((lufs - integrated_lufs(x, RATE)) / 20)
+    return x
+
+
+def match_clip(takes: dict[str, np.ndarray], beat: np.ndarray | None, level_lu: float = 0.0) -> dict[str, np.ndarray]:
+    """Bring every take to the same loudness, add the shared backing and apply one common peak trim."""
     out = {}
     for label, x in takes.items():
-        y = x
-        for _ in range(4):
-            y = y * 10 ** ((TARGET_LUFS - integrated_lufs(y, RATE)) / 20)
+        y = at_loudness(x, TARGET_LUFS + level_lu)
         if beat is not None:
             n = max(len(y), len(beat))
             mix = np.zeros((n, 2))
@@ -179,7 +218,18 @@ def build_test(test: Test, renderer: Path, samples: Path, paths: dict[str, Path]
             longest = max(len(x) for x in takes.values())
             raw_beat = trap_beat(8, BPM, CHORD_ROOTS_808, RATE)[:longest]
             beat = raw_beat * 10 ** ((BEAT_LUFS - integrated_lufs(raw_beat, RATE)) / 20)
-        matched = match_clip(takes, beat if clip.with_beat else None)
+        backing = beat if clip.with_beat else None
+        if clip.backing_preset:
+            raw = scratch / f"{test.id}_{clip.id}_backing.wav"
+            render(renderer, samples, Candidate("backing", clip.backing_preset), paths[clip.backing_midi], raw, False)
+            part = at_loudness(sf.read(raw, always_2d=True)[0], TARGET_LUFS)
+            n = max(len(part), len(backing) if backing is not None else 0)
+            mix = np.zeros((n, 2))
+            mix[: len(part)] += part
+            if backing is not None:
+                mix[: len(backing)] += backing
+            backing = mix
+        matched = match_clip(takes, backing, clip.level_lu)
         files = {}
         for label, y in matched.items():
             name = f"audio/{test.id}_{clip.id}_{label}.wav"

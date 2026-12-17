@@ -20,6 +20,7 @@ struct SampleLoadResult
 
 SampleLoadResult loadSampleMap (const juce::File& map, SampleFormat format, const std::function<bool()>& shouldCancel = {});
 SampleLoadResult acquireSharedSamples (const juce::File& map, SampleFormat format, const std::function<bool()>& shouldCancel = {});
+int decodedSampleSets();
 
 struct PresetData
 {

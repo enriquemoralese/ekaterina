@@ -5,10 +5,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cmath>
 #include <limits>
 #include <map>
 #include <mutex>
+#include <set>
 #include <thread>
 
 namespace ekaterina
@@ -112,6 +114,9 @@ juce::String loadZone (const juce::File& map, const juce::var& z, SampleFormat f
 
 std::mutex cacheMutex;
 std::map<std::pair<juce::String, int>, std::weak_ptr<const SampleSet>> cache;
+std::set<std::pair<juce::String, int>> loadingKeys;
+std::condition_variable loadFinished;
+int decodedSets = 0;
 }
 
 juce::File installedDataFolder()
@@ -194,21 +199,37 @@ SampleLoadResult loadSampleMap (const juce::File& map, SampleFormat format, cons
     return result;
 }
 
+int decodedSampleSets()
+{
+    const std::lock_guard<std::mutex> lock (cacheMutex);
+    return decodedSets;
+}
+
 SampleLoadResult acquireSharedSamples (const juce::File& map, SampleFormat format, const std::function<bool()>& shouldCancel)
 {
     const auto key = std::make_pair (map.getFullPathName(), int (format));
     {
-        const std::lock_guard<std::mutex> lock (cacheMutex);
-        if (auto existing = cache[key].lock())
-            return { existing, {} };
+        std::unique_lock<std::mutex> lock (cacheMutex);
+        for (;;)
+        {
+            if (auto existing = cache[key].lock())
+                return { existing, {} };
+            if (loadingKeys.insert (key).second)
+                break;
+            loadFinished.wait_for (lock, std::chrono::milliseconds (20));
+            if (shouldCancel && shouldCancel())
+                return { nullptr, "loading cancelled" };
+        }
     }
     auto result = loadSampleMap (map, format, shouldCancel);
-    if (result.samples == nullptr)
-        return result;
-    const std::lock_guard<std::mutex> lock (cacheMutex);
-    if (auto existing = cache[key].lock())
-        return { existing, {} };
-    cache[key] = result.samples;
+    {
+        const std::lock_guard<std::mutex> lock (cacheMutex);
+        ++decodedSets;
+        if (result.samples != nullptr)
+            cache[key] = result.samples;
+        loadingKeys.erase (key);
+    }
+    loadFinished.notify_all();
     return result;
 }
 

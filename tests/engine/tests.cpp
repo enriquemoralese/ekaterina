@@ -335,6 +335,12 @@ Program fullPatch (const SampleSet* set)
     p.patch.felt.enabled = 1.0f;
     p.patch.reverb.mix = 0.3f;
     p.patch.stereo.spread = 0.4f;
+    p.patch.bell.gainDb = -12.0f;
+    p.patch.bell.driftCents = 5.0f;
+    p.patch.pad.gainDb = -12.0f;
+    p.patch.shimmer.gainDb = -12.0f;
+    p.patch.eq.presenceDb = -3.0f;
+    p.patch.stereo.monoBelowHz = 180.0f;
     return p;
 }
 
@@ -611,6 +617,127 @@ void testFeltBypassAboveNyquist()
         difference = std::max (difference, std::abs (with.left[i] - without.left[i]));
     check (difference == 0.0f, "the felt filter steps aside when its cutoff would be above 18 kHz or 0.45 of the sample rate");
 }
+
+double energy (const std::vector<float>& x, size_t from, size_t to)
+{
+    double sum = 0.0;
+    for (size_t i = from; i < to; ++i)
+        sum += double (x[i]) * double (x[i]);
+    return sum;
+}
+
+Take playPatch (const Patch& patch, int samples, const std::vector<MidiEvent>& events)
+{
+    Program program;
+    program.patch = patch;
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    return play (e, samples, events);
+}
+
+void testBellTailRingsAfterRelease()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.bell.gainDb = -6.0f;
+    patch.halo.gainDb = -12.0f;
+    patch.halo.attack = 0.5f;
+    patch.halo.sustain = 8.0f;
+    patch.halo.release = 0.3f;
+    const std::vector<MidiEvent> events { { 0, 0x90, 72, 100 }, { 4800, 0x80, 72, 0 } };
+    const auto ringing = playPatch (patch, 96000, events);
+    patch.bell.tailRings = 0.0f;
+    const auto damped = playPatch (patch, 96000, events);
+    check (energy (ringing.left, 72000, 96000) > 1000.0 * energy (damped.left, 72000, 96000), "a bell's tail keeps blooming after the key is released");
+}
+
+void testPadLowsAreMonoAndVoicesEnd()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.pad.gainDb = -6.0f;
+    patch.pad.attack = 0.2f;
+    patch.pad.release = 1.0f;
+    patch.pad.width = 1.0f;
+    auto sideShare = [] (const Take& t)
+    {
+        double mid = 0.0;
+        double side = 0.0;
+        for (size_t i = 24000; i < 96000; ++i)
+        {
+            mid += std::pow (double (t.left[i] + t.right[i]), 2.0);
+            side += std::pow (double (t.left[i] - t.right[i]), 2.0);
+        }
+        return side / mid;
+    };
+    const std::vector<MidiEvent> events { { 0, 0x90, 31, 60 } };
+    const double wide = sideShare (playPatch (patch, 96000, events));
+    patch.stereo.monoBelowHz = 400.0f;
+    const double narrow = sideShare (playPatch (patch, 96000, events));
+    check (narrow < 0.1 * wide, "the mono-lows control removes the side signal of a low pad note");
+
+    Program program;
+    program.patch = patch;
+    Engine e;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    std::vector<MidiEvent> many;
+    for (int i = 0; i < 120; ++i)
+        many.push_back ({ i * 100, 0x90, uint8_t (24 + i % 80), 90 });
+    for (int i = 0; i < 80; ++i)
+        many.push_back ({ 20000 + i, 0x80, uint8_t (24 + i), 0 });
+    const auto t = play (e, 48000 * 4, many);
+    bool finite = true;
+    for (float x : t.left)
+        finite = finite && std::isfinite (x);
+    check (finite && e.activeVoices() == 0, "120 pad notes with stealing stay finite and every voice ends after release");
+}
+
+void testShimmerSurvivesBendAndKeepsPolyphony()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.shimmer.gainDb = -6.0f;
+    patch.shimmer.attack = 0.05f;
+    patch.shimmer.motion = 0.0f;
+    Program program;
+    program.patch = patch;
+    Engine e;
+    e.parameters.bendRange = 24.0f;
+    e.prepare (48000.0);
+    e.publishProgram (&program);
+    waitForProgram (e, 48000.0);
+    const auto t = play (e, 96000, { { 0, 0x90, 96, 100 }, { 36000, 0xE0, 127, 127 }, { 48000, 0xE0, 0, 64 } });
+    const double before = energy (t.left, 12000, 36000);
+    const double after = energy (t.left, 72000, 96000);
+    check (after > 0.5 * before, "shimmer partials come back after a bend past the top of the band");
+
+    Engine crowded;
+    crowded.prepare (48000.0);
+    crowded.publishProgram (&program);
+    waitForProgram (crowded, 48000.0);
+    std::vector<MidiEvent> held;
+    for (int i = 0; i < 64; ++i)
+        held.push_back ({ i * 100, 0x90, uint8_t (30 + i), 90 });
+    play (crowded, 24000, held);
+    check (crowded.activeVoices() == Engine::polyphony, "64 held shimmer notes stay within the polyphony limit (" + std::to_string (crowded.activeVoices()) + ")");
+}
+
+void testPadMovesWithoutChangingPitch()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.pad.gainDb = -6.0f;
+    patch.pad.attack = 0.05f;
+    patch.pad.detuneCents = 0.0f;
+    patch.pad.driftCents = 0.0f;
+    patch.pad.cutoffHz = 300.0f;
+    const auto t = playPatch (patch, 96000, { { 0, 0x90, 69, 100 } });
+    check (std::abs (cents (measuredFrequency (t.left, 48000.0, 24000, 96000), tuning::frequencyHz (69))) < 0.5, "a pad with drift off plays exactly in tune");
+}
 }
 
 int main()
@@ -638,6 +765,10 @@ int main()
     testFeltBypassAboveNyquist();
     testHaloPairBeatsSlowly();
     testHaloWidthAndHarmonics();
+    testBellTailRingsAfterRelease();
+    testPadLowsAreMonoAndVoicesEnd();
+    testPadMovesWithoutChangingPitch();
+    testShimmerSurvivesBendAndKeepsPolyphony();
     std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
 }

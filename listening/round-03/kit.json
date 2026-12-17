@@ -1,0 +1,102 @@
+{
+ "round": "round-03",
+ "intro": "Phase 2, round 03. Trap bell and pad, both synthesized live. Every version in a clip is matched in loudness. Labels are shuffled per test. Score each version 1 to 10, write notes, then reveal.",
+ "tests": [
+  {
+   "id": "bell",
+   "title": "1. Trap bell: two directions",
+   "question": "Which bell do you want in a dark trap beat? Listen for harshness over the hats, for any kalimba, music box or cheap FM feeling, and for whether the tail floats.",
+   "candidates": [
+    {
+     "name": "A: dark and detuned (unstable, short body, soft dark tail)",
+     "preset": "presets/lab/bell_a_dark.json"
+    },
+    {
+     "name": "B: clean glass (precise, wide delicate tail, aimed at dreamy and floaty)",
+     "preset": "presets/lab/bell_b_glass.json"
+    }
+   ],
+   "clips": [
+    {
+     "id": "notes",
+     "title": "Single notes: low to high, then soft and hard",
+     "midi": "bell_notes"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody alone, 140 BPM",
+     "midi": "bell_melody"
+    },
+    {
+     "id": "melody808",
+     "title": "Melody over the 808 beat",
+     "midi": "bell_melody",
+     "with_beat": true
+    },
+    {
+     "id": "notesdry",
+     "title": "Single notes, dry (no effects)",
+     "midi": "bell_notes",
+     "dry": true
+    },
+    {
+     "id": "melodydry",
+     "title": "Melody, dry (no effects)",
+     "midi": "bell_melody",
+     "dry": true
+    }
+   ]
+  },
+  {
+   "id": "pad",
+   "title": "2. Pad: two directions",
+   "question": "Which pad do you want behind a melody? Listen for movement over the long notes, for room left to the 808 and the piano, and for whether it feels weightless.",
+   "notes": [
+    "In the last clip the piano and the beat are identical in both versions, and the pad sits 4 LU under the piano."
+   ],
+   "candidates": [
+    {
+     "name": "A: warm (analog, wide, gently drifting)",
+     "preset": "presets/lab/pad_a_warm.json"
+    },
+    {
+     "name": "B: glassy and airy (slowly evolving, aimed at dreamy and floaty)",
+     "preset": "presets/lab/pad_b_glassy.json"
+    }
+   ],
+   "clips": [
+    {
+     "id": "notes",
+     "title": "Long single notes, 14 s each",
+     "midi": "pad_notes"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "pad_chords"
+    },
+    {
+     "id": "notesdry",
+     "title": "Long single notes, dry (no effects)",
+     "midi": "pad_notes",
+     "dry": true
+    },
+    {
+     "id": "chordsdry",
+     "title": "Slow minor chords, dry (no effects)",
+     "midi": "pad_chords",
+     "dry": true
+    },
+    {
+     "id": "mix",
+     "title": "Under the approved soft piano with the 808 beat",
+     "midi": "pad_bed",
+     "with_beat": true,
+     "backing_preset": "presets/Soft Piano.json",
+     "backing_midi": "melody",
+     "level_lu": -4.0
+    }
+   ]
+  }
+ ]
+}

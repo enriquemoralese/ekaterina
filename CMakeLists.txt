@@ -24,7 +24,8 @@ set(EKATERINA_WARNINGS -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion 
 
 add_library(ekaterina_engine STATIC
     engine/Engine.cpp
-    engine/Reverb.cpp)
+    engine/Reverb.cpp
+    engine/Wavetable.cpp)
 target_include_directories(ekaterina_engine PUBLIC engine)
 target_compile_options(ekaterina_engine PRIVATE ${EKATERINA_WARNINGS} -O3)
 

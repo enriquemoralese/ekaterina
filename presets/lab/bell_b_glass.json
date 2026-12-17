@@ -1,0 +1,71 @@
+{
+ "name": "Trap Bell B (clean glass)",
+ "parameters": {
+  "attack": 1.5,
+  "release": 5.0,
+  "dynamics": 0.45
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "bell": {
+   "gainDb": -11,
+   "material": 1,
+   "brightness": 0.62,
+   "decay": 6.0,
+   "hum": 0.12,
+   "detuneCents": 2.5,
+   "beatHz": 0.6,
+   "driftCents": 0
+  },
+  "halo": {
+   "gainDb": -23,
+   "attack": 0.8,
+   "sustain": 13,
+   "release": 6,
+   "detuneCents": 5,
+   "brightness": 0.5,
+   "width": 0.9,
+   "harmonics": 5
+  },
+  "shimmer": {
+   "gainDb": -21,
+   "attack": 1.4,
+   "sustain": 18,
+   "release": 6,
+   "brightness": 0.6,
+   "motion": 0.75,
+   "motionSeconds": 4.5,
+   "width": 1
+  },
+  "air": {
+   "gainDb": -37,
+   "attack": 0.3,
+   "decay": 5,
+   "q": 9
+  },
+  "eq": {
+   "highpassHz": 140,
+   "lowShelfHz": 300,
+   "lowShelfDb": -2,
+   "highShelfHz": 8000,
+   "highShelfDb": 1,
+   "presenceHz": 3400,
+   "presenceDb": -3.5,
+   "presenceQ": 0.7
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "reverb": {
+   "mix": 0.42,
+   "decay": 7,
+   "predelayMs": 35,
+   "dampingHz": 7000,
+   "size": 1.6,
+   "modulation": 1.0,
+   "lowCutHz": 260
+  }
+ }
+}

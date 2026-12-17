@@ -30,7 +30,8 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]`
 - Gates: `.venv/bin/python -I tools/gates.py --render <ekaterina_render> --preset "presets/Soft Piano.json" --samples samples/built --out build/gates/soft`
 - Reverb probe (ringing, echo density, decay per band): `.venv/bin/python -I tools/reverb_probe.py --render <ekaterina_render> --preset <json> --samples samples/built --out build/ir.wav` (the renderer's `--impulse-response` writes the wet impulse response)
-- Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-02/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-02` (a candidate may name its own `renderer`, used to replay an earlier round exactly)
+- Space probe (band balance, width, mono lows, repeating movement): `.venv/bin/python -I tools/space_probe.py --render <ekaterina_render> --samples samples/built --preset <json> [--notes 73]`
+- Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-03/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-03` (a candidate may name its own `renderer`, used to replay an earlier round exactly)
 - Install and validate: `scripts/install.sh && scripts/validate.sh`
 - UI screenshots: `./build/tools/capture/ekaterina_capture_artefacts/Release/ekaterina_capture build/captures`
 
@@ -53,11 +54,13 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Piano stereo: never sum L+R. Chosen in round 01: channels aligned in phase, lows below 150 Hz in mono, side narrowed until mono loss is at most 3 dB. Stored as mid at full rate plus side at half rate (side above 11 kHz measured at -73 dB median): 142 MB instead of 190, with every note at full length.
 - Samples in RAM: int16 normalized per zone with TPDF dither (93 dB SNR measured), mono or stereo, read by a 16-tap sinc interpolator. One process-wide cache shares a sample set between plugin instances. Files are FLAC, checked by size and SHA-256.
 - Synthesized layers: modal piano body (`PartialBank<56>`), felt lowpass fitted to the recordings' spectral centroid, halo (`PartialBank<16>`, up to 8 harmonics, width), glass, air (noise into bandpass filters), hammer noise. Halo and glass partials use each zone's measured inharmonicity (map key `inharmonicity`) so they line up with the recording; detuned pairs beat at most 0.8 Hz. Partials start at phase 0 on the note-on sample.
+- Bell, pad and shimmer layers: bell modes live in the strike bank (pairs capped by `bell.beatHz`, pitch drift every 256 samples, `tailRings` keeps the tail going after release); pad is six wavetable oscillators (`PadWaves`, band-limited to 16 kHz, built once outside the audio thread) into a moving 24 dB lowpass; shimmer is twelve partials with independent swells. All movement uses `Drift` (smoothed random targets at random intervals), never an LFO.
+- `stereo.monoBelowHz` removes side signal below a frequency after the reverb; `eq.presenceDb` controls 2 to 6 kHz.
 - Felt filter steps aside when its cutoff would pass 18 kHz or 0.45 of the sample rate, so every sample rate sounds the same.
 - Effects: EQ, Tone filter and a 16-line FDN reverb (6 input allpass diffusers per side, modulated taps up to 2 ms). `--dry` / `setEffectsBypassed` skips them for dry renders.
 - Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers.
 - Audio thread: no allocation, no locks, no file access. Presets load on a separate thread; the program swaps only after all voices are silent. In silence the engine returns zeros without processing.
-- Plugin state: schema version (2) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one.
+- Plugin state: schema version (2) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
 
 ## Rules and what enforces them
 | Rule | Enforced by |

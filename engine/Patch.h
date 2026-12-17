@@ -62,6 +62,47 @@ struct Patch
         float q = 18.0f;
     } air;
 
+    struct Bell
+    {
+        float gainDb = silentDb;
+        float material = 0.0f;
+        float brightness = 0.5f;
+        float decay = 3.0f;
+        float hum = 0.3f;
+        float detuneCents = 2.0f;
+        float beatHz = 0.8f;
+        float driftCents = 0.0f;
+        float tailRings = 1.0f;
+    } bell;
+
+    struct Pad
+    {
+        float gainDb = silentDb;
+        float attack = 1.2f;
+        float release = 3.0f;
+        float shape = 0.0f;
+        float cutoffHz = 1200.0f;
+        float q = 0.6f;
+        float detuneCents = 12.0f;
+        float driftCents = 4.0f;
+        float motion = 0.5f;
+        float motionSeconds = 7.0f;
+        float width = 0.8f;
+        float sub = 0.2f;
+    } pad;
+
+    struct Shimmer
+    {
+        float gainDb = silentDb;
+        float attack = 2.0f;
+        float sustain = 0.0f;
+        float release = 4.0f;
+        float brightness = 0.5f;
+        float motion = 0.8f;
+        float motionSeconds = 6.0f;
+        float width = 0.9f;
+    } shimmer;
+
     struct Equalizer
     {
         float highpassHz = 25.0f;
@@ -69,6 +110,9 @@ struct Patch
         float lowShelfDb = 0.0f;
         float highShelfHz = 4500.0f;
         float highShelfDb = 0.0f;
+        float presenceHz = 3500.0f;
+        float presenceDb = 0.0f;
+        float presenceQ = 0.7f;
     } eq;
 
     struct ReverbSettings
@@ -85,6 +129,7 @@ struct Patch
     struct Stereo
     {
         float spread = 0.0f;
+        float monoBelowHz = 0.0f;
     } stereo;
 };
 
@@ -128,11 +173,43 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "air.attack", 0.001f, 3.0f, &p.air.attack },
         { "air.decay", 0.1f, 20.0f, &p.air.decay },
         { "air.q", 1.0f, 100.0f, &p.air.q },
+        { "bell.gainDb", -96.0f, 24.0f, &p.bell.gainDb },
+        { "bell.material", 0.0f, 1.0f, &p.bell.material },
+        { "bell.brightness", 0.0f, 1.0f, &p.bell.brightness },
+        { "bell.decay", 0.1f, 20.0f, &p.bell.decay },
+        { "bell.hum", 0.0f, 1.0f, &p.bell.hum },
+        { "bell.detuneCents", 0.0f, 40.0f, &p.bell.detuneCents },
+        { "bell.beatHz", 0.0f, 8.0f, &p.bell.beatHz },
+        { "bell.driftCents", 0.0f, 30.0f, &p.bell.driftCents },
+        { "bell.tailRings", 0.0f, 1.0f, &p.bell.tailRings },
+        { "pad.gainDb", -96.0f, 24.0f, &p.pad.gainDb },
+        { "pad.attack", 0.001f, 10.0f, &p.pad.attack },
+        { "pad.release", 0.05f, 20.0f, &p.pad.release },
+        { "pad.shape", 0.0f, 1.0f, &p.pad.shape },
+        { "pad.cutoffHz", 100.0f, 16000.0f, &p.pad.cutoffHz },
+        { "pad.q", 0.3f, 4.0f, &p.pad.q },
+        { "pad.detuneCents", 0.0f, 50.0f, &p.pad.detuneCents },
+        { "pad.driftCents", 0.0f, 30.0f, &p.pad.driftCents },
+        { "pad.motion", 0.0f, 1.0f, &p.pad.motion },
+        { "pad.motionSeconds", 0.5f, 60.0f, &p.pad.motionSeconds },
+        { "pad.width", 0.0f, 1.0f, &p.pad.width },
+        { "pad.sub", 0.0f, 1.0f, &p.pad.sub },
+        { "shimmer.gainDb", -96.0f, 24.0f, &p.shimmer.gainDb },
+        { "shimmer.attack", 0.001f, 10.0f, &p.shimmer.attack },
+        { "shimmer.sustain", 0.0f, 60.0f, &p.shimmer.sustain },
+        { "shimmer.release", 0.05f, 20.0f, &p.shimmer.release },
+        { "shimmer.brightness", 0.0f, 1.0f, &p.shimmer.brightness },
+        { "shimmer.motion", 0.0f, 1.0f, &p.shimmer.motion },
+        { "shimmer.motionSeconds", 0.5f, 60.0f, &p.shimmer.motionSeconds },
+        { "shimmer.width", 0.0f, 1.0f, &p.shimmer.width },
         { "eq.highpassHz", 10.0f, 400.0f, &p.eq.highpassHz },
         { "eq.lowShelfHz", 40.0f, 1000.0f, &p.eq.lowShelfHz },
         { "eq.lowShelfDb", -24.0f, 24.0f, &p.eq.lowShelfDb },
         { "eq.highShelfHz", 1000.0f, 16000.0f, &p.eq.highShelfHz },
         { "eq.highShelfDb", -24.0f, 24.0f, &p.eq.highShelfDb },
+        { "eq.presenceHz", 1000.0f, 8000.0f, &p.eq.presenceHz },
+        { "eq.presenceDb", -24.0f, 12.0f, &p.eq.presenceDb },
+        { "eq.presenceQ", 0.2f, 4.0f, &p.eq.presenceQ },
         { "reverb.mix", 0.0f, 1.0f, &p.reverb.mix },
         { "reverb.decay", 0.2f, 20.0f, &p.reverb.decay },
         { "reverb.predelayMs", 0.0f, 200.0f, &p.reverb.predelayMs },
@@ -141,6 +218,7 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "reverb.modulation", 0.0f, 1.0f, &p.reverb.modulation },
         { "reverb.lowCutHz", 20.0f, 1000.0f, &p.reverb.lowCutHz },
         { "stereo.spread", 0.0f, 1.0f, &p.stereo.spread },
+        { "stereo.monoBelowHz", 0.0f, 400.0f, &p.stereo.monoBelowHz },
     };
 }
 }

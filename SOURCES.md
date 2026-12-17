@@ -11,7 +11,7 @@ Status: **E** = evaluated (measured), **P** = pending download, **U** = used in 
 | Salamander Grand Piano V3, Alexander Holm, SFZ mapping by kinwie. https://github.com/sfzinstruments/SalamanderGrandPiano | Original of the above | CC BY 3.0 (LICENSE file in the repo, verified) | E | 48 kHz / 24-bit, 16 layers, minor thirds. |
 | VCSL, Versilian Studios. https://github.com/sgossner/VCSL | Alternative pianos, hand chimes, glass, vibraphone | CC0 1.0 (verified in the repo) | E | Selection downloaded 16/12/2026 to `samples/raw/vcsl_sel/`. No useful flutes or voices. |
 | VocalSet. https://zenodo.org/records/1442513 | Female voice | CC BY 4.0 (Zenodo API) | P | Zenodo answers 403 to automated downloads: Enrique downloads it in a browser. |
-| Newari Bansuri, Pianobook. https://www.pianobook.co.uk/packs/newari-bansuri/ | Flute | Pianobook EULA (same restrictions as Pleyel Felt) | P | Needs an account. Same licence question as Pleyel Felt before it goes into the plugin. |
+| Newari Bansuri, Pianobook. https://www.pianobook.co.uk/packs/newari-bansuri/ | None | No licence of its own on the pack page (checked 17/12/2026), so the Pianobook EULA appears to apply (same restrictions as Pleyel Felt) | Blocked | Not downloaded. Only usable with written permission from its author. |
 
 ## Pleyel Felt: measurements (17/12/2026, kept for the record; the source is out of the project)
 - 62 WAV files, 44.1 kHz, 24-bit stereo: 48 note samples (12 roots x 2 velocity layers p/f x 2 round robins), 12 release triggers (mechanical, excluded), 2 pedal noises (excluded).

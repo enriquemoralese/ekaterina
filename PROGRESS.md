@@ -1,7 +1,7 @@
 # Progress
 
 ## Where we are
-Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-02/index.html` (new soft piano against the round 01 winner; ambient piano A long halo against B frozen). Rule set by Enrique: the new soft piano is approved if it scores 8 or more and does not lose to the old one; if it loses, go back to the old one and explain what changed. Do not start the trap bell.
+Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-03/index.html` (trap bell A dark against B glass; pad A warm against B glassy). Flute and voice are planned only (`docs/PLAN.md`, section 6): do not build them before Enrique answers.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -28,12 +28,22 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-02/inde
 - Ambient piano A (long halo) and B (frozen): `presets/lab/ambient_a_long_halo.json`, `presets/lab/ambient_b_frozen.json`.
 - The round 01 winner is rendered with the round 01 engine (`build/round01/ekaterina_render`, built from commit a2541a3) so the comparison is exact.
 
+## Round 02 result (17/12/2026)
+- New soft piano 9 against 7; ambient piano A 10 against B 5. Both approved, tagged (`sound-soft-piano-1`, `sound-ambient-piano-1`), installed and locked by `tests/test_references.py`. B dropped in its current form.
+
+## Round 03 work (17/12/2026)
+- New engine layers, all synthesized and off by default: bell (two sets of modes, detuned pairs, slow pitch drift, tail that rings after release), pad (six wavetable oscillators with independent drift, moving filter), shimmer (twelve partials that swell at unrelated speeds). Also a presence cut (2 to 6 kHz) and mono lows.
+- Candidates: `presets/lab/bell_a_dark.json`, `bell_b_glass.json`, `pad_a_warm.json`, `pad_b_glassy.json`. B of each aims directly at "dreamy, floaty".
+- `tools/space_probe.py` measures band balance, width, mono lows and repeating movement.
+
 ## Known issues
-- CPU of the new soft piano: 4.4 to 6.0% on 8-note chords (two channels read per note), against 2.8 to 3.5% for the round 01 winner. Within the 8% target.
-- Single-channel tuning readings reach 4.7 cents on some notes (one ear hears one member of a detuned pair, or the right mic of the recording); the mid stays within 3 cents.
-- The installed `Soft Piano` preset still uses the round 01 winner's settings until round 02 decides; it now plays through the new engine (new reverb, capped halo beating).
+- CPU of the soft piano: 4.4 to 6.0% on 8-note chords. Within the 8% target.
+- Single-channel tuning readings reach 4.7 cents on some piano notes; the mid stays within 3 cents.
+- Bell A drifts in pitch on purpose (up to 5 cents, plus detuned pairs): its raw tuning reading reaches 13 cents; with drift and detuning off it is within 1 cent.
+- The velocity step reading in `tools/gates.py` is not meaningful for pads: it measures the first 0.3 s, before a slow attack has opened.
+- The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- Listening round 02 and scores.
-- VocalSet v1.1 from a browser into `samples/inbox/` (Zenodo blocks automated downloads).
-- Newari Bansuri into `samples/inbox/` (for the flute, later).
+- Listening round 03 and scores.
+- VocalSet into `samples/inbox/` (Enrique is downloading it).
+- A decision on the flute source and the ney plan.
