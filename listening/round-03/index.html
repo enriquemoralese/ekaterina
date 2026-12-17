@@ -36,7 +36,7 @@
   <p class="dim" id="intro"></p>
   <div class="bar">
     <button id="stop">Stop</button>
-    <span class="dim">Keys: <kbd>1</kbd>–<kbd>4</kbd> switch version in the clip that is playing, <kbd>space</kbd> stop. Switching keeps the position.</span>
+    <span class="dim">Keys: <kbd>1</kbd>–<kbd>4</kbd> switch version in the clip that is playing, <kbd>space</kbd> stop. Switching starts the clip again from the beginning.</span>
     <span style="flex:1"></span>
     <button id="copy">Copy my feedback</button>
   </div>
@@ -58,20 +58,12 @@ function stopAll() {
 function select(clipState, label) {
   const index = clipState.labels.indexOf(label);
   if (index < 0) return;
-  if (playing !== clipState) {
-    stopAll();
-    const t = 0;
-    clipState.audios.forEach(a => { a.currentTime = t; a.muted = true; });
-    clipState.audios.forEach(a => a.play());
-    playing = clipState;
-  }
-  const lead = clipState.audios.find(a => !a.muted) || clipState.audios[0];
-  const position = lead.currentTime;
-  clipState.audios.forEach((a, i) => {
-    if (Math.abs(a.currentTime - position) > 0.03) a.currentTime = position;
-    a.muted = i !== index;
-  });
-  clipState.buttons.forEach((b, i) => b.classList.toggle("on", i === index));
+  stopAll();
+  const audio = clipState.audios[index];
+  audio.currentTime = 0;
+  audio.play();
+  clipState.buttons[index].classList.add("on");
+  playing = clipState;
 }
 
 function render() {
