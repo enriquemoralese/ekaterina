@@ -38,3 +38,4 @@ add_subdirectory(tools/capture)
 
 enable_testing()
 add_subdirectory(tests/engine)
+add_subdirectory(tests/plugin)

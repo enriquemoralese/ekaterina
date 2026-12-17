@@ -55,8 +55,33 @@ public:
 
     void run() override
     {
+        int done = 0;
+        while (! threadShouldExit())
+        {
+            juce::String name;
+            bool applyParameters = false;
+            int serial = 0;
+            {
+                const juce::ScopedLock lock (owner.messageLock);
+                name = owner.requestedName;
+                applyParameters = owner.requestedApplyParameters;
+                serial = owner.requestSerial;
+            }
+            if (serial != done)
+            {
+                done = serial;
+                load (name, applyParameters);
+            }
+            owner.releaseRetiredPrograms();
+            wait (250);
+        }
+    }
+
+private:
+    void load (const juce::String& name, bool applyParameters)
+    {
         const auto data = ekaterina::installedDataFolder();
-        const auto preset = data.getChildFile ("Presets").getChildFile (Processor::defaultPreset + ".json");
+        const auto preset = data.getChildFile ("Presets").getChildFile (name + ".json");
         auto loaded = ekaterina::loadPreset (preset, data.getChildFile ("Samples"), ekaterina::SampleFormat::int16,
                                              [this] { return threadShouldExit(); });
         if (threadShouldExit())
@@ -66,10 +91,9 @@ public:
             message = "Ready: " + juce::String (juce::roundToInt (double (loaded.samples != nullptr ? loaded.samples->bytes() : 0) / 1.0e6)) + " MB of samples";
         else
             message = "Error: " + loaded.error;
-        owner.finishLoading (std::move (loaded), message);
+        owner.finishLoading (std::move (loaded), message, applyParameters);
     }
 
-private:
     Processor& owner;
 };
 
@@ -80,6 +104,11 @@ Processor::Processor()
     for (size_t i = 0; i < ekaterina::parameterDescriptions.size(); ++i)
         rawValues[i] = parameters.getRawParameterValue (ekaterina::parameterDescriptions[i].id);
     events.reserve (eventCapacity);
+    for (const auto& file : ekaterina::installedDataFolder().getChildFile ("Presets").findChildFiles (juce::File::findFiles, false, "*.json"))
+        presetNames.add (file.getFileNameWithoutExtension());
+    presetNames.sortNatural();
+    if (! presetNames.contains (defaultPreset))
+        presetNames.insert (0, defaultPreset);
     keyboardState.addListener (this);
     loaderThread = std::make_unique<LoaderThread> (*this);
     loaderThread->startThread();
@@ -87,23 +116,92 @@ Processor::Processor()
 
 Processor::~Processor()
 {
+    cancelPendingUpdate();
     keyboardState.removeListener (this);
     loaderThread->stopThread (5000);
 }
 
-void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message)
+void Processor::requestPreset (const juce::String& name, bool applyParameters)
+{
+    {
+        const juce::ScopedLock lock (messageLock);
+        requestedName = name;
+        requestedApplyParameters = applyParameters;
+        ++requestSerial;
+        loadMessage = "Loading...";
+    }
+    loaderThread->notify();
+}
+
+void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message, bool applyParameters)
 {
     {
         const juce::ScopedLock lock (messageLock);
         loadMessage = message;
-        if (loaded.program != nullptr)
-            loadedName = juce::String (loaded.program->name);
+        if (loaded.program == nullptr)
+            return;
+        loadedName = juce::String (loaded.program->name);
+        if (applyParameters)
+            parametersToApply = loaded.parameters;
+        retired.push_back (std::move (current));
+        current.program = std::move (loaded.program);
+        current.samples = std::move (loaded.samples);
+        engine.publishProgram (current.program.get());
     }
-    if (loaded.program == nullptr)
+    triggerAsyncUpdate();
+}
+
+void Processor::releaseRetiredPrograms()
+{
+    const juce::ScopedLock lock (messageLock);
+    if (engine.programInUse() == current.program.get())
+        retired.clear();
+}
+
+int Processor::retiredPrograms() const
+{
+    const juce::ScopedLock lock (messageLock);
+    return int (retired.size());
+}
+
+void Processor::handleAsyncUpdate()
+{
+    std::vector<std::pair<juce::String, float>> values;
+    {
+        const juce::ScopedLock lock (messageLock);
+        values.swap (parametersToApply);
+    }
+    if (! values.empty())
+    {
+        for (const auto& d : ekaterina::parameterDescriptions)
+        {
+            float value = d.range.defaultValue;
+            for (const auto& [id, v] : values)
+                if (id == d.id)
+                    value = v;
+            if (auto* p = parameters.getParameter (d.id))
+                p->setValueNotifyingHost (p->convertTo0to1 (value));
+        }
+    }
+    updateHostDisplay (ChangeDetails().withProgramChanged (true));
+}
+
+int Processor::getCurrentProgram()
+{
+    const auto index = presetNames.indexOf (presetName());
+    return std::max (0, index);
+}
+
+void Processor::setCurrentProgram (int index)
+{
+    if (index < 0 || index >= presetNames.size() || presetNames[index] == presetName())
         return;
-    program = std::move (loaded.program);
-    samples = std::move (loaded.samples);
-    engine.publishProgram (program.get());
+    requestPreset (presetNames[index], true);
+}
+
+const juce::String Processor::getProgramName (int index)
+{
+    return index >= 0 && index < presetNames.size() ? presetNames[index] : presetName();
 }
 
 juce::String Processor::loadStatus() const
@@ -210,10 +308,10 @@ juce::AudioProcessorEditor* Processor::createEditor()
 
 void Processor::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto current = parameters.copyState();
-    current.setProperty ("schema", stateSchema, nullptr);
-    current.setProperty ("preset", presetName(), nullptr);
-    if (auto xml = current.createXml())
+    auto saved = parameters.copyState();
+    saved.setProperty ("schema", stateSchema, nullptr);
+    saved.setProperty ("preset", presetName(), nullptr);
+    if (auto xml = saved.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -222,7 +320,11 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
     auto xml = getXmlFromBinary (data, sizeInBytes);
     if (xml == nullptr || ! xml->hasTagName (parameters.state.getType()))
         return;
-    parameters.replaceState (juce::ValueTree::fromXml (*xml));
+    auto restored = juce::ValueTree::fromXml (*xml);
+    const auto preset = restored.getProperty ("preset", defaultPreset).toString();
+    parameters.replaceState (restored);
+    if (preset.isNotEmpty() && preset != presetName())
+        requestPreset (preset, false);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

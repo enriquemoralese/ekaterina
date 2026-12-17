@@ -1,0 +1,56 @@
+{
+ "name": "Ambient Piano",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "release": 1.5
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 30,
+   "lowShelfHz": 180,
+   "lowShelfDb": 2,
+   "highShelfHz": 4500,
+   "highShelfDb": -4
+  },
+  "reverb": {
+   "mix": 0.45,
+   "decay": 7,
+   "predelayMs": 35,
+   "dampingHz": 6500,
+   "size": 1.6,
+   "modulation": 1.0,
+   "lowCutHz": 180
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -8,
+   "attack": 1.2,
+   "sustain": 20,
+   "release": 7,
+   "detuneCents": 6,
+   "brightness": 0.55,
+   "width": 0.85,
+   "harmonics": 6
+  },
+  "glass": {
+   "gainDb": -24,
+   "ratio": 2,
+   "decay": 4,
+   "detuneCents": 3
+  },
+  "air": {
+   "gainDb": -30,
+   "attack": 0.4,
+   "decay": 6,
+   "q": 10
+  }
+ }
+}

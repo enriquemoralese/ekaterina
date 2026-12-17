@@ -11,7 +11,8 @@
 #include <vector>
 
 class Processor final : public juce::AudioProcessor,
-                        private juce::MidiKeyboardState::Listener
+                        private juce::MidiKeyboardState::Listener,
+                        private juce::AsyncUpdater
 {
 public:
     static constexpr int stateSchema = 2;
@@ -34,10 +35,10 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 8.0; }
 
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram (int) override {}
-    const juce::String getProgramName (int) override { return presetName(); }
+    int getNumPrograms() override { return std::max (1, presetNames.size()); }
+    int getCurrentProgram() override;
+    void setCurrentProgram (int index) override;
+    const juce::String getProgramName (int index) override;
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
@@ -47,6 +48,7 @@ public:
     juce::MidiKeyboardState& keyboard() noexcept { return keyboardState; }
     juce::String loadStatus() const;
     juce::String presetName() const;
+    int retiredPrograms() const;
 
     static inline const juce::String defaultPreset { "Soft Piano" };
 
@@ -56,7 +58,10 @@ private:
     void handleNoteOn (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
     void handleNoteOff (juce::MidiKeyboardState*, int channel, int note, float velocity) override;
     void pushKeyboardEvent (uint8_t status, uint8_t data1, uint8_t data2) noexcept;
-    void finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message);
+    void finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message, bool applyParameters);
+    void requestPreset (const juce::String& name, bool applyParameters);
+    void releaseRetiredPrograms();
+    void handleAsyncUpdate() override;
 
     juce::AudioProcessorValueTreeState parameters;
     std::array<std::atomic<float>*, ekaterina::parameterDescriptions.size()> rawValues {};
@@ -69,12 +74,23 @@ private:
 
     std::vector<ekaterina::MidiEvent> events;
     std::vector<float> scratchRight = std::vector<float> (512, 0.0f);
-    std::unique_ptr<ekaterina::Program> program;
-    std::shared_ptr<const ekaterina::SampleSet> samples;
+    struct LoadedSound
+    {
+        std::unique_ptr<ekaterina::Program> program;
+        std::shared_ptr<const ekaterina::SampleSet> samples;
+    };
+
+    juce::StringArray presetNames;
+    LoadedSound current;
+    std::vector<LoadedSound> retired;
     std::unique_ptr<LoaderThread> loaderThread;
     mutable juce::CriticalSection messageLock;
     juce::String loadMessage { "Loading..." };
     juce::String loadedName { defaultPreset };
+    juce::String requestedName { defaultPreset };
+    bool requestedApplyParameters = false;
+    int requestSerial = 1;
+    std::vector<std::pair<juce::String, float>> parametersToApply;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Processor)
 };

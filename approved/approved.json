@@ -1,0 +1,9 @@
+{
+ "note": "Renders of sounds Enrique approved. tools/references.py fails if a render changes. Rewrite with --write only after Enrique approves the change.",
+ "references": [
+  {"sound": "Soft Piano", "tag": "sound-soft-piano-1", "preset": "presets/Soft Piano.json", "midi": "listening/round-02/midi/chords.mid", "file": "soft_piano_chords.flac"},
+  {"sound": "Soft Piano", "tag": "sound-soft-piano-1", "preset": "presets/Soft Piano.json", "midi": "listening/round-02/midi/melody.mid", "file": "soft_piano_melody.flac"},
+  {"sound": "Ambient Piano", "tag": "sound-ambient-piano-1", "preset": "presets/Ambient Piano.json", "midi": "listening/round-02/midi/chords.mid", "file": "ambient_piano_chords.flac"},
+  {"sound": "Ambient Piano", "tag": "sound-ambient-piano-1", "preset": "presets/Ambient Piano.json", "midi": "listening/round-02/midi/melody.mid", "file": "ambient_piano_melody.flac"}
+ ]
+}

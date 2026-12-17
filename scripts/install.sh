@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 artefacts="$root/build/plugin/Ekaterina_artefacts/Release"
 data="$HOME/Library/Application Support/Ekaterina"
-sample_sets=(noct_mono)
+sample_sets=(accurate_ms)
 
 cmake --build "$root/build" --config Release
 
