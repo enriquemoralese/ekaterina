@@ -43,6 +43,12 @@ void Motor::preparar (double frecuencia) noexcept
         v.nota = -1;
     }
     coefSuavizado = float (std::exp (-1.0 / (0.02 * fs)));
+    coefResiduo = float (std::exp (-1.0 / (0.002 * fs)));
+    pasoMezclaFiltro = float (1.0 / (0.005 * fs));
+    mezclaFiltroObjetivo = parametros.tonoHz.load() >= Parametros::rangoTonoHz.maximo - 1.0f ? 0.0f : 1.0f;
+    residuoIzq = 0.0f;
+    residuoDer = 0.0f;
+    rangoBendAplicado = -1.0f;
     gananciaSuavizada = dbAGanancia (parametros.volumenDb.load());
     corteSuavizado = parametros.tonoHz.load();
 }
@@ -54,9 +60,26 @@ int Motor::vocesActivas() const noexcept
 
 void Motor::silenciarTodo() noexcept
 {
+    cortarVoces();
+}
+
+void Motor::cortarVoces() noexcept
+{
     for (auto& v : voces)
+    {
         v.envolvente.cortar (segundosCorteCambio);
-    pedalAbajo = false;
+        v.sostenidaPorPedal = false;
+        v.teclaSuelta = true;
+    }
+}
+
+void Motor::actualizarBend() noexcept
+{
+    rangoBendAplicado = parametros.rangoBendSemitonos.load();
+    bendSemitonos = (valorBend - 8192) / 8192.0 * rangoBendAplicado;
+    for (auto& v : voces)
+        if (v.activa())
+            actualizarIncrementos (v);
 }
 
 void Motor::procesar (float* izquierdo, float* derecho, int numMuestras, const EventoMidi* eventos, int numEventos) noexcept
@@ -79,6 +102,9 @@ void Motor::procesar (float* izquierdo, float* derecho, int numMuestras, const E
             enUso.store (actual, std::memory_order_release);
         }
     }
+
+    if (parametros.rangoBendSemitonos.load() != rangoBendAplicado)
+        actualizarBend();
 
     int posicion = 0;
     int siguienteEvento = 0;
@@ -111,11 +137,8 @@ void Motor::manejarEvento (const EventoMidi& e) noexcept
         silenciarTodo();
     else if (tipo == 0xE0)
     {
-        const int valor = (int (e.dato2) << 7) | int (e.dato1);
-        bendSemitonos = (valor - 8192) / 8192.0 * parametros.rangoBendSemitonos.load();
-        for (auto& v : voces)
-            if (v.activa())
-                actualizarIncrementos (v);
+        valorBend = (int (e.dato2) << 7) | int (e.dato1);
+        actualizarBend();
     }
 }
 
@@ -154,8 +177,12 @@ Motor::Voz* Motor::buscarRanura() noexcept
 
     Voz* masSilenciosa = &voces[0];
     for (auto& v : voces)
-        if (v.envolvente.valor() < masSilenciosa->envolvente.valor())
+        if (std::abs (v.ultimoIzq) + std::abs (v.ultimoDer) < std::abs (masSilenciosa->ultimoIzq) + std::abs (masSilenciosa->ultimoDer))
             masSilenciosa = &v;
+    residuoIzq += masSilenciosa->ultimoIzq;
+    residuoDer += masSilenciosa->ultimoDer;
+    masSilenciosa->envolvente = Envolvente {};
+    masSilenciosa->envolvente.preparar (fs);
     return masSilenciosa;
 }
 
@@ -191,7 +218,7 @@ void Motor::notaEncendida (int nota, int velocidad) noexcept
                 baja = candidatas[i];
                 alta = candidatas[i + 1];
                 const double t = (velocidad - c0) / (c1 - c0);
-                pesoAlta = float (std::clamp ((t - 0.25) / 0.5, 0.0, 1.0));
+                pesoAlta = float (std::clamp (t, 0.0, 1.0));
                 break;
             }
         }
@@ -199,17 +226,24 @@ void Motor::notaEncendida (int nota, int velocidad) noexcept
 
     for (auto& v : voces)
         if (v.activa() && v.nota == nota && ! v.envolvente.liberando())
+        {
             v.envolvente.liberar (segundosRepeticion);
+            v.teclaSuelta = true;
+            v.sostenidaPorPedal = false;
+        }
 
     Voz* v = buscarRanura();
     v->nota = nota;
     v->orden = ++contadorOrden;
     v->teclaSuelta = false;
     v->sostenidaPorPedal = false;
+    v->ultimoIzq = 0.0f;
+    v->ultimoDer = 0.0f;
     v->lectores[0] = { baja, 0.0, 1.0, std::cos (float (M_PI_2) * pesoAlta) };
     v->lectores[1] = { alta, 0.0, 1.0, alta != nullptr ? std::sin (float (M_PI_2) * pesoAlta) : 0.0f };
-    const float vel = float (velocidad) / 127.0f;
-    v->gananciaVelocidad = std::pow (vel, 2.0f * parametros.dinamica.load());
+    const float rangoDb = 60.0f * parametros.dinamica.load();
+    v->gananciaVelocidad = dbAGanancia (-rangoDb * (1.0f - float (velocidad - 1) / 126.0f));
+    v->mezclaFiltro = mezclaFiltroObjetivo;
     v->filtroIzq.reiniciar();
     v->filtroDer.reiniciar();
     v->filtroIzq.configurar (corteSuavizado, fs);
@@ -250,6 +284,7 @@ void Motor::pedal (bool abajo) noexcept
 void Motor::renderizar (float* izquierdo, float* derecho, int inicio, int numMuestras) noexcept
 {
     const float corteObjetivo = parametros.tonoHz.load();
+    mezclaFiltroObjetivo = corteObjetivo >= Parametros::rangoTonoHz.maximo - 1.0f ? 0.0f : 1.0f;
     const float coefBloque = std::pow (coefSuavizado, float (numMuestras));
     corteSuavizado = corteObjetivo + (corteSuavizado - corteObjetivo) * coefBloque;
 
@@ -265,6 +300,10 @@ void Motor::renderizar (float* izquierdo, float* derecho, int inicio, int numMue
     const float gananciaObjetivo = dbAGanancia (parametros.volumenDb.load());
     for (int i = inicio; i < inicio + numMuestras; ++i)
     {
+        izquierdo[i] += residuoIzq;
+        derecho[i] += residuoDer;
+        residuoIzq *= coefResiduo;
+        residuoDer *= coefResiduo;
         gananciaSuavizada = gananciaObjetivo + (gananciaSuavizada - gananciaObjetivo) * coefSuavizado;
         izquierdo[i] *= gananciaSuavizada;
         derecho[i] *= gananciaSuavizada;
@@ -302,13 +341,27 @@ void Motor::renderizarVoz (Voz& v, float* izquierdo, float* derecho, int numMues
         {
             v.envolvente.cortar (0.0);
             v.envolvente.siguiente();
+            v.ultimoIzq = 0.0f;
+            v.ultimoDer = 0.0f;
             return;
         }
         const float e = v.envolvente.siguiente() * v.gananciaVelocidad;
-        izquierdo[i] += e * v.filtroIzq.procesar (l);
-        derecho[i] += e * v.filtroDer.procesar (r);
+        if (v.mezclaFiltro < mezclaFiltroObjetivo)
+            v.mezclaFiltro = std::min (mezclaFiltroObjetivo, v.mezclaFiltro + pasoMezclaFiltro);
+        else if (v.mezclaFiltro > mezclaFiltroObjetivo)
+            v.mezclaFiltro = std::max (mezclaFiltroObjetivo, v.mezclaFiltro - pasoMezclaFiltro);
+        const float filtradaIzq = v.filtroIzq.procesar (l);
+        const float filtradaDer = v.filtroDer.procesar (r);
+        v.ultimoIzq = e * (l + v.mezclaFiltro * (filtradaIzq - l));
+        v.ultimoDer = e * (r + v.mezclaFiltro * (filtradaDer - r));
+        izquierdo[i] += v.ultimoIzq;
+        derecho[i] += v.ultimoDer;
         if (! v.envolvente.activa())
+        {
+            v.ultimoIzq = 0.0f;
+            v.ultimoDer = 0.0f;
             return;
+        }
     }
 }
 }

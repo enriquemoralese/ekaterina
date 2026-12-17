@@ -76,7 +76,7 @@ inline std::atomic<float>* parametroPorId (Parametros& p, std::string_view id) n
 class Motor
 {
 public:
-    static constexpr int ranuras = 64;
+    static constexpr int ranuras = 96;
     static constexpr int polifonia = 48;
     static constexpr int maxCandidatas = 64;
     static constexpr int bloqueInterno = 32;
@@ -112,6 +112,9 @@ private:
         uint64_t orden = 0;
         bool teclaSuelta = false;
         bool sostenidaPorPedal = false;
+        float ultimoIzq = 0.0f;
+        float mezclaFiltro = 0.0f;
+        float ultimoDer = 0.0f;
 
         bool activa() const noexcept { return envolvente.activa(); }
     };
@@ -121,6 +124,8 @@ private:
     void notaApagada (int nota) noexcept;
     void pedal (bool abajo) noexcept;
     void actualizarIncrementos (Voz& v) const noexcept;
+    void actualizarBend() noexcept;
+    void cortarVoces() noexcept;
     Voz* buscarRanura() noexcept;
     void renderizar (float* izquierdo, float* derecho, int inicio, int numMuestras) noexcept;
     void renderizarVoz (Voz& v, float* izquierdo, float* derecho, int numMuestras) noexcept;
@@ -134,10 +139,17 @@ private:
 
     double fs = 48000.0;
     double bendSemitonos = 0.0;
+    int valorBend = 8192;
+    float rangoBendAplicado = -1.0f;
+    float residuoIzq = 0.0f;
+    float residuoDer = 0.0f;
+    float coefResiduo = 0.995f;
     bool pedalAbajo = false;
     uint64_t contadorOrden = 0;
     float gananciaSuavizada = 0.0f;
     float corteSuavizado = 20000.0f;
+    float mezclaFiltroObjetivo = 0.0f;
+    float pasoMezclaFiltro = 1.0f / 256.0f;
     float coefSuavizado = 0.999f;
 };
 }

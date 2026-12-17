@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -159,46 +160,140 @@ void pruebaAfinacion (double fsSalida, int nota, double correccion)
     comprobar (finito && std::abs (error) < 0.5, texto);
 }
 
-void pruebaSinClics()
+std::unique_ptr<JuegoMuestras> juegoPrueba (double segundos = 2.0)
 {
-    const double fs = 48000.0;
-    auto juego = juegoSeno (60, 261.6256, fs, 1.0);
-    Motor m;
+    return juegoSeno (60, 261.6256, 48000.0, segundos);
+}
+
+Motor& prepararMotor (Motor& m, const JuegoMuestras* juego)
+{
     m.parametros.ataqueMs = 5.0f;
     m.parametros.liberacionS = 0.05f;
-    m.preparar (fs);
-    m.publicarMuestras (juego.get());
-    esperarJuego (m, fs);
+    m.preparar (48000.0);
+    m.publicarMuestras (juego);
+    esperarJuego (m, 48000.0);
+    return m;
+}
 
-    std::vector<EventoMidi> eventos;
-    eventos.push_back ({ 1000, 0x90, 60, 100 });
-    eventos.push_back ({ 13337, 0x80, 60, 0 });
-    for (int i = 0; i < 120; ++i)
-        eventos.push_back ({ 20000 + i * 97, 0x90, uint8_t (40 + i % 40), uint8_t (30 + i % 90) });
-    eventos.push_back ({ 34000, 0x90, 60, 127 });
-    eventos.push_back ({ 34500, 0x90, 60, 127 });
-    eventos.push_back ({ 36000, 0xB0, 123, 0 });
-    auto t = tocar (m, int (2.5 * fs), eventos);
+float saltoDeLaDiferencia (const JuegoMuestras* juego, std::vector<EventoMidi> base, const std::vector<EventoMidi>& extra, int muestras)
+{
+    Motor a;
+    Motor b;
+    prepararMotor (a, juego);
+    prepararMotor (b, juego);
+    auto conExtra = base;
+    conExtra.insert (conExtra.end(), extra.begin(), extra.end());
+    std::stable_sort (conExtra.begin(), conExtra.end(), [] (const EventoMidi& x, const EventoMidi& y) { return x.muestra < y.muestra; });
+    auto ta = tocar (a, muestras, conExtra);
+    auto tb = tocar (b, muestras, base);
+    std::vector<float> diferencia (ta.izq.size());
+    for (size_t i = 0; i < diferencia.size(); ++i)
+        diferencia[i] = ta.izq[i] - tb.izq[i];
+    return maxSegundaDiferencia (diferencia);
+}
 
-    const double paso = 2.0 * M_PI * 261.6256 * std::exp2 (19.0 / 12.0) / fs;
-    const float limite = float (3.0 * 0.5 * paso * paso) * 48.0f;
-    const float d2 = maxSegundaDiferencia (t.izq);
+constexpr float limiteClic = 0.03f;
+
+void comprobarSinClic (const char* escenario, const std::function<float (int)>& medir)
+{
+    float peor = 0.0f;
+    for (int desfase = 0; desfase < 184; desfase += 23)
+        peor = std::max (peor, medir (desfase));
     char texto[200];
-    std::snprintf (texto, sizeof texto, "sin clics en inicio, final, robo de voces, repetición, fin de muestra y all-notes-off: máx d2 %.4f (límite %.4f)", d2, limite);
-    comprobar (d2 < limite, texto);
+    std::snprintf (texto, sizeof texto, "sin clic: %s (peor d2 %.4f, límite %.2f)", escenario, peor, limiteClic);
+    comprobar (peor < limiteClic, texto);
+}
 
-    float pico = 0.0f;
-    double suma = 0.0;
+std::vector<EventoMidi> notasSostenidas (int cuantas, int desde, int separacion)
+{
+    std::vector<EventoMidi> eventos;
+    for (int i = 0; i < cuantas; ++i)
+        eventos.push_back ({ desde + i * separacion, 0x90, uint8_t (40 + i % 48), 100 });
+    return eventos;
+}
+
+void pruebaSinClics()
+{
+    auto juego = juegoPrueba();
+    auto corto = juegoPrueba (78.25 / 261.6256);
+    const int largo = 48000;
+
+    comprobarSinClic ("inicio de nota", [&] (int d) { return saltoDeLaDiferencia (juego.get(), {}, { { 1000 + d, 0x90, 60, 100 } }, largo); });
+    comprobarSinClic ("note-off", [&] (int d) { return saltoDeLaDiferencia (juego.get(), { { 0, 0x90, 60, 100 } }, { { 13000 + d, 0x80, 60, 0 } }, largo); });
+    comprobarSinClic ("repetición de la misma nota", [&] (int d) { return saltoDeLaDiferencia (juego.get(), { { 0, 0x90, 60, 100 } }, { { 9000 + d, 0x90, 60, 100 } }, largo); });
+    comprobarSinClic ("all-notes-off", [&] (int d) { return saltoDeLaDiferencia (juego.get(), { { 0, 0x90, 60, 100 } }, { { 9000 + d, 0xB0, 123, 0 } }, largo); });
+    comprobarSinClic ("robo de voces", [&] (int d) {
+        return saltoDeLaDiferencia (juego.get(), notasSostenidas (Motor::polifonia, 0, 7), { { 20000 + d, 0x90, 30, 100 } }, largo);
+    });
+    comprobarSinClic ("robo con todas las ranuras ocupadas", [&] (int d) {
+        auto base = notasSostenidas (Motor::polifonia, 0, 7);
+        auto rafaga = notasSostenidas (Motor::ranuras - Motor::polifonia, 20000, 1);
+        base.insert (base.end(), rafaga.begin(), rafaga.end());
+        return saltoDeLaDiferencia (juego.get(), base, { { 20100 + d, 0x90, 31, 100 } }, largo);
+    });
+    comprobarSinClic ("fin de la muestra", [&] (int d) {
+        Motor m;
+        prepararMotor (m, corto.get());
+        return maxSegundaDiferencia (tocar (m, largo, { { d, 0x90, 60, 100 } }).izq);
+    });
+
+    Motor m;
+    prepararMotor (m, juego.get());
+    auto t = tocar (m, int (2.5 * 48000), { { 0, 0x90, 60, 100 }, { 2000, 0x80, 60, 0 } });
     bool finito = true;
+    double suma = 0.0;
     for (auto v : t.izq)
     {
         finito = finito && std::isfinite (v);
-        pico = std::max (pico, std::abs (v));
         suma += v;
     }
     comprobar (finito, "salida finita");
     comprobar (std::abs (suma / double (t.izq.size())) < 1e-3, "sin DC");
     comprobar (m.vocesActivas() == 0, "todas las voces terminan");
+}
+
+void pruebaRepeticionNoAlargaLaCola()
+{
+    auto juego = juegoSeno (60, 261.6256, 48000.0, 20.0);
+    Motor m;
+    m.parametros.liberacionS = 4.0f;
+    m.preparar (48000.0);
+    m.publicarMuestras (juego.get());
+    esperarJuego (m, 48000.0);
+    tocar (m, int (1.54 * 48000), { { 0, 0x90, 60, 100 }, { 48000, 0x90, 60, 100 }, { 50400, 0x80, 60, 0 } });
+    comprobar (m.vocesActivas() == 1, "la voz repetida termina en 0.12 s aunque llegue el note-off (" + std::to_string (m.vocesActivas()) + " voces)");
+}
+
+void pruebaPedalDuranteLaCarga()
+{
+    auto juego = juegoPrueba();
+    Motor m;
+    m.preparar (48000.0);
+    std::vector<float> a (64);
+    std::vector<float> b (64);
+    EventoMidi pedal { 0, 0xB0, 64, 127 };
+    m.procesar (a.data(), b.data(), 64, &pedal, 1);
+    m.publicarMuestras (juego.get());
+    esperarJuego (m, 48000.0);
+    auto t = tocar (m, 48000, { { 0, 0x90, 60, 100 }, { 100, 0x80, 60, 0 } });
+    float nivel = 0.0f;
+    for (size_t i = 46000; i < 48000; ++i)
+        nivel = std::max (nivel, std::abs (t.izq[i]));
+    comprobar (nivel > 0.05f, "el pedal pisado antes de cargar sigue sosteniendo");
+}
+
+void pruebaCambioDeRangoDeBend()
+{
+    auto juego = juegoSeno (69, 440.0, 48000.0, 3.0);
+    Motor m;
+    m.preparar (48000.0);
+    m.publicarMuestras (juego.get());
+    esperarJuego (m, 48000.0);
+    tocar (m, 4800, { { 0, 0x90, 69, 100 }, { 10, 0xE0, 0x7F, 0x7F } });
+    m.parametros.rangoBendSemitonos = 12.0f;
+    auto t = tocar (m, 48000, {});
+    const double esperada = 440.0 * std::exp2 ((8191.0 / 8192.0 * 12.0) / 12.0);
+    comprobar (std::abs (cents (frecuenciaMedida (t.izq, 48000.0, 4800, 40000), esperada)) < 1.0, "cambiar el rango de bend con el bend activo actualiza la altura");
 }
 
 void pruebaInterpoladorEnBordes()
@@ -227,6 +322,9 @@ void pruebaSinAsignaciones()
         eventos.push_back ({ i * 50 + 30, 0xE0, uint8_t (i % 128), uint8_t (i % 128) });
         eventos.push_back ({ i * 50 + 40, 0x80, uint8_t (30 + i % 60), 0 });
     }
+    for (int i = 0; i < 150; ++i)
+        eventos.push_back ({ 10000 + i, 0x90, uint8_t (20 + i % 80), 100 });
+    std::stable_sort (eventos.begin(), eventos.end(), [] (const EventoMidi& x, const EventoMidi& y) { return x.muestra < y.muestra; });
     asignacionesVigiladas = 0;
     tocar (m, int (fs), eventos);
     comprobar (asignacionesVigiladas.load() == 0, "cero asignaciones de memoria en el hilo de audio (" + std::to_string (asignacionesVigiladas.load()) + ")");
@@ -297,6 +395,9 @@ int main()
     pruebaAfinacion (48000.0, 69, -7.5);
     pruebaInterpoladorEnBordes();
     pruebaSinClics();
+    pruebaRepeticionNoAlargaLaCola();
+    pruebaPedalDuranteLaCarga();
+    pruebaCambioDeRangoDeBend();
     pruebaSinAsignaciones();
     pruebaCapasVelocidad();
     pruebaCambioDeJuego();

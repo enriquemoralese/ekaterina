@@ -7,9 +7,27 @@ namespace
 {
 constexpr int capacidadEventos = 4096;
 
+juce::String textoValor (const ekaterina::DescripcionParametro& d, float valor)
+{
+    const juce::String id (d.id);
+    if (id == "tonoHz")
+        return valor >= d.rango.maximo - 1.0f ? juce::String ("Abierto")
+                                               : valor >= 1000.0f ? juce::String (valor / 1000.0f, 1) + " kHz"
+                                                                  : juce::String (juce::roundToInt (valor)) + " Hz";
+    if (id == "volumenDb")
+        return juce::String (valor, 1) + " dB";
+    if (id == "ataqueMs")
+        return valor < 10.0f ? juce::String (valor, 1) + " ms" : juce::String (juce::roundToInt (valor)) + " ms";
+    if (id == "liberacionS")
+        return juce::String (valor, 2) + " s";
+    if (id == "dinamica")
+        return juce::String (juce::roundToInt (valor * 100.0f)) + " %";
+    return juce::String (juce::roundToInt (valor)) + " st";
+}
+
 juce::NormalisableRange<float> rangoDe (const ekaterina::DescripcionParametro& d)
 {
-    juce::NormalisableRange<float> rango (d.rango.minimo, d.rango.maximo);
+    juce::NormalisableRange<float> rango (d.rango.minimo, d.rango.maximo, juce::String (d.id) == "rangoBend" ? 1.0f : 0.0f);
     if (d.logaritmico)
         rango.setSkewForCentre (std::sqrt (d.rango.minimo * d.rango.maximo));
     return rango;
@@ -24,7 +42,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout crearParametros()
             juce::String::fromUTF8 (d.nombre),
             rangoDe (d),
             d.rango.defecto,
-            juce::AudioParameterFloatAttributes {}.withLabel (d.unidad)));
+            juce::AudioParameterFloatAttributes {}
+                .withLabel (d.unidad)
+                .withStringFromValueFunction ([d] (float valor, int) { return textoValor (d, valor); })));
     return capa;
 }
 }
@@ -37,12 +57,12 @@ public:
     void run() override
     {
         const auto mapa = ekaterina::carpetaMuestrasInstaladas().getChildFile ("piano").getChildFile ("mapa.json");
-        auto resultado = ekaterina::cargarMapa (mapa);
+        auto resultado = ekaterina::cargarMapa (mapa, [this] { return threadShouldExit(); });
         if (threadShouldExit())
             return;
         juce::String mensaje = resultado.juego != nullptr
                                    ? "Listo: " + juce::String (resultado.juego->zonas.size()) + " muestras, "
-                                         + juce::String (double (resultado.juego->bytes()) / 1.0e6, 0) + " MB"
+                                         + juce::String (juce::roundToInt (double (resultado.juego->bytes()) / 1.0e6)) + " MB"
                                    : "Error: " + resultado.error;
         duenio.terminarCarga (std::move (resultado.juego), mensaje);
     }
@@ -66,7 +86,7 @@ Procesador::Procesador()
 Procesador::~Procesador()
 {
     estadoTeclado.removeListener (this);
-    hiloCarga->stopThread (10000);
+    hiloCarga->stopThread (5000);
 }
 
 void Procesador::terminarCarga (std::unique_ptr<ekaterina::JuegoMuestras> nuevo, const juce::String& mensaje)

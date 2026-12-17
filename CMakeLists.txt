@@ -29,10 +29,11 @@ target_compile_options(ekaterina_motor PRIVATE ${EKATERINA_AVISOS})
 
 add_library(ekaterina_carga INTERFACE)
 target_sources(ekaterina_carga INTERFACE ${CMAKE_SOURCE_DIR}/engine/carga/Cargador.cpp)
-target_link_libraries(ekaterina_carga INTERFACE ekaterina_motor juce::juce_audio_formats)
+target_link_libraries(ekaterina_carga INTERFACE ekaterina_motor juce::juce_audio_formats juce::juce_cryptography)
 
 add_subdirectory(plugin)
 add_subdirectory(render)
+add_subdirectory(tools/captura)
 
 enable_testing()
 add_subdirectory(tests/motor)

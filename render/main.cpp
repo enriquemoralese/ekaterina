@@ -51,7 +51,7 @@ bool leerOpciones (const juce::StringArray& args, Opciones& o, juce::String& err
         else if (clave == "--bloque") o.bloque = valor.getIntValue();
         else
         {
-            error = "opción desconocida " + clave;
+            error = ekaterina::texto ("opción desconocida ") + clave;
             return false;
         }
     }
@@ -110,10 +110,12 @@ int main (int argc, char* argv[])
 
     const auto preset = juce::JSON::parse (o.preset.loadFileAsString());
     if (! preset.isObject())
-        return fallar ("preset inválido: " + o.preset.getFullPathName());
+        return fallar (ekaterina::texto ("preset inválido: ") + o.preset.getFullPathName());
 
     const auto mapa = o.muestras.getChildFile (preset["muestras"].toString());
+    const auto inicioCarga = std::chrono::steady_clock::now();
     auto carga = ekaterina::cargarMapa (mapa);
+    const double segundosCarga = std::chrono::duration<double> (std::chrono::steady_clock::now() - inicioCarga).count();
     if (carga.juego == nullptr)
         return fallar (carga.error);
 
@@ -126,10 +128,15 @@ int main (int argc, char* argv[])
     {
         for (const auto& p : parametros->getProperties())
         {
-            auto* destino = ekaterina::parametroPorId (motor.parametros, p.name.toString().toStdString());
+            const auto id = p.name.toString().toStdString();
+            auto* destino = ekaterina::parametroPorId (motor.parametros, id);
             if (destino == nullptr)
-                return fallar ("parámetro desconocido en el preset: " + p.name.toString());
-            destino->store (float (double (p.value)));
+                return fallar (ekaterina::texto ("parámetro desconocido en el preset: ") + p.name.toString());
+            const auto valor = float (double (p.value));
+            for (const auto& d : ekaterina::descripcionesParametros)
+                if (id == d.id && ! (valor >= d.rango.minimo && valor <= d.rango.maximo))
+                    return fallar (ekaterina::texto ("parámetro fuera de rango en el preset: ") + p.name.toString());
+            destino->store (valor);
         }
     }
     motor.preparar (o.fs);
@@ -191,6 +198,7 @@ int main (int argc, char* argv[])
     std::cout << "{\"salida\": \"" << o.salida.getFullPathName() << "\", \"segundos\": " << segundosAudio
               << ", \"pico_dbfs\": " << juce::Decibels::gainToDecibels (buffer.getMagnitude (0, total), -200.0f)
               << ", \"carga_cpu_1_nucleo\": " << segundosProceso / std::max (segundosAudio, 1e-9)
-              << ", \"ram_muestras_mb\": " << double (carga.juego->bytes()) / 1.0e6 << "}" << std::endl;
+              << ", \"ram_muestras_mb\": " << double (carga.juego->bytes()) / 1.0e6
+              << ", \"segundos_carga\": " << segundosCarga << "}" << std::endl;
     return 0;
 }

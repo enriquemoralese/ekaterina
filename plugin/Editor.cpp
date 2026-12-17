@@ -25,8 +25,6 @@ Editor::Editor (Procesador& p)
     {
         const auto& d = ekaterina::descripcionesParametros[i];
         auto& perilla = perillas[i];
-        perilla.slider.setTextValueSuffix (juce::String (d.unidad).isEmpty() ? juce::String() : " " + juce::String (d.unidad));
-        perilla.slider.setNumDecimalPlacesToDisplay (d.rango.maximo > 100.0f ? 0 : 2);
         perilla.slider.setDoubleClickReturnValue (true, d.rango.defecto);
         perilla.slider.setPopupDisplayEnabled (false, false, nullptr);
         perilla.enlace = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (p.estado(), d.id, perilla.slider);
@@ -41,7 +39,7 @@ Editor::Editor (Procesador& p)
     addAndMakeVisible (estado);
 
     teclado.setAvailableRange (21, 108);
-    teclado.setKeyWidth (16.0f);
+    teclado.setOctaveForMiddleC (4);
     addAndMakeVisible (teclado);
 
     setResizable (true, true);
@@ -78,15 +76,21 @@ void Editor::resized()
     auto cabecera = area.removeFromTop (52);
     estado.setBounds (cabecera.removeFromRight (cabecera.getWidth() / 2));
 
-    teclado.setBounds (area.removeFromBottom (juce::jmax (90, area.getHeight() / 3)));
+    const int teclasBlancas = 52;
+    teclado.setBounds (area.removeFromBottom (juce::jlimit (90, 180, area.getHeight() / 3)));
+    teclado.setKeyWidth (float (teclado.getWidth()) / float (teclasBlancas));
     area.removeFromBottom (12);
 
-    const int ancho = area.getWidth() / int (perillas.size());
+    const int lado = juce::jmin (150, area.getWidth() / int (perillas.size()) - 12, area.getHeight() - 22 - 26);
+    const int altoCelda = 22 + lado + 26;
+    auto fila = area.withSizeKeepingCentre (area.getWidth(), altoCelda);
+    const int ancho = fila.getWidth() / int (perillas.size());
     for (auto& perilla : perillas)
     {
-        auto celda = area.removeFromLeft (ancho).reduced (6, 0);
-        perilla.etiqueta.setBounds (celda.removeFromTop (22));
-        perilla.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, celda.getWidth(), 22);
-        perilla.slider.setBounds (celda);
+        auto celda = fila.removeFromLeft (ancho);
+        auto columna = celda.withSizeKeepingCentre (juce::jmax (lado, 90), altoCelda);
+        perilla.etiqueta.setBounds (columna.removeFromTop (22));
+        perilla.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, columna.getWidth(), 22);
+        perilla.slider.setBounds (columna);
     }
 }
