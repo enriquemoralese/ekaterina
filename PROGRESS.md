@@ -1,7 +1,7 @@
 # Progress
 
 ## Where we are
-Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-04/index.html` (bells C and D against the round 03 bell; pads C and D against Warm Pad; the soft piano through the Under effect). Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
+Phase 2 on branch `fase-2`, at STOP after round 04: bells failed again (all 3/10); diagnosis and rebuild plan in `docs/BELLS.md`, waiting for Enrique's go and his bell references. Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -52,7 +52,7 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-04/inde
 - Amp at full drive aliases above 2 kHz (worst -42 dB at 18 kHz); at moderate drive it stays below -80 dB. Clean full drive needs about 16x oversampling, roughly 3 times the CPU.
 - Amp costs 3.0 % of one core and Degrade with drive 1.7 %, above the 1 % per effect set in `docs/EFFECTS.md`. With them, pad C reaches 8.7 % and keys B 9.6 % on 8-note chords (target 8 %, maximum 12 %).
 - Keys B's sample-and-hold grit puts aliased partials near high notes on purpose (tuning reading -17 cents at MIDI 106, aliasing gate -61 dB).
-- CPU readings are noisy when other processes run: take the best of five, one render at a time.
+- CPU readings are noisy when other processes run: take the best of five, one render at a time. The round 04 kit's reveal shows single noisy readings (80 to 127 % on three versions); the real values are in the round 04 STOP table.
 - CPU of the soft piano: 4.4 to 6.0% on 8-note chords. Within the 8% target.
 - Single-channel tuning readings reach 4.7 cents on some piano notes; the mid stays within 3 cents.
 - Bell A drifts in pitch on purpose (up to 5 cents, plus detuned pairs): its raw tuning reading reaches 13 cents; with drift and detuning off it is within 1 cent.
@@ -60,5 +60,6 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-04/inde
 - The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- Listening round 04 and scores.
+- Go for the bell rebuild (FM layer and recorded metal), the download of the Iowa bells, and 1 to 3 bell references.
+- What to do with Under and Amp: inaudible on the soft piano at the round 04 settings.
 - A decision on the effects' CPU and full-drive aliasing cost.
