@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Denormals.h"
 
 #include "Tuning.h"
 
@@ -334,6 +335,7 @@ void Engine::updateBend() noexcept
 
 void Engine::process (float* left, float* right, int numSamples, const MidiEvent* events, int numEvents) noexcept
 {
+    const DenormalGuard denormals;
     std::fill (left, left + numSamples, 0.0f);
     std::fill (right, right + numSamples, 0.0f);
 

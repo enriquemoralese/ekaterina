@@ -1,0 +1,86 @@
+{
+ "name": "Bell D (breathy, wide)",
+ "parameters": {
+  "attack": 6.0,
+  "release": 5.0,
+  "dynamics": 0.4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "bell": {
+   "gainDb": -15,
+   "material": 1,
+   "brightness": 0.45,
+   "decay": 14,
+   "hum": 0.15,
+   "detuneCents": 9,
+   "beatHz": 1.2,
+   "driftCents": 3,
+   "tailRings": 1
+  },
+  "pad": {
+   "gainDb": -25,
+   "attack": 0.15,
+   "release": 5,
+   "shape": 0.6,
+   "cutoffHz": 3800,
+   "q": 0.6,
+   "detuneCents": 14,
+   "driftCents": 3,
+   "motion": 0.6,
+   "motionSeconds": 8,
+   "width": 1,
+   "sub": 0
+  },
+  "shimmer": {
+   "gainDb": -21,
+   "attack": 1.0,
+   "sustain": 0,
+   "release": 6,
+   "brightness": 0.5,
+   "motion": 0.8,
+   "motionSeconds": 6,
+   "width": 1
+  },
+  "halo": {
+   "gainDb": -22,
+   "attack": 0.6,
+   "sustain": 18,
+   "release": 6,
+   "detuneCents": 7,
+   "brightness": 0.45,
+   "width": 1,
+   "harmonics": 5
+  },
+  "air": {
+   "gainDb": -31,
+   "attack": 0.06,
+   "decay": 6,
+   "q": 6
+  },
+  "eq": {
+   "highpassHz": 150,
+   "lowShelfHz": 300,
+   "lowShelfDb": -2,
+   "highShelfHz": 8000,
+   "highShelfDb": 1,
+   "presenceHz": 3400,
+   "presenceDb": -3.5,
+   "presenceQ": 0.7
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "reverb": {
+   "mix": 0.5,
+   "decay": 9,
+   "predelayMs": 45,
+   "dampingHz": 6000,
+   "size": 1.9,
+   "modulation": 1.0,
+   "lowCutHz": 260
+  }
+ }
+}

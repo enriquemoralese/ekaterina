@@ -1,7 +1,7 @@
 # Progress
 
 ## Where we are
-Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-03/index.html` (trap bell A dark against B glass; pad A warm against B glassy). Flute and voice are planned only (`docs/PLAN.md`, section 6): do not build them before Enrique answers.
+Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-04/index.html` (bells C and D against the round 03 bell; pads C and D against Warm Pad; the soft piano through the Under effect). Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -36,7 +36,23 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-03/inde
 - Candidates: `presets/lab/bell_a_dark.json`, `bell_b_glass.json`, `pad_a_warm.json`, `pad_b_glassy.json`. B of each aims directly at "dreamy, floaty".
 - `tools/space_probe.py` measures band balance, width, mono lows and repeating movement.
 
+## Round 03 result (17/12/2026)
+- Bells not approved: B glass 7, A dark 3, "plucks, not bells". Pads: A warm 9, B glassy 8, both installed as `Warm Pad` and `Glass Pad`, tagged and locked.
+- OVO40 named as the reference (`docs/OVO40.md`).
+
+## Round 04 work (17/12/2026)
+- Effects in the engine: Degrade (lowered sample rate, bits, noise, drive) and Amp (two-stage tube-style drive with cabinet), both off by default, measured by `tools/color_probe.py` against `docs/EFFECTS.md`.
+- Bells that hold their tone: dry level 4 to 6 s after the hit is -8 (C) and -11 dB (D) from the attack, against -35 dB for round 03 bell B.
+- Pad C (Warm Pad muffled, Under and Amp), pad D (Soft Piano with Warm Pad), keys A and B (Soft Piano through Under). The planned pad from the stretched Ambient Piano body was replaced by the piano pad: it sat too close to the rejected frozen piano.
+- New MIDI part: close four-note chords under the melody.
+- Denormals flush to zero inside `Engine::process` and the renderer, not only in the plugin: the effects' filters slowed the renderer down in silence.
+- Keys run at 11 kHz: at 5.5 kHz notes above MIDI 100 lost their fundamental (measured -71 cents at MIDI 101).
+
 ## Known issues
+- Amp at full drive aliases above 2 kHz (worst -42 dB at 18 kHz); at moderate drive it stays below -80 dB. Clean full drive needs about 16x oversampling, roughly 3 times the CPU.
+- Amp costs 3.0 % of one core and Degrade with drive 1.7 %, above the 1 % per effect set in `docs/EFFECTS.md`. With them, pad C reaches 8.7 % and keys B 9.6 % on 8-note chords (target 8 %, maximum 12 %).
+- Keys B's sample-and-hold grit puts aliased partials near high notes on purpose (tuning reading -17 cents at MIDI 106, aliasing gate -61 dB).
+- CPU readings are noisy when other processes run: take the best of five, one render at a time.
 - CPU of the soft piano: 4.4 to 6.0% on 8-note chords. Within the 8% target.
 - Single-channel tuning readings reach 4.7 cents on some piano notes; the mid stays within 3 cents.
 - Bell A drifts in pitch on purpose (up to 5 cents, plus detuned pairs): its raw tuning reading reaches 13 cents; with drift and detuning off it is within 1 cent.
@@ -44,6 +60,5 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-03/inde
 - The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- Listening round 03 and scores: bells not approved (B 7, A 3, "plucks, not bells"); pads A 9 and B 8, both liked.
-- VocalSet into `samples/inbox/` (Enrique is downloading it).
-- A decision on the flute source and the ney plan.
+- Listening round 04 and scores.
+- A decision on the effects' CPU and full-drive aliasing cost.

@@ -126,6 +126,19 @@ def pad_under_melody() -> list[Note]:
     return [Note(b * bar, bar * 0.98, n, 72) for b in range(8) for n in left[b % 4]]
 
 
+def close_chords() -> tuple[list[Note], list[tuple[float, int, int]]]:
+    """Close four-note voicings in the middle register, one per bar under the dark trap melody (i - VI - iv - v)."""
+    bar = 4 * 60.0 / BPM
+    voicings = [[56, 61, 63, 64], [56, 57, 61, 64], [57, 61, 64, 66], [54, 59, 63, 66]]
+    notes, controls = [], []
+    for b in range(8):
+        start = b * bar
+        controls += [(max(0.0, start - 0.03), 64, 0), (start + 0.05, 64, 127)]
+        notes.extend(Note(start + 0.012 * k, bar * 0.97, n, 58 + 3 * (k % 2)) for k, n in enumerate(voicings[b % 4]))
+    controls.append((8 * bar, 64, 0))
+    return notes, controls
+
+
 def write_compositions(folder: Path) -> dict[str, Path]:
     paths = {}
     for name, velocity in (("soft", 35), ("medium", 75), ("hard", 115)):
@@ -137,6 +150,9 @@ def write_compositions(folder: Path) -> dict[str, Path]:
     notes, controls = dark_trap_melody()
     paths["melody"] = folder / "melody.mid"
     write_midi(paths["melody"], notes, controls)
+    notes, controls = close_chords()
+    paths["close_chords"] = folder / "close_chords.mid"
+    write_midi(paths["close_chords"], notes, controls)
     for name, part in (("bell_notes", bell_single_notes()), ("bell_melody", bell_melody()), ("pad_notes", pad_long_notes()),
                        ("pad_chords", pad_chords()), ("pad_bed", pad_under_melody())):
         paths[name] = folder / f"{name}.mid"

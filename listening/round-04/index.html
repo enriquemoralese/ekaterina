@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ekaterina listening kit</title>
+<style>
+  :root { --bg: #0f1113; --panel: #171a1d; --line: #2a2e33; --text: #e3e5e8; --dim: #8b9198; --accent: #c8b089; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 4px; }
+  p { margin: 6px 0; }
+  .dim { color: var(--dim); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 22px 0; }
+  .clip { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .clip .title { width: 230px; }
+  button { background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
+  .score { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .score select { width: 100%; margin-top: 4px; background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px; font: inherit; }
+  textarea { width: 100%; min-height: 70px; margin-top: 12px; background: #22262a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+  .reveal { margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .bar { position: sticky; top: 0; background: var(--bg); padding: 10px 0; z-index: 2; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ekaterina listening kit</h1>
+  <p class="dim" id="intro"></p>
+  <div class="bar">
+    <button id="stop">Stop</button>
+    <span class="dim">Keys: <kbd>1</kbd>–<kbd>4</kbd> switch version in the clip that is playing, <kbd>space</kbd> stop. Switching starts the clip again from the beginning.</span>
+    <span style="flex:1"></span>
+    <button id="copy">Copy my feedback</button>
+  </div>
+  <div id="tests"></div>
+</main>
+<script>
+const KIT = {"round": "round-04", "intro": "Phase 2, round 04. New bells that hold their tone, two new pads, and the piano through the new Under effect (lower sample rate plus gentle drive, after 40's Lo-Fi and amp). Each test includes one sound you already scored, as an anchor. Every version in a clip is matched in loudness. Labels are shuffled per test. Score each version 1 to 10, write notes, then reveal.", "tests": [{"id": "bell", "title": "1. Bell: dreamy and airy, not a pluck", "question": "Which one is a dreamy, airy future trap bell? Listen for whether the tone holds while the key is down, whether the tail floats, and whether it cuts through the hats without harshness.", "labels": ["X", "Y", "Z"], "clips": [{"id": "notes", "title": "Single notes: low to high, then soft and hard", "files": {"X": "audio/bell_notes_X.wav", "Y": "audio/bell_notes_Y.wav", "Z": "audio/bell_notes_Z.wav"}}, {"id": "held", "title": "Long held notes, 14 s each", "files": {"X": "audio/bell_held_X.wav", "Y": "audio/bell_held_Y.wav", "Z": "audio/bell_held_Z.wav"}}, {"id": "melody", "title": "Dark trap melody alone, 140 BPM", "files": {"X": "audio/bell_melody_X.wav", "Y": "audio/bell_melody_Y.wav", "Z": "audio/bell_melody_Z.wav"}}, {"id": "melody808", "title": "Melody over the 808 beat", "files": {"X": "audio/bell_melody808_X.wav", "Y": "audio/bell_melody808_Y.wav", "Z": "audio/bell_melody808_Z.wav"}}], "notes": ["One version is the round 03 bell you scored 7, as an anchor."], "reveal": "eyJYIjogeyJuYW1lIjogIkFuY2hvcjogcm91bmQgMDMgYmVsbCBCLCBjbGVhbiBnbGFzcyAoeW91IHNjb3JlZCA3KSIsICJpbnN0YWxsX21iIjogMC4wLCAicmFtX21iIjogMCwgImNwdV9wbGF5aW5nX3BlcmNlbnQiOiAzLjgxLCAiY3B1X3NpbGVuY2VfcGVyY2VudCI6IDAuMDAzLCAibG9hZF9zZWNvbmRzIjogMC4wfSwgIlkiOiB7Im5hbWUiOiAiRDogYnJlYXRoeSBhbmQgd2lkZSAoc29mdGVyIGF0dGFjaywgYWlyLCB3aWRlciBkZXR1bmUpIiwgImluc3RhbGxfbWIiOiAwLjAsICJyYW1fbWIiOiAwLCAiY3B1X3BsYXlpbmdfcGVyY2VudCI6IDUuMTksICJjcHVfc2lsZW5jZV9wZXJjZW50IjogMC4wMDMsICJsb2FkX3NlY29uZHMiOiAwLjB9LCAiWiI6IHsibmFtZSI6ICJDOiBzdXN0YWluZWQgYW5kIHNoaW1tZXJpbmcgKHRvbmUgaG9sZHMgd2hpbGUgaGVsZCwgbG9uZyBzaGltbWVyKSIsICJpbnN0YWxsX21iIjogMC4wLCAicmFtX21iIjogMCwgImNwdV9wbGF5aW5nX3BlcmNlbnQiOiA4MC4xMywgImNwdV9zaWxlbmNlX3BlcmNlbnQiOiAwLjAwMywgImxvYWRfc2Vjb25kcyI6IDAuMH19"}, {"id": "pad", "title": "2. Pad: two new directions", "question": "Which pad do you want behind a melody? Listen for floating, for room left to the 808 and the lead, and for anything that sounds cheap or processed.", "labels": ["X", "Y", "Z"], "clips": [{"id": "notes", "title": "Long single notes, 14 s each", "files": {"X": "audio/pad_notes_X.wav", "Y": "audio/pad_notes_Y.wav", "Z": "audio/pad_notes_Z.wav"}}, {"id": "chords", "title": "Slow minor chords", "files": {"X": "audio/pad_chords_X.wav", "Y": "audio/pad_chords_Y.wav", "Z": "audio/pad_chords_Z.wav"}}, {"id": "close", "title": "Close four-note chords, 140 BPM", "files": {"X": "audio/pad_close_X.wav", "Y": "audio/pad_close_Y.wav", "Z": "audio/pad_close_Z.wav"}}, {"id": "mix", "title": "Under the approved soft piano with the 808 beat", "files": {"X": "audio/pad_mix_X.wav", "Y": "audio/pad_mix_Y.wav", "Z": "audio/pad_mix_Z.wav"}}], "notes": ["One version is Warm Pad (round 03 pad A, you scored 9), as an anchor.", "In the last clip the piano and the beat are identical in every version, and the pad sits 4 LU under the piano."], "reveal": "eyJYIjogeyJuYW1lIjogIkQ6IHBpYW5vIHBhZCAoU29mdCBQaWFubyB3aXRoIFdhcm0gUGFkIHVuZGVybmVhdGgpIiwgImluc3RhbGxfbWIiOiAwLjAsICJyYW1fbWIiOiAxNDIuNCwgImNwdV9wbGF5aW5nX3BlcmNlbnQiOiA2LjUyLCAiY3B1X3NpbGVuY2VfcGVyY2VudCI6IDAuMDA2LCAibG9hZF9zZWNvbmRzIjogMC4xNjR9LCAiWSI6IHsibmFtZSI6ICJBbmNob3I6IFdhcm0gUGFkICh5b3Ugc2NvcmVkIDkpIiwgImluc3RhbGxfbWIiOiAwLjAsICJyYW1fbWIiOiAwLCAiY3B1X3BsYXlpbmdfcGVyY2VudCI6IDk5Ljg0LCAiY3B1X3NpbGVuY2VfcGVyY2VudCI6IDAuMDAzLCAibG9hZF9zZWNvbmRzIjogMC4wfSwgIloiOiB7Im5hbWUiOiAiQzogdW5kZXIgKFdhcm0gUGFkIG11ZmZsZWQgbGlrZSBhIGNob2lyIG9uICdvb2gnLCB0aHJvdWdoIFVuZGVyIGFuZCBBbXApIiwgImluc3RhbGxfbWIiOiAwLjAsICJyYW1fbWIiOiAwLCAiY3B1X3BsYXlpbmdfcGVyY2VudCI6IDguNiwgImNwdV9zaWxlbmNlX3BlcmNlbnQiOiAwLjAwMywgImxvYWRfc2Vjb25kcyI6IDAuMDE0fX0="}, {"id": "keys", "title": "3. Keys: the Under effect on the soft piano", "question": "Does Under make the piano sit better under a top line, darker and warmer, without sounding cheap or broken? Listen for the top end, for grit, and for whether the bell on top cuts through more easily.", "labels": ["X", "Y", "Z"], "clips": [{"id": "chords", "title": "Slow minor chords", "files": {"X": "audio/keys_chords_X.wav", "Y": "audio/keys_chords_Y.wav", "Z": "audio/keys_chords_Z.wav"}}, {"id": "close", "title": "Close four-note chords, 140 BPM", "files": {"X": "audio/keys_close_X.wav", "Y": "audio/keys_close_Y.wav", "Z": "audio/keys_close_Z.wav"}}, {"id": "melody", "title": "Dark trap melody, 140 BPM", "files": {"X": "audio/keys_melody_X.wav", "Y": "audio/keys_melody_Y.wav", "Z": "audio/keys_melody_Z.wav"}}, {"id": "lead", "title": "Close chords under a bell lead with the 808 beat", "files": {"X": "audio/keys_lead_X.wav", "Y": "audio/keys_lead_Y.wav", "Z": "audio/keys_lead_Z.wav"}}], "notes": ["One version is the approved Soft Piano with no effect, as an anchor.", "In the last clip the bell and the beat are identical in every version, and the piano sits 3 LU under the bell."], "reveal": "eyJYIjogeyJuYW1lIjogIkI6IFVuZGVyIHdpdGggZ3JpdCBhbmQgQW1wICgxMSBrSHogd2l0aCBzb21lIHNhbXBsZS1hbmQtaG9sZCBncml0LCBhbXAgd2FybXRoKSIsICJpbnN0YWxsX21iIjogMC4wLCAicmFtX21iIjogMTQyLjQsICJjcHVfcGxheWluZ19wZXJjZW50IjogMTI3LjEsICJjcHVfc2lsZW5jZV9wZXJjZW50IjogMC4wMDMsICJsb2FkX3NlY29uZHMiOiAwLjE3OX0sICJZIjogeyJuYW1lIjogIkE6IFVuZGVyLCBzbW9vdGggKHNhbXBsZSByYXRlIDExIGtIeiwgZXZlcnl0aGluZyBhYm92ZSA0LjQga0h6IHJlbW92ZWQsIGxpZ2h0IGRyaXZlKSIsICJpbnN0YWxsX21iIjogMC4wLCAicmFtX21iIjogMTQyLjQsICJjcHVfcGxheWluZ19wZXJjZW50IjogNi42MywgImNwdV9zaWxlbmNlX3BlcmNlbnQiOiAwLjAwNCwgImxvYWRfc2Vjb25kcyI6IDAuMTY3fSwgIloiOiB7Im5hbWUiOiAiQW5jaG9yOiBTb2Z0IFBpYW5vLCBubyBlZmZlY3QgKGFwcHJvdmVkLCB5b3Ugc2NvcmVkIDkpIiwgImluc3RhbGxfbWIiOiAwLjAsICJyYW1fbWIiOiAxNDIuNCwgImNwdV9wbGF5aW5nX3BlcmNlbnQiOiA2LjQyLCAiY3B1X3NpbGVuY2VfcGVyY2VudCI6IDAuMDA1LCAibG9hZF9zZWNvbmRzIjogMC4yMjV9fQ=="}]};
+const store = JSON.parse(localStorage.getItem("ekaterina-" + KIT.round) || "{}");
+const save = () => localStorage.setItem("ekaterina-" + KIT.round, JSON.stringify(store));
+let playing = null;
+
+function stopAll() {
+  if (!playing) return;
+  playing.audios.forEach(a => a.pause());
+  playing.buttons.forEach(b => b.classList.remove("on"));
+  playing = null;
+}
+
+function select(clipState, label) {
+  const index = clipState.labels.indexOf(label);
+  if (index < 0) return;
+  stopAll();
+  const audio = clipState.audios[index];
+  audio.currentTime = 0;
+  audio.play();
+  clipState.buttons[index].classList.add("on");
+  playing = clipState;
+}
+
+function render() {
+  document.getElementById("intro").textContent = KIT.intro;
+  const root = document.getElementById("tests");
+  KIT.tests.forEach(test => {
+    store[test.id] = store[test.id] || { scores: {}, notes: "", same: false, revealed: false };
+    const s = store[test.id];
+    const section = document.createElement("section");
+    section.innerHTML = `<h2>${test.title}</h2><p>${test.question}</p>` + test.notes.map(n => `<p class="dim">${n}</p>`).join("");
+    test.clips.forEach(clip => {
+      const row = document.createElement("div");
+      row.className = "clip";
+      row.innerHTML = `<div class="title">${clip.title}</div>`;
+      const state = { labels: test.labels, audios: [], buttons: [] };
+      test.labels.forEach(label => {
+        const audio = new Audio(clip.files[label]);
+        audio.preload = "auto";
+        audio.addEventListener("ended", () => { if (playing === state) stopAll(); });
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.onclick = () => (playing === state && button.classList.contains("on")) ? stopAll() : select(state, label);
+        state.audios.push(audio);
+        state.buttons.push(button);
+        row.appendChild(button);
+      });
+      row.state = state;
+      section.appendChild(row);
+    });
+    const scores = document.createElement("div");
+    scores.className = "scores";
+    test.labels.forEach(label => {
+      const box = document.createElement("div");
+      box.className = "score";
+      const options = ['<option value="">score 1 to 10</option>'].concat([...Array(10)].map((_, i) => `<option value="${i + 1}">${i + 1}</option>`));
+      box.innerHTML = `<b>${label}</b><select>${options.join("")}</select>`;
+      const sel = box.querySelector("select");
+      sel.value = s.scores[label] || "";
+      sel.onchange = () => { s.scores[label] = sel.value; save(); update(); };
+      scores.appendChild(box);
+    });
+    section.appendChild(scores);
+    const same = document.createElement("label");
+    same.innerHTML = `<p><input type="checkbox"> I hear no difference</p>`;
+    const box = same.querySelector("input");
+    box.checked = s.same;
+    box.onchange = () => { s.same = box.checked; save(); update(); };
+    section.appendChild(same);
+    const notes = document.createElement("textarea");
+    notes.placeholder = "Notes: what you like, what bothers you, where in the clip";
+    notes.value = s.notes;
+    notes.oninput = () => { s.notes = notes.value; save(); };
+    section.appendChild(notes);
+    const reveal = document.createElement("div");
+    reveal.className = "reveal";
+    const button = document.createElement("button");
+    button.textContent = "Reveal which is which";
+    const result = document.createElement("div");
+    button.onclick = () => { s.revealed = true; save(); update(); };
+    reveal.appendChild(button);
+    reveal.appendChild(result);
+    section.appendChild(reveal);
+    root.appendChild(section);
+
+    function update() {
+      const voted = s.same || test.labels.every(l => s.scores[l]);
+      button.disabled = !voted || s.revealed;
+      button.title = voted ? "" : "Score every version (or tick no difference) first";
+      if (s.revealed) {
+        const secret = JSON.parse(atob(test.reveal));
+        result.innerHTML = `<table><tr><th></th><th>Version</th><th>Your score</th><th>Install MB</th><th>RAM MB</th><th>CPU playing %</th><th>CPU silence %</th><th>Load s</th></tr>` +
+          test.labels.map(l => { const m = secret[l]; return `<tr><td><b>${l}</b></td><td>${m.name}</td><td>${s.scores[l] || "-"}</td><td>${m.install_mb}</td><td>${m.ram_mb}</td><td>${m.cpu_playing_percent}</td><td>${m.cpu_silence_percent ?? "-"}</td><td>${m.load_seconds}</td></tr>`; }).join("") + `</table>`;
+      }
+    }
+    update();
+  });
+}
+
+function feedback() {
+  const lines = [`Ekaterina listening ${KIT.round}`];
+  KIT.tests.forEach(test => {
+    const s = store[test.id] || { scores: {} };
+    lines.push("", `## ${test.title}`);
+    const secret = s.revealed ? JSON.parse(atob(test.reveal)) : null;
+    test.labels.forEach(l => lines.push(`- ${l}${secret ? " (" + secret[l].name + ")" : ""}: ${s.scores[l] || "no score"}`));
+    if (s.same) lines.push("- I hear no difference");
+    if (s.notes) lines.push(`- Notes: ${s.notes}`);
+    if (!secret) lines.push("- Not revealed yet");
+  });
+  return lines.join("\n");
+}
+
+document.getElementById("stop").onclick = stopAll;
+document.getElementById("copy").onclick = async () => {
+  const text = feedback();
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  document.getElementById("copy").textContent = "Copied";
+  setTimeout(() => document.getElementById("copy").textContent = "Copy my feedback", 1500);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); stopAll(); }
+  const n = parseInt(e.key, 10);
+  if (playing && n >= 1 && n <= playing.labels.length) select(playing, playing.labels[n - 1]);
+});
+render();
+</script>
+</body>
+</html>

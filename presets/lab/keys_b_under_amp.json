@@ -1,0 +1,64 @@
+{
+ "name": "Keys keys_b_under_amp",
+ "samples": "accurate_ms/map.json",
+ "parameters": {},
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 30,
+   "lowShelfHz": 180,
+   "lowShelfDb": 2,
+   "highShelfHz": 4500,
+   "highShelfDb": -4
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 3.8,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -22.5,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.35
+  },
+  "glass": {
+   "gainDb": -26.5,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "degrade": {
+   "rateHz": 11025,
+   "smooth": 0.6,
+   "driveDb": 3
+  },
+  "amp": {
+   "on": 1,
+   "preDb": 4,
+   "driveDb": 5,
+   "sag": 0.3,
+   "cabinet": 0.5
+  }
+ }
+}

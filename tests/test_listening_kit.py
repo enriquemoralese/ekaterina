@@ -6,7 +6,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from beat import bass_808, trap_beat
-from listening_kit import BPM, RATE, bell_melody, dark_trap_melody, match_clip, pad_under_melody, slow_minor_chords
+from listening_kit import BPM, RATE, bell_melody, close_chords, dark_trap_melody, match_clip, pad_under_melody, slow_minor_chords
 from loudness import integrated_lufs, true_peak_dbtp
 
 
@@ -84,3 +84,18 @@ def test_level_offset_places_a_take_under_the_backing():
 def test_bell_line_is_monophonic_enough_and_pad_stays_above_the_808():
     assert min(n.note for n in bell_melody()) >= 66
     assert min(n.note for n in pad_under_melody()) >= 56
+
+
+def test_close_chords_are_four_close_notes_in_the_middle_under_the_melody():
+    notes, controls = close_chords()
+    bar = 4 * 60.0 / BPM
+    starts = sorted({round(n.start / bar) for n in notes})
+    assert starts == list(range(8))
+    for b in starts:
+        chord = sorted(n.note for n in notes if round(n.start / bar) == b)
+        assert len(chord) == 4
+        assert chord[-1] - chord[0] <= 12
+        assert 54 <= chord[0] and chord[-1] <= 66
+    melody = [n for n in bell_melody()]
+    assert max(n.note for n in notes) < min(n.note for n in melody)
+    assert controls[-1][2] == 0

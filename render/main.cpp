@@ -1,3 +1,4 @@
+#include "Denormals.h"
 #include "Engine.h"
 #include "Reverb.h"
 #include "loading/SampleLoader.h"
@@ -190,6 +191,7 @@ int renderColor (const Options& o, const ekaterina::Patch& patch)
     if (useAmp)
         amp.configure (patch.amp, o.rate);
     double processSeconds = 0.0;
+    const ekaterina::DenormalGuard denormals;
     for (int start = 0; start < total; start += o.block)
     {
         const int n = std::min (o.block, total - start);

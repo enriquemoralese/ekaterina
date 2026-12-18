@@ -1,0 +1,78 @@
+{
+ "name": "Pad C (under, muffled choir)",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "pad": {
+   "gainDb": -14,
+   "attack": 1.1,
+   "release": 5,
+   "shape": 0,
+   "cutoffHz": 800,
+   "q": 1.1,
+   "detuneCents": 12,
+   "driftCents": 5,
+   "motion": 0.55,
+   "motionSeconds": 8,
+   "width": 0.8,
+   "sub": 0.3
+  },
+  "shimmer": {
+   "gainDb": -33,
+   "attack": 2.6,
+   "sustain": 0,
+   "release": 6,
+   "brightness": 0.45,
+   "motion": 0.8,
+   "motionSeconds": 7,
+   "width": 1
+  },
+  "air": {
+   "gainDb": -48,
+   "attack": 1.5,
+   "decay": 20,
+   "q": 6
+  },
+  "eq": {
+   "highpassHz": 90,
+   "lowShelfHz": 260,
+   "lowShelfDb": -3.5,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": -4,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "reverb": {
+   "mix": 0.36,
+   "decay": 6,
+   "predelayMs": 20,
+   "dampingHz": 6000,
+   "size": 1.6,
+   "modulation": 1.0,
+   "lowCutHz": 280
+  },
+  "amp": {
+   "on": 1,
+   "preDb": 3,
+   "driveDb": 4,
+   "sag": 0.3,
+   "cabinet": 0.6,
+   "midDb": 1
+  },
+  "degrade": {
+   "rateHz": 8000,
+   "smooth": 1,
+   "driveDb": 3
+  }
+ }
+}

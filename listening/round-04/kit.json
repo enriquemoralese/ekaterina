@@ -1,0 +1,149 @@
+{
+ "round": "round-04",
+ "intro": "Phase 2, round 04. New bells that hold their tone, two new pads, and the piano through the new Under effect (lower sample rate plus gentle drive, after 40's Lo-Fi and amp). Each test includes one sound you already scored, as an anchor. Every version in a clip is matched in loudness. Labels are shuffled per test. Score each version 1 to 10, write notes, then reveal.",
+ "tests": [
+  {
+   "id": "bell",
+   "title": "1. Bell: dreamy and airy, not a pluck",
+   "question": "Which one is a dreamy, airy future trap bell? Listen for whether the tone holds while the key is down, whether the tail floats, and whether it cuts through the hats without harshness.",
+   "notes": [
+    "One version is the round 03 bell you scored 7, as an anchor."
+   ],
+   "candidates": [
+    {
+     "name": "C: sustained and shimmering (tone holds while held, long shimmer)",
+     "preset": "presets/lab/bell_c_sustained.json"
+    },
+    {
+     "name": "D: breathy and wide (softer attack, air, wider detune)",
+     "preset": "presets/lab/bell_d_breathy.json"
+    },
+    {
+     "name": "Anchor: round 03 bell B, clean glass (you scored 7)",
+     "preset": "presets/lab/bell_b_glass.json"
+    }
+   ],
+   "clips": [
+    {
+     "id": "notes",
+     "title": "Single notes: low to high, then soft and hard",
+     "midi": "bell_notes"
+    },
+    {
+     "id": "held",
+     "title": "Long held notes, 14 s each",
+     "midi": "pad_notes"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody alone, 140 BPM",
+     "midi": "bell_melody"
+    },
+    {
+     "id": "melody808",
+     "title": "Melody over the 808 beat",
+     "midi": "bell_melody",
+     "with_beat": true
+    }
+   ]
+  },
+  {
+   "id": "pad",
+   "title": "2. Pad: two new directions",
+   "question": "Which pad do you want behind a melody? Listen for floating, for room left to the 808 and the lead, and for anything that sounds cheap or processed.",
+   "notes": [
+    "One version is Warm Pad (round 03 pad A, you scored 9), as an anchor.",
+    "In the last clip the piano and the beat are identical in every version, and the pad sits 4 LU under the piano."
+   ],
+   "candidates": [
+    {
+     "name": "C: under (Warm Pad muffled like a choir on 'ooh', through Under and Amp)",
+     "preset": "presets/lab/pad_c_under.json"
+    },
+    {
+     "name": "D: piano pad (Soft Piano with Warm Pad underneath)",
+     "preset": "presets/lab/pad_d_piano_pad.json"
+    },
+    {
+     "name": "Anchor: Warm Pad (you scored 9)",
+     "preset": "presets/Warm Pad.json"
+    }
+   ],
+   "clips": [
+    {
+     "id": "notes",
+     "title": "Long single notes, 14 s each",
+     "midi": "pad_notes"
+    },
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "pad_chords"
+    },
+    {
+     "id": "close",
+     "title": "Close four-note chords, 140 BPM",
+     "midi": "close_chords"
+    },
+    {
+     "id": "mix",
+     "title": "Under the approved soft piano with the 808 beat",
+     "midi": "pad_bed",
+     "with_beat": true,
+     "backing_preset": "presets/Soft Piano.json",
+     "backing_midi": "melody",
+     "level_lu": -4.0
+    }
+   ]
+  },
+  {
+   "id": "keys",
+   "title": "3. Keys: the Under effect on the soft piano",
+   "question": "Does Under make the piano sit better under a top line, darker and warmer, without sounding cheap or broken? Listen for the top end, for grit, and for whether the bell on top cuts through more easily.",
+   "notes": [
+    "One version is the approved Soft Piano with no effect, as an anchor.",
+    "In the last clip the bell and the beat are identical in every version, and the piano sits 3 LU under the bell."
+   ],
+   "candidates": [
+    {
+     "name": "A: Under, smooth (sample rate 11 kHz, everything above 4.4 kHz removed, light drive)",
+     "preset": "presets/lab/keys_a_under.json"
+    },
+    {
+     "name": "B: Under with grit and Amp (11 kHz with some sample-and-hold grit, amp warmth)",
+     "preset": "presets/lab/keys_b_under_amp.json"
+    },
+    {
+     "name": "Anchor: Soft Piano, no effect (approved, you scored 9)",
+     "preset": "presets/Soft Piano.json"
+    }
+   ],
+   "clips": [
+    {
+     "id": "chords",
+     "title": "Slow minor chords",
+     "midi": "chords"
+    },
+    {
+     "id": "close",
+     "title": "Close four-note chords, 140 BPM",
+     "midi": "close_chords"
+    },
+    {
+     "id": "melody",
+     "title": "Dark trap melody, 140 BPM",
+     "midi": "melody"
+    },
+    {
+     "id": "lead",
+     "title": "Close chords under a bell lead with the 808 beat",
+     "midi": "close_chords",
+     "with_beat": true,
+     "backing_preset": "presets/lab/bell_b_glass.json",
+     "backing_midi": "bell_melody",
+     "level_lu": -3.0
+    }
+   ]
+  }
+ ]
+}

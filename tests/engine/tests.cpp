@@ -1,3 +1,4 @@
+#include "Denormals.h"
 #include "Engine.h"
 #include "Tuning.h"
 
@@ -837,6 +838,23 @@ void testColorLevelIsKept()
            "amp level survives loudness calibration (+6 dB gives " + std::to_string (raised) + ", -12 dB gives " + std::to_string (lowered) + ")");
 }
 
+void testDenormalGuard()
+{
+    volatile double tiny = 1.0e-300;
+    volatile double scale = 1.0e-10;
+    volatile double result = tiny * scale;
+    const bool before = result != 0.0;
+    bool inside = true;
+    {
+        const DenormalGuard guard;
+        result = tiny * scale;
+        inside = result != 0.0;
+    }
+    result = tiny * scale;
+    const bool after = result != 0.0;
+    check (before && ! inside && after, "denormals flush to zero inside the engine's guard and come back after it");
+}
+
 void testDegradeSilentInSilence()
 {
     Patch::Degrade d;
@@ -888,6 +906,7 @@ int main()
     testColorLoudnessMatched();
     testDegradeSilentInSilence();
     testColorLevelIsKept();
+    testDenormalGuard();
     std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
 }
