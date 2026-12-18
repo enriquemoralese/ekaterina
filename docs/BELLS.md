@@ -45,3 +45,7 @@ Sources:
 - https://theremin.music.uiowa.edu/MIScrotales.html
 - https://versilian-studios.com/vsco-community/
 - https://github.com/sgossner/VCSL
+
+## 4. On hold (18/12/2026)
+
+Enrique: bells later. Loom 2 (AIR Music Technology, an additive synth) is on his Mac and has the kind of bells he wants (folder `10 Bells`, plus Sky Bells and Night Time Bells in `08 Polys`). Its `.tfx` presets are a private binary format that does not match the plugin's saved state, so they cannot be loaded by a host tool without reverse engineering. The way forward: Enrique exports 3 to 6 of his favourites from FL into `references/bells/`, we measure partial ratios, inharmonic decay and brightness over time, and design our own. Nothing is copied.

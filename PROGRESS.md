@@ -1,7 +1,7 @@
 # Progress
 
 ## Where we are
-Phase 2 on branch `fase-2`, at STOP after round 04: bells failed again (all 3/10); diagnosis and rebuild plan in `docs/BELLS.md`, waiting for Enrique's go and his bell references. Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
+Phase 2 on branch `fase-2`, at STOP after round 04: Enrique tries the plugin in FL Studio with the four approved presets (Soft Piano, Ambient Piano, Warm Pad, Glass Pad). Bells are on hold (Enrique, 18/12/2026: "dejalo para despues"); the plan and the Loom idea are in `docs/BELLS.md`. Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -60,6 +60,7 @@ Phase 2 on branch `fase-2`, at STOP after round 04: bells failed again (all 3/10
 - The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- Go for the bell rebuild (FM layer and recorded metal), the download of the Iowa bells, and 1 to 3 bell references.
+- His report from FL Studio.
+- Later: the bell rebuild. Loom 2 (AIR, additive) is installed on his Mac with about 40 bell presets he likes as references; its presets cannot be loaded from outside, so the reference audio has to be exported from FL. Nothing downloaded.
 - What to do with Under and Amp: inaudible on the soft piano at the round 04 settings.
 - A decision on the effects' CPU and full-drive aliasing cost.
