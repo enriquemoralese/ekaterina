@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Color.h"
 #include "Drift.h"
 #include "Envelope.h"
 #include "Filters.h"
@@ -231,6 +232,10 @@ private:
     bool switchingProgram = false;
 
     Reverb reverb;
+    Degrade degrade;
+    Amp amp;
+    bool degradeOn = false;
+    bool ampOn = false;
     std::array<Biquad, 2> highpass;
     std::array<Biquad, 2> lowShelf;
     std::array<Biquad, 2> highShelf;

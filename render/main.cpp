@@ -22,6 +22,7 @@ struct Options
     double maxTail = 40.0;
     bool dry = false;
     bool impulseResponse = false;
+    juce::File colorInput;
     ekaterina::SampleFormat format = ekaterina::SampleFormat::int16;
 };
 
@@ -58,6 +59,7 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
         }
         const auto value = args[++i];
         if (key == "--preset") o.preset = argumentPath (value);
+        else if (key == "--color-input") o.colorInput = argumentPath (value);
         else if (key == "--midi") o.midi = argumentPath (value);
         else if (key == "--out") o.output = argumentPath (value);
         else if (key == "--samples") o.samples = argumentPath (value);
@@ -79,9 +81,9 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
             return false;
         }
     }
-    if (o.preset == juce::File() || (o.midi == juce::File() && ! o.impulseResponse) || o.output == juce::File())
+    if (o.preset == juce::File() || (o.midi == juce::File() && ! o.impulseResponse && o.colorInput == juce::File()) || o.output == juce::File())
     {
-        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
+        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response | --color-input in.wav) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
         return false;
     }
     if (o.rate < 8000.0 || o.rate > 384000.0 || o.block < 1 || o.block > 8192)
@@ -169,6 +171,45 @@ int renderImpulseResponse (const Options& o, const ekaterina::Patch& patch)
     return 0;
 }
 
+int renderColor (const Options& o, const ekaterina::Patch& patch)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (o.colorInput));
+    if (reader == nullptr)
+        return fail ("could not read " + o.colorInput.getFullPathName());
+    const int total = int (reader->lengthInSamples);
+    juce::AudioBuffer<float> buffer (2, total);
+    reader->read (&buffer, 0, total, 0, true, true);
+    ekaterina::Degrade degrade;
+    ekaterina::Amp amp;
+    const bool useDegrade = ekaterina::Degrade::enabled (patch.degrade);
+    const bool useAmp = ekaterina::Amp::enabled (patch.amp);
+    if (useDegrade)
+        degrade.configure (patch.degrade, o.rate);
+    if (useAmp)
+        amp.configure (patch.amp, o.rate);
+    double processSeconds = 0.0;
+    for (int start = 0; start < total; start += o.block)
+    {
+        const int n = std::min (o.block, total - start);
+        auto* l = buffer.getWritePointer (0, start);
+        auto* r = buffer.getWritePointer (1, start);
+        const auto t0 = std::chrono::steady_clock::now();
+        if (useAmp)
+            amp.process (l, r, n);
+        if (useDegrade)
+            degrade.process (l, r, n);
+        processSeconds += std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+    }
+    if (! writeWav (o.output, buffer, o.rate))
+        return fail ("could not write " + o.output.getFullPathName());
+    std::cout << "{\"out\": \"" << o.output.getFullPathName() << "\", \"seconds\": " << total / o.rate
+              << ", \"cpu_one_core\": " << processSeconds / (total / o.rate)
+              << ", \"amp_makeup_db\": " << patch.amp.makeupDb << ", \"degrade_makeup_db\": " << patch.degrade.makeupDb << "}" << std::endl;
+    return 0;
+}
+
 int main (int argc, char* argv[])
 {
     juce::StringArray args (argv, argc);
@@ -184,6 +225,8 @@ int main (int argc, char* argv[])
         return fail (loaded.error);
     if (o.impulseResponse)
         return renderImpulseResponse (o, loaded.program->patch);
+    if (o.colorInput != juce::File())
+        return renderColor (o, loaded.program->patch);
 
     auto events = readEvents (o.midi, o.rate, error);
     if (error.isNotEmpty())

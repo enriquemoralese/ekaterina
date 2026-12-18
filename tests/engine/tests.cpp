@@ -341,6 +341,12 @@ Program fullPatch (const SampleSet* set)
     p.patch.shimmer.gainDb = -12.0f;
     p.patch.eq.presenceDb = -3.0f;
     p.patch.stereo.monoBelowHz = 180.0f;
+    p.patch.amp.on = 1.0f;
+    p.patch.degrade.rateHz = 6000.0f;
+    p.patch.degrade.smooth = 0.6f;
+    p.patch.degrade.bits = 12.0f;
+    p.patch.degrade.driveDb = 6.0f;
+    p.patch.degrade.noise = 0.1f;
     return p;
 }
 
@@ -740,6 +746,115 @@ void testPadMovesWithoutChangingPitch()
 }
 }
 
+double sineGainDb (double hz, double rate, const std::function<double (double)>& process)
+{
+    const int total = int (rate);
+    double in = 0.0;
+    double out = 0.0;
+    for (int i = 0; i < total; ++i)
+    {
+        const double x = std::sin (2.0 * M_PI * hz * i / rate);
+        const double y = process (x);
+        if (i > total / 2)
+        {
+            in += x * x;
+            out += y * y;
+        }
+    }
+    return 10.0 * std::log10 (std::max (out, 1.0e-30) / in);
+}
+
+void testEllipticLowpass()
+{
+    const double rate = 48000.0;
+    for (double edge : { 1760.0, 8000.0 })
+    {
+        const auto gain = [&] (double hz) {
+            EllipticLowpass f;
+            f.setup (edge, rate);
+            return sineGainDb (hz, rate, [&f] (double x) { return f.process (x); });
+        };
+        const double pass = std::max (std::abs (gain (0.5 * edge)), std::abs (gain (0.95 * edge)));
+        const double stop = std::max (gain (1.25 * edge), gain (1.6 * edge));
+        check (pass < 0.2 && stop < -80.0, "elliptic lowpass at " + std::to_string (int (edge)) + " Hz: passband within 0.2 dB ("
+                                               + std::to_string (pass) + "), at least 80 dB down from 1.25x the edge (" + std::to_string (stop) + ")");
+    }
+}
+
+void testColorLoudnessMatched()
+{
+    Patch patch;
+    patch.amp.on = 1.0f;
+    patch.degrade.driveDb = 12.0f;
+    calibrateColor (patch);
+    Degrade degrade;
+    Amp amp;
+    degrade.configure (patch.degrade, 48000.0);
+    amp.configure (patch.amp, 48000.0);
+    const int total = 48000;
+    std::vector<float> l (static_cast<size_t> (total));
+    std::vector<float> r (static_cast<size_t> (total));
+    const double amplitude = std::pow (10.0, -18.0 / 20.0) * std::sqrt (2.0 / 3.0);
+    for (int i = 0; i < total; ++i)
+    {
+        const double t = i / 48000.0;
+        l[size_t (i)] = float (amplitude * (std::sin (2.0 * M_PI * 196.0 * t) + std::sin (2.0 * M_PI * 293.66 * t) + std::sin (2.0 * M_PI * 466.16 * t)));
+    }
+    const std::vector<float> dry = l;
+    r = l;
+    amp.process (l.data(), r.data(), total);
+    degrade.process (l.data(), r.data(), total);
+    double in = 0.0;
+    double out = 0.0;
+    for (int i = total / 4; i < total; ++i)
+    {
+        in += double (dry[size_t (i)]) * dry[size_t (i)];
+        out += double (l[size_t (i)]) * l[size_t (i)];
+    }
+    const double change = 10.0 * std::log10 (out / in);
+    check (std::abs (change) < 1.0, "amp and degrade drive switched on change the level by less than 1 dB (" + std::to_string (change) + " dB)");
+}
+
+void testColorLevelIsKept()
+{
+    const auto level = [] (float levelDb) {
+        Patch patch;
+        patch.amp.on = 1.0f;
+        patch.amp.levelDb = levelDb;
+        calibrateColor (patch);
+        Amp amp;
+        amp.configure (patch.amp, 48000.0);
+        return sineGainDb (440.0, 48000.0, [&amp] (double x) {
+            float l = float (0.1 * x);
+            float r = l;
+            amp.process (&l, &r, 1);
+            return 10.0 * double (l);
+        });
+    };
+    const double raised = level (6.0f) - level (0.0f);
+    const double lowered = level (-12.0f) - level (0.0f);
+    check (std::abs (raised - 6.0) < 0.1 && std::abs (lowered + 12.0) < 0.1,
+           "amp level survives loudness calibration (+6 dB gives " + std::to_string (raised) + ", -12 dB gives " + std::to_string (lowered) + ")");
+}
+
+void testDegradeSilentInSilence()
+{
+    Patch::Degrade d;
+    d.rateHz = 4400.0f;
+    d.smooth = 0.5f;
+    d.bits = 6.0f;
+    d.noise = 1.0f;
+    Degrade degrade;
+    degrade.configure (d, 48000.0);
+    std::vector<float> l (4096, 0.0f);
+    std::vector<float> r (4096, 0.0f);
+    degrade.process (l.data(), r.data(), 4096);
+    float peak = 0.0f;
+    for (size_t i = 0; i < l.size(); ++i)
+        peak = std::max ({ peak, std::abs (l[i]), std::abs (r[i]) });
+    check (peak == 0.0f, "degrade with bits, dither and noise adds nothing to silence");
+}
+
 int main()
 {
     testCurve();
@@ -769,6 +884,10 @@ int main()
     testPadLowsAreMonoAndVoicesEnd();
     testPadMovesWithoutChangingPitch();
     testShimmerSurvivesBendAndKeepsPolyphony();
+    testEllipticLowpass();
+    testColorLoudnessMatched();
+    testDegradeSilentInSilence();
+    testColorLevelIsKept();
     std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
 }

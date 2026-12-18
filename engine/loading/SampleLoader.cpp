@@ -1,5 +1,7 @@
 #include "SampleLoader.h"
 
+#include "../Color.h"
+
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -329,6 +331,7 @@ LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& sample
     loaded.program = std::make_unique<Program>();
     loaded.program->name = data.name.toStdString();
     loaded.program->patch = data.patch;
+    calibrateColor (loaded.program->patch);
     loaded.program->samples = loaded.samples.get();
     loaded.parameters = std::move (data.parameters);
     return loaded;

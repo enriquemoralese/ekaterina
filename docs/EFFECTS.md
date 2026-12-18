@@ -32,7 +32,7 @@ We design our own effects from what these units do. We copy no code, and we use 
 Two effects in the engine's effects chain, before the reverb (so the room stays clean and hi-fi while the instrument is degraded, the way a sampled keyboard sounds in a real space). Both off by default. Off means bit-identical output.
 
 ### Degrade (working name in code: `degrade`)
-- **Rate**: target sample rate in Hz, continuous (not only integer ratios), 2 kHz to 24 kHz.
+- **Rate**: target sample rate in Hz, continuous (not only integer ratios); 0 or anything from 0.98 of the host rate up means off.
 - **Smooth**: 0 to 1. At 1 the content above the new Nyquist is removed before resampling (clean, dark, "underwater"); lower values blend in the aliased, stepped version for grit.
 - **Bits**: 24 to 4, with an adaptive mode that follows the signal level.
 - **Drive**: soft clipping gain.
@@ -40,7 +40,7 @@ Two effects in the engine's effects chain, before the reverb (so the room stays 
 
 Implementation:
 - Downsampling by a fractional ratio with a windowed-sinc low-pass at 0.45 of the target rate (the "Smooth" path), then a hold at the target rate, then reconstruction back to the host rate with a second low-pass. The gritty path skips the first filter and keeps some imaging; "Smooth" crossfades.
-- Quantization with TPDF dither in linear mode, so low bits sound like noise and not like gated distortion, unless a preset wants the raunchy version.
+- Quantization with TPDF dither, so low bits sound like noise and not like gated distortion, unless a preset turns dither off for the raunchy version. Dither stops below one quantization step, so silence and the quietest tail stay silent (deliberate: no hiss between notes).
 - Soft clipping with first-order antiderivative anti-aliasing (ADAA, Parker, Zavalishin and Le Bivic, DAFx 2016) at 2x oversampling, so the distortion does not alias at the host rate.
 - Parameters smoothed per sample; no allocation; idle in silence.
 
@@ -50,7 +50,7 @@ Implementation:
 - **Drive**: second, symmetric push-pull stage (odd harmonics), with a slow sag for softer transients.
 - **Cabinet**: a fixed smooth speaker curve (high-pass around 70 Hz, gentle peak 1.5 to 3 kHz, steep roll-off above about 5.5 kHz), not an impulse response of a single mic.
 - **Low and High after the drive**, ±12 dB.
-- **Mix** and automatic makeup gain so engaging it does not get louder.
+- Automatic makeup gain so engaging it does not get louder; **Level** stays on top of it. No dry/wet mix: the oversampling and cabinet filters shift phase, so a mix would comb.
 - Both stages with ADAA at 2x oversampling. Bias and sag measured in tests.
 
 ## 3. Gold standard: what each effect must pass before it ships

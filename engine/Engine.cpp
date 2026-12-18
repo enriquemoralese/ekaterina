@@ -311,6 +311,12 @@ void Engine::configureMaster (const Patch& patch) noexcept
     }
     sideHighpass.setHighpass (std::max (10.0f, patch.stereo.monoBelowHz), fs);
     sideHighpass.reset();
+    degradeOn = Degrade::enabled (patch.degrade);
+    ampOn = Amp::enabled (patch.amp);
+    if (degradeOn)
+        degrade.configure (patch.degrade, fs);
+    if (ampOn)
+        amp.configure (patch.amp, fs);
     reverb.configure (patch.reverb);
     reverb.reset();
 }
@@ -365,6 +371,8 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
                 toneFilter[size_t (c)].reset();
             }
             sideHighpass.reset();
+            degrade.reset();
+            amp.reset();
             residueLeft = 0.0f;
             residueRight = 0.0f;
         }
@@ -901,6 +909,10 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
                 r[i] = presence[1].process (r[i]);
             }
         }
+        if (ampOn)
+            amp.process (l, r, numSamples);
+        if (degradeOn)
+            degrade.process (l, r, numSamples);
     }
 
     const float targetCutoff = parameters.tone.load();

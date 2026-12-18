@@ -103,6 +103,34 @@ struct Patch
         float width = 0.9f;
     } shimmer;
 
+    struct Degrade
+    {
+        float rateHz = 0.0f;
+        float smooth = 1.0f;
+        float bits = 0.0f;
+        float dither = 1.0f;
+        float driveDb = 0.0f;
+        float noise = 0.0f;
+        float levelDb = 0.0f;
+        float makeupDb = 0.0f;
+    } degrade;
+
+    struct Amp
+    {
+        float on = 0.0f;
+        float preDb = 6.0f;
+        float lowDb = 0.0f;
+        float midDb = 0.0f;
+        float highDb = 0.0f;
+        float driveDb = 6.0f;
+        float sag = 0.3f;
+        float cabinet = 1.0f;
+        float postLowDb = 0.0f;
+        float postHighDb = 0.0f;
+        float levelDb = 0.0f;
+        float makeupDb = 0.0f;
+    } amp;
+
     struct Equalizer
     {
         float highpassHz = 25.0f;
@@ -202,6 +230,24 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "shimmer.motion", 0.0f, 1.0f, &p.shimmer.motion },
         { "shimmer.motionSeconds", 0.5f, 60.0f, &p.shimmer.motionSeconds },
         { "shimmer.width", 0.0f, 1.0f, &p.shimmer.width },
+        { "degrade.rateHz", 0.0f, 48000.0f, &p.degrade.rateHz },
+        { "degrade.smooth", 0.0f, 1.0f, &p.degrade.smooth },
+        { "degrade.bits", 0.0f, 24.0f, &p.degrade.bits },
+        { "degrade.dither", 0.0f, 1.0f, &p.degrade.dither },
+        { "degrade.driveDb", 0.0f, 36.0f, &p.degrade.driveDb },
+        { "degrade.noise", 0.0f, 1.0f, &p.degrade.noise },
+        { "degrade.levelDb", -24.0f, 24.0f, &p.degrade.levelDb },
+        { "amp.on", 0.0f, 1.0f, &p.amp.on },
+        { "amp.preDb", -12.0f, 36.0f, &p.amp.preDb },
+        { "amp.lowDb", -12.0f, 12.0f, &p.amp.lowDb },
+        { "amp.midDb", -12.0f, 12.0f, &p.amp.midDb },
+        { "amp.highDb", -12.0f, 12.0f, &p.amp.highDb },
+        { "amp.driveDb", 0.0f, 36.0f, &p.amp.driveDb },
+        { "amp.sag", 0.0f, 1.0f, &p.amp.sag },
+        { "amp.cabinet", 0.0f, 1.0f, &p.amp.cabinet },
+        { "amp.postLowDb", -12.0f, 12.0f, &p.amp.postLowDb },
+        { "amp.postHighDb", -12.0f, 12.0f, &p.amp.postHighDb },
+        { "amp.levelDb", -24.0f, 24.0f, &p.amp.levelDb },
         { "eq.highpassHz", 10.0f, 400.0f, &p.eq.highpassHz },
         { "eq.lowShelfHz", 40.0f, 1000.0f, &p.eq.lowShelfHz },
         { "eq.lowShelfDb", -24.0f, 24.0f, &p.eq.lowShelfDb },
