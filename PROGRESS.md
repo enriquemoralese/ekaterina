@@ -44,6 +44,6 @@ Phase 2 on branch `fase-2`, at STOP: Enrique listens to `listening/round-03/inde
 - The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- Listening round 03 and scores.
+- Listening round 03 and scores: bells not approved (B 7, A 3, "plucks, not bells"); pads A 9 and B 8, both liked.
 - VocalSet into `samples/inbox/` (Enrique is downloading it).
 - A decision on the flute source and the ney plan.
