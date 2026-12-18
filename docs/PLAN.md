@@ -59,6 +59,7 @@ The audio thread never allocates, never waits on a lock and never reads the disk
 | 6 | Level matching, CPU, guide, backup |
 
 ## 6. Flute and voice (plan only, 17/12/2026)
+- On hold (17/12/2026): Enrique wants pads, keys and bells done very well first. Nothing is downloaded or built.
 - Newari Bansuri: its Pianobook page shows no licence of its own, so the general Pianobook EULA appears to apply, the same one that blocked Pleyel Felt. The zip needs an account and was not checked. Do not use it without written permission from its author.
 - Flute sources with clear terms: University of Iowa (sustained notes at pp, mf and ff, with and without vibrato; "may be downloaded and used for any projects, without restrictions"); VSCO 2 Community Edition (CC0; 120 MB of flute, at least 14 long vibrato recordings between C3 and C6 by file name, one dynamic). No clean bansuri or ney was found.
 - Ney: modelled tube, breath and overblow on top of a real flute's breath. The risk is the attack and the transitions between notes.
