@@ -1,9 +1,61 @@
 {
  "note": "Renders of sounds Enrique approved. tools/references.py fails if a render changes. Rewrite with --write only after Enrique approves the change.",
  "references": [
-  {"sound": "Soft Piano", "tag": "sound-soft-piano-1", "preset": "presets/Soft Piano.json", "midi": "listening/round-02/midi/chords.mid", "file": "soft_piano_chords.flac"},
-  {"sound": "Soft Piano", "tag": "sound-soft-piano-1", "preset": "presets/Soft Piano.json", "midi": "listening/round-02/midi/melody.mid", "file": "soft_piano_melody.flac"},
-  {"sound": "Ambient Piano", "tag": "sound-ambient-piano-1", "preset": "presets/Ambient Piano.json", "midi": "listening/round-02/midi/chords.mid", "file": "ambient_piano_chords.flac"},
-  {"sound": "Ambient Piano", "tag": "sound-ambient-piano-1", "preset": "presets/Ambient Piano.json", "midi": "listening/round-02/midi/melody.mid", "file": "ambient_piano_melody.flac"}
+  {
+   "sound": "Soft Piano",
+   "tag": "sound-soft-piano-1",
+   "preset": "presets/Soft Piano.json",
+   "midi": "listening/round-02/midi/chords.mid",
+   "file": "soft_piano_chords.flac"
+  },
+  {
+   "sound": "Soft Piano",
+   "tag": "sound-soft-piano-1",
+   "preset": "presets/Soft Piano.json",
+   "midi": "listening/round-02/midi/melody.mid",
+   "file": "soft_piano_melody.flac"
+  },
+  {
+   "sound": "Ambient Piano",
+   "tag": "sound-ambient-piano-1",
+   "preset": "presets/Ambient Piano.json",
+   "midi": "listening/round-02/midi/chords.mid",
+   "file": "ambient_piano_chords.flac"
+  },
+  {
+   "sound": "Ambient Piano",
+   "tag": "sound-ambient-piano-1",
+   "preset": "presets/Ambient Piano.json",
+   "midi": "listening/round-02/midi/melody.mid",
+   "file": "ambient_piano_melody.flac"
+  },
+  {
+   "sound": "Warm Pad",
+   "tag": "sound-warm-pad-1",
+   "preset": "presets/Warm Pad.json",
+   "midi": "listening/round-03/midi/pad_chords.mid",
+   "file": "warm_pad_chords.flac"
+  },
+  {
+   "sound": "Warm Pad",
+   "tag": "sound-warm-pad-1",
+   "preset": "presets/Warm Pad.json",
+   "midi": "listening/round-03/midi/pad_notes.mid",
+   "file": "warm_pad_notes.flac"
+  },
+  {
+   "sound": "Glass Pad",
+   "tag": "sound-glass-pad-1",
+   "preset": "presets/Glass Pad.json",
+   "midi": "listening/round-03/midi/pad_chords.mid",
+   "file": "glass_pad_chords.flac"
+  },
+  {
+   "sound": "Glass Pad",
+   "tag": "sound-glass-pad-1",
+   "preset": "presets/Glass Pad.json",
+   "midi": "listening/round-03/midi/pad_notes.mid",
+   "file": "glass_pad_notes.flac"
+  }
  ]
 }

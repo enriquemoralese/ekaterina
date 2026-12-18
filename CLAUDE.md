@@ -1,7 +1,7 @@
 # Ekaterina
 
 VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 40 excellent presets, mostly pianos.
-Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. Architecture: `docs/PLAN.md`.
+Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. Architecture: `docs/PLAN.md`. Sound reference: `docs/OVO40.md`. Effects design and their quality bar: `docs/EFFECTS.md`.
 
 ## At the start of every session
 1. Read `CLAUDE.md`, `PROGRESS.md` and `TASTE.md`.
@@ -41,7 +41,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - `render/`: CLI that renders preset + MIDI to WAV with the same engine and prints CPU, RAM and load time.
 - `tools/`: offline Python (analysis, sample preparation, gates, loudness, listening kits). Environment in `.venv` (uv, Python 3.12).
 - `approved/`: locked renders of approved sounds and their list (`approved.json`). `references/` is Enrique's own audio for measuring, out of git.
-- `presets/`: shipped presets (`Soft Piano.json`, `Ambient Piano.json`); `presets/lab/` holds comparison presets that are not installed.
+- `presets/`: shipped presets (`Soft Piano.json`, `Ambient Piano.json`, `Warm Pad.json`, `Glass Pad.json`); `presets/lab/` holds comparison presets that are not installed.
 - `samples/`: `raw/` (one folder per source), `inbox/`, `downloads/`, `built/` (prepared sets). Out of git.
 - `listening/round-XX/`: listening kits (WAVs out of git).
 

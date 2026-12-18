@@ -1,0 +1,65 @@
+{
+ "name": "Warm Pad",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "pad": {
+   "gainDb": -14,
+   "attack": 1.1,
+   "release": 5,
+   "shape": 0,
+   "cutoffHz": 1150,
+   "q": 0.65,
+   "detuneCents": 15,
+   "driftCents": 5,
+   "motion": 0.55,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0.35
+  },
+  "shimmer": {
+   "gainDb": -27,
+   "attack": 2.6,
+   "sustain": 0,
+   "release": 6,
+   "brightness": 0.45,
+   "motion": 0.8,
+   "motionSeconds": 7,
+   "width": 1
+  },
+  "air": {
+   "gainDb": -38,
+   "attack": 1.5,
+   "decay": 20,
+   "q": 6
+  },
+  "eq": {
+   "highpassHz": 90,
+   "lowShelfHz": 260,
+   "lowShelfDb": -3.5,
+   "highShelfHz": 6000,
+   "highShelfDb": 2,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "reverb": {
+   "mix": 0.36,
+   "decay": 6,
+   "predelayMs": 20,
+   "dampingHz": 6000,
+   "size": 1.6,
+   "modulation": 1.0,
+   "lowCutHz": 280
+  }
+ }
+}

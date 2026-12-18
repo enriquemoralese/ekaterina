@@ -1,0 +1,75 @@
+{
+ "name": "Glass Pad",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "pad": {
+   "gainDb": -17,
+   "attack": 1.8,
+   "release": 6,
+   "shape": 0.85,
+   "cutoffHz": 2400,
+   "q": 0.6,
+   "detuneCents": 7,
+   "driftCents": 2.5,
+   "motion": 0.8,
+   "motionSeconds": 11,
+   "width": 0.85,
+   "sub": 0.12
+  },
+  "shimmer": {
+   "gainDb": -15,
+   "attack": 2.2,
+   "sustain": 0,
+   "release": 7,
+   "brightness": 0.62,
+   "motion": 1.0,
+   "motionSeconds": 9,
+   "width": 0.85
+  },
+  "halo": {
+   "gainDb": -22,
+   "attack": 1.6,
+   "sustain": 60,
+   "release": 7,
+   "detuneCents": 5,
+   "brightness": 0.5,
+   "width": 0.8,
+   "harmonics": 4
+  },
+  "air": {
+   "gainDb": -28,
+   "attack": 1.8,
+   "decay": 20,
+   "q": 7
+  },
+  "eq": {
+   "highpassHz": 130,
+   "lowShelfHz": 350,
+   "lowShelfDb": -4,
+   "highShelfHz": 7000,
+   "highShelfDb": 3,
+   "presenceHz": 3200,
+   "presenceDb": -2.5,
+   "presenceQ": 0.7
+  },
+  "stereo": {
+   "monoBelowHz": 220
+  },
+  "reverb": {
+   "mix": 0.45,
+   "decay": 8,
+   "predelayMs": 30,
+   "dampingHz": 8000,
+   "size": 1.7,
+   "modulation": 1.0,
+   "lowCutHz": 300
+  }
+ }
+}
