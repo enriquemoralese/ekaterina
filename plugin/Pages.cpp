@@ -591,12 +591,12 @@ void SaveBox::open()
     setVisible (true);
     toFront (false);
     name.selectAll();
-    name.grabKeyboardFocus();
+    name.beginTyping();
 }
 
 void SaveBox::close()
 {
-    name.giveAwayKeyboardFocus();
+    name.endTyping();
     setVisible (false);
 }
 

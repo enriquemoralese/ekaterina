@@ -23,6 +23,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
     void show (View v);
     void search (const juce::String& text) { browser.setQuery (text); }
     void askForName() { saveBox.open(); }

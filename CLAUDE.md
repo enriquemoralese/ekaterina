@@ -84,6 +84,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Routes safe, glide, MPE, Human, convolution exact | `tests/engine/tests.cpp` |
 | Undo, A/B, save, blend, spaces, quality, restored projects | `tests/plugin/main.cpp` (`studio` and `projects` parts) |
 | Studio instruments in tune, seamless, mono safe | `tests/test_studio.py` |
+| Text boxes are `TypingField`: nothing keeps the computer keyboard from the host | `tests/plugin/main.cpp` (`testComputerKeyboard`) |
 | Lint at zero (Python) | `calidad.toml` + commit hook |
 | No comments in code (Python; C++ by convention) | commit hook (Python) / review (C++) |
 | A test with every code change | commit hook |

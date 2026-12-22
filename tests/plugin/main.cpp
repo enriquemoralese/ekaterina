@@ -737,6 +737,40 @@ void testBlendKeepsItsSpace()
         usersounds::folder().getChildFile (n + ".json").deleteFile();
 }
 
+template <typename T>
+void collect (juce::Component& root, std::vector<T*>& found)
+{
+    for (auto* child : root.getChildren())
+    {
+        if (auto* match = dynamic_cast<T*> (child))
+            found.push_back (match);
+        collect (*child, found);
+    }
+}
+
+void testComputerKeyboard()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+    std::vector<juce::TextEditor*> fields;
+    std::vector<Keyboard*> keyboards;
+    collect (*editor, fields);
+    collect (*editor, keyboards);
+    const auto resting = [&editor] { return editor->createKeyboardFocusTraverser()->getDefaultComponent (editor.get()); };
+    check (fields.size() >= 2 && keyboards.size() == 1 && resting() == nullptr, "nothing in the window takes the computer keyboard away from the host");
+    auto* field = dynamic_cast<TypingField*> (fields.front());
+    check (field != nullptr, "the search box is one that gives the keyboard back");
+    if (field == nullptr)
+        return;
+    field->beginTyping();
+    const bool typing = field->getWantsKeyboardFocus();
+    field->endTyping();
+    check (typing && ! field->getWantsKeyboardFocus() && resting() == nullptr, "the search box holds the keyboard only while typing");
+    keyboards.front()->playFromComputerKeys();
+    check (resting() == keyboards.front(), "in the standalone app the computer keys go to the piano");
+}
+
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -763,6 +797,7 @@ int main (int argc, char* argv[])
         testUserSounds();
         testFreshInstanceMatchesItsPreset();
         testEditor();
+        testComputerKeyboard();
     }
     if (part == "new" || part == "studio" || part == "projects")
     {

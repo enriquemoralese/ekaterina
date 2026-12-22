@@ -435,13 +435,13 @@ Browser::Browser (Processor& p) : owner (p)
     search.onEscapeKey = [this]
     {
         search.clear();
-        search.giveAwayKeyboardFocus();
+        search.endTyping();
     };
     search.onReturnKey = [this]
     {
         if (const auto list = rows(); ! list.empty())
             owner.choosePreset (list.front()->name);
-        search.giveAwayKeyboardFocus();
+        search.endTyping();
     };
     addAndMakeVisible (search);
 }
@@ -660,6 +660,31 @@ void Browser::paint (juce::Graphics& g)
     g.drawText ("WAV, AIFF, FLAC or MP3", drop.withTrimmedTop (drop.getHeight() / 2 + 4), juce::Justification::centredTop);
 }
 
+void TypingField::beginTyping()
+{
+    setWantsKeyboardFocus (true);
+    grabKeyboardFocus();
+}
+
+void TypingField::endTyping()
+{
+    setWantsKeyboardFocus (false);
+    giveAwayKeyboardFocus();
+}
+
+void TypingField::mouseDown (const juce::MouseEvent& e)
+{
+    if (! hasKeyboardFocus (true))
+        beginTyping();
+    juce::TextEditor::mouseDown (e);
+}
+
+void TypingField::focusLost (FocusChangeType cause)
+{
+    setWantsKeyboardFocus (false);
+    juce::TextEditor::focusLost (cause);
+}
+
 Keyboard::Keyboard (Processor& p) : juce::MidiKeyboardComponent (p.keyboard(), juce::MidiKeyboardComponent::horizontalKeyboard), owner (p)
 {
     setAvailableRange (24, 107);
@@ -680,6 +705,19 @@ void Keyboard::setAccent (juce::Colour c)
         accent = c;
         repaint();
     }
+}
+
+void Keyboard::playFromComputerKeys()
+{
+    setWantsKeyboardFocus (true);
+    setKeyPressBaseOctave (5);
+    const auto map = [this] (const char* keys, int first)
+    {
+        for (int i = 0; keys[i] != 0; ++i)
+            setKeyPressForNote (juce::KeyPress (keys[i]), first + i);
+    };
+    map ("zsxdcvgbhnjm", 0);
+    map ("q2w3er5t6y7ui9o0p", 12);
 }
 
 void Keyboard::followHost()

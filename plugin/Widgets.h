@@ -117,6 +117,18 @@ private:
     float remembered = 0.0f;
 };
 
+/** A text box that takes the computer keyboard only while somebody types in it. */
+class TypingField final : public juce::TextEditor
+{
+public:
+    TypingField() { setWantsKeyboardFocus (false); }
+
+    void beginTyping();
+    void endTyping();
+    void mouseDown (const juce::MouseEvent&) override;
+    void focusLost (FocusChangeType) override;
+};
+
 class Browser final : public juce::Component
 {
 public:
@@ -145,7 +157,7 @@ private:
     void clampScroll();
 
     Processor& owner;
-    juce::TextEditor search;
+    TypingField search;
     juce::String category { "Keys" };
     juce::String shown;
     int version = -1;
@@ -162,6 +174,7 @@ public:
 
     void setAccent (juce::Colour c);
     void followHost();
+    void playFromComputerKeys();
 
 private:
     void drawWhiteNote (int, juce::Graphics&, juce::Rectangle<float>, bool, bool, juce::Colour, juce::Colour) override;

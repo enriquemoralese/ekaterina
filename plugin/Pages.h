@@ -77,7 +77,7 @@ private:
     void save();
 
     Processor& owner;
-    juce::TextEditor name;
+    TypingField name;
     TextButton confirm;
     TextButton cancel;
 };

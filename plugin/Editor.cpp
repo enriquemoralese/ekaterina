@@ -42,6 +42,9 @@ Editor::Editor (Processor& p)
     for (int i = 0; i < 4; ++i)
         tabs[size_t (i)] = std::make_unique<TextButton> (names[i], [this, i] { show (View (i)); });
     addAndMakeVisible (canvas);
+    canvas.addMouseListener (this, true);
+    if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+        keyboard.playFromComputerKeys();
     canvas.setBounds (0, 0, baseWidth, baseHeight);
     for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(),
                                                                   &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &volume, &keyboard, &bendStrip, &wheelStrip })
@@ -138,6 +141,13 @@ Editor::~Editor()
 {
     stopTimer();
     setLookAndFeel (nullptr);
+}
+
+void Editor::mouseDown (const juce::MouseEvent& e)
+{
+    auto* field = dynamic_cast<TypingField*> (juce::Component::getCurrentlyFocusedComponent());
+    if (field != nullptr && isParentOf (field) && e.eventComponent != field && ! field->isParentOf (e.eventComponent))
+        field->endTyping();
 }
 
 void Editor::show (View v)
