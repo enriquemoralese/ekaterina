@@ -1,0 +1,67 @@
+{
+ "name": "Ooh Choir",
+ "category": "Pads",
+ "description": "Muffled voices on a closed vowel",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "chorus": 0.45,
+  "chorusRate": 0.2,
+  "space": 0.48,
+  "spaceLength": 6.5,
+  "tone": 4200
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -6,
+   "attack": 0.7,
+   "release": 3,
+   "shape": 0.1,
+   "cutoffHz": 3800,
+   "q": 0.6,
+   "detuneCents": 22,
+   "driftCents": 11,
+   "motion": 0.3,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0.05,
+   "formant": 1,
+   "vowel": 0.05
+  },
+  "air": {
+   "gainDb": -36,
+   "attack": 0.8,
+   "decay": 20,
+   "q": 5
+  },
+  "eq": {
+   "highpassHz": 120,
+   "lowShelfHz": 250,
+   "lowShelfDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -1,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.48,
+   "decay": 6.5,
+   "predelayMs": 25,
+   "dampingHz": 5000,
+   "size": 1.8,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -6.3
+  }
+ }
+}

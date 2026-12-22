@@ -1,0 +1,79 @@
+{
+ "name": "Neon Vibes",
+ "category": "Bells",
+ "description": "Soft metal bars with a spinning motor",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "space": 0.32,
+  "spaceLength": 3.6,
+  "chorus": 0.35,
+  "chorusRate": 0.3,
+  "tone": 9000
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 0,
+   "release": 1.4,
+   "touch": 0.8,
+   "detuneCents": 2,
+   "width": 0.7,
+   "click": 0.08,
+   "tremolo": 0.6,
+   "tremoloHz": 5.2
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 4,
+   "index": 0.55,
+   "indexDecay": 0.7,
+   "indexSustain": 0.12,
+   "decay": 8
+  },
+  "fm2": {
+   "level": 0.3,
+   "ratio": 3.98,
+   "modRatio": 6.9,
+   "index": 0.7,
+   "indexDecay": 0.3,
+   "indexSustain": 0.05,
+   "decay": 1.8
+  },
+  "fm3": {
+   "level": 0.16,
+   "ratio": 9.6,
+   "modRatio": 1.5,
+   "index": 0.4,
+   "indexDecay": 0.1,
+   "indexSustain": 0,
+   "decay": 0.5
+  },
+  "eq": {
+   "highpassHz": 110,
+   "lowShelfHz": 250,
+   "lowShelfDb": 0,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 3.6,
+   "predelayMs": 25,
+   "dampingHz": 7000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -4.2
+  }
+ }
+}

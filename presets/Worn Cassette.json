@@ -1,0 +1,72 @@
+{
+ "name": "Worn Cassette",
+ "category": "Keys",
+ "description": "Seasick tape piano with drifting pitch",
+ "parameters": {
+  "tape": 0.8,
+  "tapeAge": 0.75,
+  "drive": 0.3,
+  "driveTone": 0.35,
+  "lofi": 0.25,
+  "lofiGrit": 0.6,
+  "release": 1.0,
+  "space": 0.16,
+  "spaceLength": 1.6,
+  "air": -4,
+  "width": 0.7
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 230,
+   "lowShelfHz": 250,
+   "lowShelfDb": -5,
+   "highShelfHz": 6000,
+   "highShelfDb": -6,
+   "presenceHz": 3000,
+   "presenceDb": 6,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.16,
+   "decay": 1.6,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -40,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.35
+  },
+  "glass": {
+   "gainDb": -60,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "master": {
+   "gainDb": 3.3
+  }
+ },
+ "samples": "accurate_ms/map.json"
+}

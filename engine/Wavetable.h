@@ -21,7 +21,7 @@ public:
         const float* glass;
     };
 
-    View view (double frequencyHz, double sampleRate) const noexcept;
+    View view (double frequencyHz, double sampleRate, bool hollow = false) const noexcept;
 
     static float read (const float* table, uint32_t phase) noexcept
     {
@@ -38,5 +38,7 @@ private:
     std::vector<float> sineTable;
     std::array<std::vector<float>, harmonicLimits.size()> warmTables;
     std::array<std::vector<float>, harmonicLimits.size()> glassTables;
+    std::array<std::vector<float>, harmonicLimits.size()> hollowTables;
+    std::array<std::vector<float>, harmonicLimits.size()> organTables;
 };
 }

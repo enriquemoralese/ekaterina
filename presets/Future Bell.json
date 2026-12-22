@@ -1,0 +1,89 @@
+{
+ "name": "Future Bell",
+ "category": "Bells",
+ "description": "Airy trap lead bell, bright hit and long float",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "echo": 0.3,
+  "echoTime": 4,
+  "echoRepeats": 0.45,
+  "space": 0.5,
+  "spaceLength": 6,
+  "chorus": 0.25,
+  "air": 2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 5,
+   "width": 0.7,
+   "click": 0.08
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 3.5,
+   "index": 1.7,
+   "indexDecay": 2.2,
+   "indexSustain": 0.3,
+   "decay": 7
+  },
+  "fm2": {
+   "level": 0.5,
+   "ratio": 2,
+   "modRatio": 5.4,
+   "index": 1.0,
+   "indexDecay": 1.2,
+   "indexSustain": 0.2,
+   "decay": 4.5
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 1,
+   "modRatio": 7.07,
+   "index": 0.7,
+   "indexDecay": 0.5,
+   "indexSustain": 0.1,
+   "decay": 3
+  },
+  "eq": {
+   "highpassHz": 150,
+   "lowShelfHz": 250,
+   "lowShelfDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": 1,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.5,
+   "decay": 6,
+   "predelayMs": 25,
+   "dampingHz": 9000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "shimmer": {
+   "gainDb": -16,
+   "attack": 0.8,
+   "sustain": 9,
+   "release": 6,
+   "brightness": 0.6,
+   "motion": 0.9,
+   "motionSeconds": 4,
+   "width": 1
+  },
+  "master": {
+   "gainDb": -3.5
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "name": "Night Pulse",
+ "category": "Pads",
+ "description": "Hollow pad that breathes with the beat",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "pump": 0.85,
+  "pumpRate": 1,
+  "chorus": 0.4,
+  "space": 0.35,
+  "spaceLength": 3.5,
+  "drive": 0.18,
+  "driveTone": 0.7,
+  "width": 1.25
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -12,
+   "attack": 0.15,
+   "release": 1.6,
+   "shape": 0.1,
+   "cutoffHz": 2600,
+   "q": 0.9,
+   "detuneCents": 18,
+   "driftCents": 4,
+   "motion": 0.4,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0.4,
+   "wave": 1,
+   "octave": 0.5
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 250,
+   "lowShelfDb": 0,
+   "highShelfHz": 6000,
+   "highShelfDb": 1,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.35,
+   "decay": 3.5,
+   "predelayMs": 25,
+   "dampingHz": 7000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": 2.6
+  }
+ }
+}

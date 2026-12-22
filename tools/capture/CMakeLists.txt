@@ -1,5 +1,5 @@
 juce_add_console_app(ekaterina_capture PRODUCT_NAME "ekaterina-capture")
-target_sources(ekaterina_capture PRIVATE main.cpp ${CMAKE_SOURCE_DIR}/plugin/Processor.cpp ${CMAKE_SOURCE_DIR}/plugin/Editor.cpp)
+target_sources(ekaterina_capture PRIVATE main.cpp ${CMAKE_SOURCE_DIR}/plugin/Processor.cpp ${CMAKE_SOURCE_DIR}/plugin/Editor.cpp ${CMAKE_SOURCE_DIR}/plugin/Eclipse.cpp ${CMAKE_SOURCE_DIR}/plugin/Widgets.cpp ${CMAKE_SOURCE_DIR}/plugin/UserSounds.cpp)
 target_include_directories(ekaterina_capture PRIVATE ${CMAKE_SOURCE_DIR}/plugin)
 target_compile_definitions(ekaterina_capture PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_MODAL_LOOPS_PERMITTED=1 JucePlugin_Name="Ekaterina")
 target_link_libraries(ekaterina_capture PRIVATE ekaterina_loading juce::juce_audio_utils juce::juce_recommended_config_flags)

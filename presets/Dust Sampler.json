@@ -1,0 +1,70 @@
+{
+ "name": "Dust Sampler",
+ "category": "Keys",
+ "description": "Crunchy, short, chopped off an old sampler",
+ "parameters": {
+  "lofi": 0.78,
+  "lofiGrit": 0.9,
+  "drive": 0.42,
+  "driveTone": 0.45,
+  "release": 0.18,
+  "space": 0.1,
+  "spaceLength": 1.0,
+  "width": 0.55,
+  "dynamics": 0.4
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 140,
+   "lowShelfHz": 250,
+   "lowShelfDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 3,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.1,
+   "decay": 1.0,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -60,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.35
+  },
+  "glass": {
+   "gainDb": -60,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -60,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "master": {
+   "gainDb": 0.1
+  }
+ },
+ "samples": "accurate_ms/map.json"
+}

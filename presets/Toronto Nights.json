@@ -1,0 +1,73 @@
+{
+ "name": "Toronto Nights",
+ "category": "Keys",
+ "description": "Muffled piano, late and underwater",
+ "parameters": {
+  "tone": 2400,
+  "lofi": 0.55,
+  "lofiGrit": 0.1,
+  "tape": 0.3,
+  "tapeAge": 0.6,
+  "drive": 0.22,
+  "driveTone": 0.2,
+  "chorus": 0.2,
+  "release": 1.4,
+  "space": 0.42,
+  "spaceLength": 5.5
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 16,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 35,
+   "lowShelfHz": 250,
+   "lowShelfDb": 4,
+   "highShelfHz": 6000,
+   "highShelfDb": -6,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.42,
+   "decay": 5.5,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0
+  },
+  "halo": {
+   "gainDb": -14,
+   "attack": 1.0,
+   "sustain": 14,
+   "release": 5,
+   "detuneCents": 5,
+   "brightness": 0.35,
+   "width": 0.8
+  },
+  "glass": {
+   "gainDb": -26.5,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "master": {
+   "gainDb": 1.0
+  }
+ },
+ "samples": "accurate_ms/map.json"
+}

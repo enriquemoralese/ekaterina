@@ -1,0 +1,78 @@
+{
+ "name": "Glass Rain",
+ "category": "Bells",
+ "description": "Drops that repeat into the distance",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "echo": 0.6,
+  "echoTime": 2,
+  "echoRepeats": 0.75,
+  "space": 0.5,
+  "spaceLength": 7,
+  "chorus": 0.3
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 5,
+   "width": 1,
+   "click": 0.25
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 1.1,
+   "indexDecay": 0.5,
+   "indexSustain": 0.15,
+   "decay": 1.5
+  },
+  "fm2": {
+   "level": 0.5,
+   "ratio": 2.76,
+   "modRatio": 5.4,
+   "index": 0.7,
+   "indexDecay": 0.3,
+   "indexSustain": 0.1,
+   "decay": 1
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 5.4,
+   "modRatio": 1.7,
+   "index": 0.6,
+   "indexDecay": 0.2,
+   "indexSustain": 0.1,
+   "decay": 0.7
+  },
+  "eq": {
+   "highpassHz": 240,
+   "lowShelfHz": 250,
+   "lowShelfDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": 2,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.5,
+   "decay": 7,
+   "predelayMs": 25,
+   "dampingHz": 10000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": 4.4
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "name": "Cathedral Ahh",
+ "category": "Pads",
+ "description": "Open choir far away in stone",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "chorus": 0.35,
+  "chorusRate": 0.3,
+  "space": 0.72,
+  "spaceLength": 11,
+  "air": 2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -6,
+   "attack": 1.3,
+   "release": 5,
+   "shape": 0.1,
+   "cutoffHz": 7000,
+   "q": 0.6,
+   "detuneCents": 26,
+   "driftCents": 13,
+   "motion": 0.45,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0,
+   "formant": 1,
+   "vowel": 0.85,
+   "octave": 0.55
+  },
+  "air": {
+   "gainDb": -30,
+   "attack": 1.2,
+   "decay": 20,
+   "q": 4
+  },
+  "eq": {
+   "highpassHz": 180,
+   "lowShelfHz": 250,
+   "lowShelfDb": -4,
+   "highShelfHz": 6000,
+   "highShelfDb": 3,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.72,
+   "decay": 11,
+   "predelayMs": 45,
+   "dampingHz": 8000,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 300
+  },
+  "master": {
+   "gainDb": -0.6
+  }
+ }
+}

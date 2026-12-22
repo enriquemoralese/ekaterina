@@ -1,0 +1,77 @@
+{
+ "name": "Frozen Breath",
+ "category": "Pads",
+ "description": "Icy air with a voice buried inside",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "space": 0.62,
+  "spaceLength": 10,
+  "air": 4,
+  "tape": 0.25,
+  "tapeAge": 0.1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -12,
+   "attack": 2.2,
+   "release": 7,
+   "shape": 1,
+   "cutoffHz": 5000,
+   "q": 0.6,
+   "detuneCents": 9,
+   "driftCents": 6,
+   "motion": 0.9,
+   "motionSeconds": 12,
+   "width": 0.9,
+   "sub": 0,
+   "formant": 0.45,
+   "vowel": 0.5,
+   "octave": 1
+  },
+  "air": {
+   "gainDb": -8,
+   "attack": 1.6,
+   "decay": 20,
+   "q": 12
+  },
+  "shimmer": {
+   "gainDb": -18,
+   "attack": 3,
+   "release": 8,
+   "brightness": 0.8,
+   "motion": 1,
+   "motionSeconds": 7,
+   "width": 1
+  },
+  "eq": {
+   "highpassHz": 110,
+   "lowShelfHz": 250,
+   "lowShelfDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": 4,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.62,
+   "decay": 10,
+   "predelayMs": 25,
+   "dampingHz": 12000,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 320
+  },
+  "master": {
+   "gainDb": 0.3
+  }
+ }
+}

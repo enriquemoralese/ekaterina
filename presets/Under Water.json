@@ -1,0 +1,64 @@
+{
+ "name": "Under Water",
+ "category": "Pads",
+ "description": "Everything above the surface is gone",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "lofi": 0.72,
+  "lofiGrit": 0.15,
+  "tape": 0.6,
+  "tapeAge": 0.8,
+  "tone": 1700,
+  "chorus": 0.4,
+  "chorusRate": 0.15,
+  "space": 0.5,
+  "spaceLength": 7
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -12,
+   "attack": 1,
+   "release": 5,
+   "shape": 0.25,
+   "cutoffHz": 1700,
+   "q": 0.6,
+   "detuneCents": 16,
+   "driftCents": 8,
+   "motion": 0.8,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0.6,
+   "wave": 1
+  },
+  "eq": {
+   "highpassHz": 40,
+   "lowShelfHz": 250,
+   "lowShelfDb": 3,
+   "highShelfHz": 6000,
+   "highShelfDb": -4,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.5,
+   "decay": 7,
+   "predelayMs": 25,
+   "dampingHz": 2500,
+   "size": 1.9,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -1.2
+  }
+ }
+}

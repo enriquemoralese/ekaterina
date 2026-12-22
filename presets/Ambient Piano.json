@@ -1,5 +1,7 @@
 {
  "name": "Ambient Piano",
+ "category": "Keys",
+ "description": "Clear piano blooming into a long halo",
  "samples": "accurate_ms/map.json",
  "parameters": {
   "release": 1.5

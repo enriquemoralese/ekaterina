@@ -1,0 +1,80 @@
+{
+ "name": "Smoked Wurli",
+ "category": "Keys",
+ "description": "Reedy, dirty electric piano through a small amp",
+ "parameters": {
+  "release": 0.22,
+  "dynamics": 0.45,
+  "drive": 0.55,
+  "driveTone": 0.4,
+  "tape": 0.22,
+  "tapeAge": 0.4,
+  "space": 0.14,
+  "spaceLength": 1.4,
+  "width": 0.8
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "release": 0.22,
+   "touch": 0.9,
+   "detuneCents": 2,
+   "width": 0.2,
+   "tremolo": 0.28,
+   "tremoloHz": 5.6,
+   "click": 0.3
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 2,
+   "index": 1.5,
+   "indexDecay": 0.9,
+   "indexSustain": 0.3,
+   "decay": 5.5
+  },
+  "fm2": {
+   "level": 0.35,
+   "ratio": 1,
+   "modRatio": 5,
+   "index": 0.8,
+   "indexDecay": 0.25,
+   "indexSustain": 0.05,
+   "decay": 1.6
+  },
+  "fm3": {
+   "level": 0.2,
+   "ratio": 2,
+   "modRatio": 2,
+   "index": 1.0,
+   "indexDecay": 0.5,
+   "indexSustain": 0.1,
+   "decay": 2.5
+  },
+  "eq": {
+   "highpassHz": 110,
+   "lowShelfHz": 250,
+   "lowShelfDb": 0,
+   "highShelfHz": 6000,
+   "highShelfDb": -3,
+   "presenceHz": 3000,
+   "presenceDb": 3,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.14,
+   "decay": 1.4,
+   "predelayMs": 25,
+   "dampingHz": 4000,
+   "size": 0.8,
+   "modulation": 0.4,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -4.2
+  }
+ }
+}

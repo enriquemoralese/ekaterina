@@ -1,0 +1,62 @@
+{
+ "name": "Vesper Organ",
+ "category": "Keys",
+ "description": "Hushed church organ with a turning speaker",
+ "parameters": {
+  "attack": 12,
+  "release": 0.3,
+  "dynamics": 0.2,
+  "chorus": 0.5,
+  "chorusRate": 0.82,
+  "drive": 0.3,
+  "driveTone": 0.3,
+  "space": 0.38,
+  "spaceLength": 5,
+  "tone": 5200
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "pad": {
+   "gainDb": -10,
+   "attack": 0.03,
+   "release": 0.35,
+   "wave": 1,
+   "shape": 1,
+   "cutoffHz": 3200,
+   "q": 0.5,
+   "detuneCents": 3,
+   "driftCents": 1,
+   "motion": 0.1,
+   "motionSeconds": 6,
+   "width": 0.4,
+   "sub": 0.35
+  },
+  "eq": {
+   "highpassHz": 50,
+   "lowShelfHz": 250,
+   "lowShelfDb": 1,
+   "highShelfHz": 6000,
+   "highShelfDb": -3,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 120
+  },
+  "reverb": {
+   "mix": 0.38,
+   "decay": 5,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.8,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -4.8
+  }
+ }
+}

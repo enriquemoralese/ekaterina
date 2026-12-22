@@ -1,0 +1,60 @@
+{
+ "name": "Violet Analog",
+ "category": "Pads",
+ "description": "Fat vintage synth, resonant and slowly opening",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "chorus": 0.6,
+  "chorusRate": 0.22,
+  "drive": 0.25,
+  "driveTone": 0.6,
+  "space": 0.3,
+  "spaceLength": 4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -13,
+   "attack": 0.5,
+   "release": 2.5,
+   "shape": 0,
+   "cutoffHz": 900,
+   "q": 2.2,
+   "detuneCents": 20,
+   "driftCents": 3,
+   "motion": 1,
+   "motionSeconds": 5,
+   "width": 0.9,
+   "sub": 0.5
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 250,
+   "lowShelfDb": 0,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.3,
+   "decay": 4,
+   "predelayMs": 25,
+   "dampingHz": 6500,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -0.0
+  }
+ }
+}

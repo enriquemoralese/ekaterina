@@ -873,8 +873,267 @@ void testDegradeSilentInSilence()
     check (peak == 0.0f, "degrade with bits, dither and noise adds nothing to silence");
 }
 
+Patch fmPatch()
+{
+    Patch p;
+    p.sample.enabled = 0.0f;
+    p.fm.gainDb = 0.0f;
+    p.fm.detuneCents = 0.0f;
+    p.fm1 = { 0.8f, 1.0f, 3.5f, 1.5f, 2.0f, 0.3f, 6.0f };
+    p.fm2 = { 0.4f, 2.0f, 5.4f, 1.0f, 1.0f, 0.2f, 4.0f };
+    return p;
+}
+
+float rms (const std::vector<float>& x, size_t from, size_t to)
+{
+    double sum = 0.0;
+    for (size_t i = from; i < to; ++i)
+        sum += double (x[i]) * double (x[i]);
+    return float (std::sqrt (sum / double (to - from)));
+}
+
+double toneLevel (const std::vector<float>& x, double hz, double rate, size_t from, size_t to)
+{
+    double re = 0.0;
+    double im = 0.0;
+    for (size_t i = from; i < to; ++i)
+    {
+        const double window = 0.5 - 0.5 * std::cos (2.0 * M_PI * double (i - from) / double (to - from));
+        re += window * double (x[i]) * std::cos (2.0 * M_PI * hz * double (i) / rate);
+        im += window * double (x[i]) * std::sin (2.0 * M_PI * hz * double (i) / rate);
+    }
+    return std::sqrt (re * re + im * im) / double (to - from);
+}
+
+struct Rig
+{
+    Program program;
+    Engine engine;
+
+    explicit Rig (const Patch& patch, double rate = 48000.0)
+    {
+        program.patch = patch;
+        engine.prepare (rate);
+        engine.publishProgram (&program);
+        waitForProgram (engine, rate);
+    }
+};
+
+void testFmIsInharmonicTunedAndEnds()
+{
+    Rig rig (fmPatch());
+    const double f = 440.0;
+    auto t = play (rig.engine, 48000 * 2, { { 0, 0x90, 69, 100 } });
+    const double carrier = toneLevel (t.left, f, 48000.0, 9600, 57600);
+    const double side = toneLevel (t.left, 2.5 * f, 48000.0, 9600, 57600);
+    const double gap = toneLevel (t.left, 1.6 * f, 48000.0, 9600, 57600);
+    check (carrier > 100.0 * gap && side > 0.1 * carrier, "FM bell has its carrier in tune and a strong inharmonic sideband");
+    play (rig.engine, 48000 * 20, { { 0, 0x80, 69, 0 } });
+    check (rig.engine.activeVoices() == 0 && rig.engine.isIdle(), "FM voices end by themselves and the engine goes idle");
+}
+
+void testFmStaysBelowNyquist()
+{
+    auto patch = fmPatch();
+    patch.fm1.index = 12.0f;
+    patch.fm1.indexSustain = 1.0f;
+    patch.fm.touch = 0.0f;
+    for (int note : { 96, 108, 120 })
+    {
+        Rig rig (patch);
+        const auto t = play (rig.engine, 24000, { { 0, 0x90, uint8_t (note), 127 } });
+        const double f = tuning::frequencyHz (note);
+        double folded = 0.0;
+        for (double hz = 100.0; hz < 0.8 * f; hz += 41.0)
+        {
+            bool expected = false;
+            for (int k = -12; k <= 12; ++k)
+                for (const auto* pair : { &patch.fm1, &patch.fm2 })
+                    expected = expected || std::abs (std::abs (pair->ratio + k * pair->modRatio) * f - hz) < 60.0;
+            if (! expected)
+                folded = std::max (folded, toneLevel (t.left, hz, 48000.0, 4800, 24000));
+        }
+        check (folded < 0.01 * double (rms (t.left, 4800, 24000)), "FM at full index does not fold back, note " + std::to_string (note));
+    }
+}
+
+void setEveryEffect (Parameters& p)
+{
+    p.drive = 0.6f;
+    p.lofi = 0.5f;
+    p.lofiGrit = 0.8f;
+    p.tape = 0.7f;
+    p.chorus = 0.6f;
+    p.echo = 0.5f;
+    p.echoRepeats = 1.0f;
+    p.space = 0.4f;
+    p.spaceLength = 3.0f;
+    p.pump = 0.8f;
+    p.air = 6.0f;
+    p.width = 1.5f;
+}
+
+void testEveryEffectIsHeardAndSafe()
+{
+    const std::vector<MidiEvent> note { { 0, 0x90, 60, 100 } };
+    auto wide = fmPatch();
+    wide.fm.detuneCents = 12.0f;
+    Rig plain (wide);
+    const auto reference = play (plain.engine, 48000, note);
+    const std::vector<std::pair<const char*, float>> settings { { "drive", 0.6f }, { "lofi", 0.6f }, { "tape", 0.6f }, { "chorus", 0.6f }, { "echo", 0.6f },
+                                                                { "space", 0.6f }, { "pump", 0.8f }, { "air", 9.0f }, { "width", 0.0f }, { "tone", 700.0f } };
+    for (const auto& [id, value] : settings)
+    {
+        Rig rig (wide);
+        parameterById (rig.engine.parameters, id)->store (value);
+        const auto t = play (rig.engine, 48000, note);
+        std::vector<float> change (t.left.size());
+        for (size_t i = 0; i < change.size(); ++i)
+            change[i] = t.left[i] - reference.left[i];
+        check (rms (change, 0, change.size()) > 0.05f * rms (reference.left, 0, change.size()), std::string ("the ") + id + " control changes the sound");
+    }
+
+    for (const char* id : { "drive", "lofi", "tape", "chorus", "echo", "space", "spaceLength", "pump", "air", "width", "tone", "echoTime" })
+    {
+        Rig rig (wide);
+        rig.engine.parameters.echo = 0.4f;
+        const auto& range = std::find_if (parameterDescriptions.begin(), parameterDescriptions.end(), [id] (const auto& d) { return std::string (id) == d.id; })->range;
+        float worst = 0.0f;
+        for (int turn = 0; turn < 24; ++turn)
+        {
+            parameterById (rig.engine.parameters, id)->store (range.minimum + float ((turn * 5) % 7) / 6.0f * (range.maximum - range.minimum));
+            for (float v : play (rig.engine, 4800, { { 0, 0x90, uint8_t (45 + turn), 110 }, { 3000, 0x80, uint8_t (45 + turn), 0 } }).left)
+                worst = std::max (worst, std::isfinite (v) ? std::abs (v) : 1.0e9f);
+        }
+        check (worst < 3.0f, std::string ("jumping the ") + id + " control never spikes, peak " + std::to_string (worst));
+    }
+
+    Rig all (fmPatch());
+    setEveryEffect (all.engine.parameters);
+    watchedAllocations = 0;
+    float peak = 0.0f;
+    bool finite = true;
+    for (int turn = 0; turn < 40; ++turn)
+    {
+        const float x = float (turn % 7) / 6.0f;
+        for (const char* id : { "drive", "lofi", "tape", "chorus", "echo", "pump", "lofiGrit", "driveTone", "tapeAge", "chorusRate" })
+            parameterById (all.engine.parameters, id)->store (x);
+        all.engine.parameters.echoTime = float (turn % 8);
+        all.engine.setTransport (60.0 + 5.0 * turn, turn, turn % 2 == 0);
+        const auto t = play (all.engine, 9600, { { 0, 0x90, uint8_t (40 + turn), 110 }, { 6000, 0x80, uint8_t (40 + turn), 0 } });
+        for (float v : t.left)
+        {
+            finite = finite && std::isfinite (v);
+            peak = std::max (peak, std::abs (v));
+        }
+    }
+    check (watchedAllocations.load() == 0, "effects never allocate while every control moves");
+    check (finite && peak < 1.5f, "effects stay finite and bounded while every control moves, peak " + std::to_string (peak));
+}
+
+void testEffectsGoIdle()
+{
+    Rig rig (fmPatch());
+    setEveryEffect (rig.engine.parameters);
+    rig.engine.parameters.echoRepeats = 0.4f;
+    play (rig.engine, 48000, { { 0, 0x90, 60, 100 }, { 4800, 0xB0, 120, 0 } });
+    play (rig.engine, 48000 * 25, {});
+    check (rig.engine.isIdle(), "echo and reverb tails end and the engine goes idle");
+}
+
+void testEchoFollowsTempo()
+{
+    auto patch = fmPatch();
+    patch.fm1.decay = 0.02f;
+    patch.fm2.decay = 0.02f;
+    for (double bpm : { 90.0, 140.0 })
+    {
+        Program program;
+        program.patch = patch;
+        Engine e;
+        e.prepare (48000.0);
+        e.setTransport (bpm, 0.0, false);
+        e.parameters.echo = 1.0f;
+        e.parameters.echoTime = 5.0f;
+        e.publishProgram (&program);
+        waitForProgram (e, 48000.0);
+        const auto t = play (e, 48000, { { 0, 0x90, 72, 120 } });
+        const auto beat = size_t (48000.0 * 60.0 / bpm);
+        check (rms (t.left, beat, beat + 960) > 20.0f * rms (t.left, beat - 1500, beat - 200), "a quarter-note echo lands on the beat at " + std::to_string (int (bpm)) + " bpm");
+    }
+}
+
+void testKnobsMoveSynthLayers()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.pad.gainDb = -12.0f;
+    patch.pad.attack = 1.0f;
+    const auto early = [&patch] (float attack)
+    {
+        Rig rig (patch);
+        rig.program.baseAttack = 5.0f;
+        rig.program.baseRelease = 1.0f;
+        rig.engine.parameters.attack = attack;
+        const auto t = play (rig.engine, 12000, { { 0, 0x90, 60, 100 } });
+        return rms (t.left, 0, 12000);
+    };
+    check (early (0.5f) > 3.0f * early (5.0f), "the Attack knob reaches pads");
+    Rig slow (patch);
+    slow.program.baseAttack = 5.0f;
+    slow.engine.parameters.attack = Parameters::attackRange.maximum;
+    const auto held = play (slow.engine, 48000 * 6, { { 0, 0x90, 60, 100 } });
+    Rig normal (patch);
+    const auto plain = play (normal.engine, 48000 * 6, { { 0, 0x90, 60, 100 } });
+    check (rms (held.left, 48000 * 5, 48000 * 6) > 0.6f * rms (plain.left, 48000 * 5, 48000 * 6), "the Attack knob at its maximum still lets a pad arrive");
+}
+
+void testLoudChordsStayBelowFullScale()
+{
+    auto patch = fmPatch();
+    patch.master.gainDb = 18.0f;
+    Rig rig (patch);
+    std::vector<MidiEvent> chord;
+    for (int note : { 48, 52, 55, 60, 64, 67, 72, 79 })
+        chord.push_back ({ 0, 0x90, uint8_t (note), 127 });
+    const auto t = play (rig.engine, 48000 * 3, chord);
+    float peak = 0.0f;
+    for (size_t i = 0; i < t.left.size(); ++i)
+        peak = std::max ({ peak, std::abs (t.left[i]), std::abs (t.right[i]) });
+    check (peak > 0.8f && peak < 0.9f, "a loud eight-note chord is held under full scale, peak " + std::to_string (peak));
+}
+
+void testChoirHasFormants()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.pad.gainDb = -6.0f;
+    patch.pad.attack = 0.01f;
+    patch.pad.cutoffHz = 9000.0f;
+    patch.pad.motion = 0.0f;
+    patch.pad.detuneCents = 0.0f;
+    patch.pad.driftCents = 0.0f;
+    patch.pad.formant = 1.0f;
+    const auto ratio = [&patch] (float vowel)
+    {
+        patch.pad.vowel = vowel;
+        Rig rig (patch);
+        const auto t = play (rig.engine, 48000, { { 0, 0x90, 45, 100 } });
+        return toneLevel (t.left, 770.0, 48000.0, 9600, 48000) / toneLevel (t.left, 330.0, 48000.0, 9600, 48000);
+    };
+    check (ratio (1.0f) > 3.0 * ratio (0.0f), "the vowel control moves the choir's formants");
+}
+
 int main()
 {
+    testFmIsInharmonicTunedAndEnds();
+    testFmStaysBelowNyquist();
+    testEveryEffectIsHeardAndSafe();
+    testEffectsGoIdle();
+    testEchoFollowsTempo();
+    testKnobsMoveSynthLayers();
+    testChoirHasFormants();
+    testLoudChordsStayBelowFullScale();
     testCurve();
     for (double rate : { 44100.0, 48000.0, 96000.0 })
         for (int note : { 57, 69, 70, 84, 100 })

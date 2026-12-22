@@ -1,5 +1,7 @@
 {
  "name": "Warm Pad",
+ "category": "Pads",
+ "description": "Dreamy, floating analog warmth",
  "parameters": {
   "attack": 5,
   "release": 2.0,

@@ -1,4 +1,6 @@
+#include "Editor.h"
 #include "Processor.h"
+#include "UserSounds.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -195,9 +197,170 @@ void testSharedDecode()
 }
 }
 
-int main()
+void testCatalogue()
+{
+    Processor p;
+    for (const auto* category : { "Keys", "Pads", "Bells" })
+    {
+        int count = 0;
+        for (const auto& preset : p.presetList())
+            count += preset.category == category ? 1 : 0;
+        check (count == 10, "ten sounds in " + juce::String (category) + ": " + juce::String (count));
+    }
+    p.prepareToPlay (48000.0, 256);
+    int ready = 0;
+    for (const auto& preset : p.presetList())
+    {
+        p.choosePreset (preset.name);
+        ready += waitFor (p, preset.name, 10000) ? 1 : 0;
+    }
+    check (ready == int (p.presetList().size()), "every sound loads: " + juce::String (ready));
+}
+
+void testOldProjectKeepsPresetEffects()
+{
+    Processor source;
+    auto tree = source.state().copyState();
+    tree.setProperty ("preset", "Ambient Piano", nullptr);
+    tree.getChildWithProperty ("id", "release").setProperty ("value", "3.0", nullptr);
+    for (const auto& d : ekaterina::parameterDescriptions)
+        if (! juce::StringArray { "volume", "tone", "attack", "release", "dynamics", "bendRange" }.contains (d.id))
+            tree.removeChild (tree.getChildWithProperty ("id", d.id), nullptr);
+    juce::MemoryBlock block;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), block);
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    restore (p, block);
+    waitFor (p, "Ambient Piano", 20000);
+    pump (p, 300);
+    check (std::abs (parameterValue (p, "space") - 0.45f) < 1.0e-3f && std::abs (parameterValue (p, "release") - 3.0f) < 1.0e-3f,
+           "a project saved before the effects page keeps its knobs and takes the new ones from its preset");
+}
+
+void testUserSounds()
+{
+    const auto folder = juce::File::createTempFile ("ekaterina");
+    folder.createDirectory();
+    const auto wavFile = folder.getChildFile ("zz test tone.wav");
+    constexpr double rate = 44100.0;
+    constexpr double hz = 311.1;
+    juce::AudioBuffer<float> tone (1, int (rate * 1.5));
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample (0, i, 0.4f * float (std::sin (2.0 * M_PI * hz * i / rate) + 0.4 * std::sin (4.0 * M_PI * hz * i / rate)));
+    {
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (wavFile);
+        auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (1).withBitsPerSample (24));
+        writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples());
+    }
+    const auto textFile = folder.getChildFile ("not audio.wav");
+    textFile.replaceWithText ("hello");
+    check (usersounds::import (textFile).error.isNotEmpty(), "a file that is not audio is refused with a message");
+
+    Processor p;
+    p.prepareToPlay (rate, 256);
+    waitFor (p, "Soft Piano", 20000);
+    p.importSound (wavFile);
+    juce::String made;
+    for (int i = 0; i < 100 && made.isEmpty(); ++i)
+    {
+        pump (p, 50);
+        if (p.presetName().startsWith ("zz test tone"))
+            made = p.presetName();
+    }
+    check (made.isNotEmpty(), "a dropped sound becomes a preset and loads");
+    const int programs = p.getNumPrograms();
+    p.setCurrentProgram (p.getCurrentProgram());
+    pump (p, 400);
+    check (programs == 30 && p.presetName() == made && savedPreset (p) == made, "a host that echoes its program back does not replace the dropped sound");
+    if (made.isNotEmpty())
+    {
+        check (usersounds::rootNote (made) == 63, "its pitch is detected: " + juce::String (usersounds::rootNote (made)));
+        for (const auto& [id, value] : { std::pair<const char*, float> { "space", 0.0f }, { "dynamics", 0.0f } })
+            p.state().getParameter (id)->setValueNotifyingHost (p.state().getParameter (id)->convertTo0to1 (value));
+        const auto heard = [&p]
+        {
+            juce::AudioBuffer<float> buffer (2, 4096);
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::noteOn (1, 69, juce::uint8 (100)), 0);
+            std::vector<float> mono;
+            for (int b = 0; b < 40; ++b)
+            {
+                p.processBlock (buffer, midi);
+                midi.clear();
+                for (int i = 0; i < 4096; ++i)
+                    mono.push_back (buffer.getSample (0, i));
+            }
+            midi.addEvent (juce::MidiMessage::allSoundOff (1), 0);
+            p.processBlock (buffer, midi);
+            return std::pair { usersounds::detectPitch (mono, rate).hz, *std::max_element (mono.end() - 4096, mono.end()) };
+        };
+        const auto [pitch, late] = heard();
+        check (std::abs (1200.0 * std::log2 (pitch / 440.0)) < 6.0, "it plays in tune, A4 at " + juce::String (pitch, 2) + " Hz");
+        check (late > 0.02f, "a sustained sound keeps ringing past its original length");
+        p.shiftRoot (made, 1);
+        pump (p, 1500);
+        const double moved = heard().first;
+        check (std::abs (1200.0 * std::log2 (moved / 440.0) + 100.0) < 6.0, "moving the root note retunes it, now " + juce::String (moved, 2) + " Hz");
+        p.choosePreset ("Soft Piano");
+        waitFor (p, "Soft Piano", 10000);
+        usersounds::folder().getChildFile (made + ".json").deleteFile();
+        const auto again = usersounds::import (wavFile);
+        check (again.name.isNotEmpty() && again.name != made, "a new import never writes into an old sound's folder");
+        usersounds::folder().getChildFile (again.name + ".json").deleteFile();
+        usersounds::folder().getChildFile (again.name).deleteRecursively();
+        usersounds::folder().getChildFile (made + ".json").deleteFile();
+        usersounds::folder().getChildFile (made).deleteRecursively();
+    }
+    folder.deleteRecursively();
+}
+
+void testFreshInstanceMatchesItsPreset()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    check (std::abs (parameterValue (p, "space") - 0.28f) < 1.0e-3f && std::abs (parameterValue (p, "spaceLength") - 3.8f) < 1.0e-2f,
+           "a new instance opens with its preset's own space");
+}
+
+void testEditor()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    for (const double size : { 0.6, 1.0, 1.7 })
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+        auto& editor = dynamic_cast<Editor&> (*made);
+        editor.setSize (int (Editor::baseWidth * size), int (Editor::baseHeight * size));
+        for (int i = 0; i < 6; ++i)
+        {
+            editor.showEffects (i % 2 == 1);
+            editor.tick (0.016f);
+        }
+        const auto image = editor.createComponentSnapshot (editor.getLocalBounds());
+        check (image.isValid() && image.getPixelAt (4, 4).getBrightness() < 0.2f, "the editor opens and draws at " + juce::String (size, 1) + "x");
+    }
+}
+
+int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
+    const juce::String part = argc > 1 ? argv[1] : "all";
+    if (part == "new" || part == "all")
+    {
+        testCatalogue();
+        testOldProjectKeepsPresetEffects();
+        testUserSounds();
+        testFreshInstanceMatchesItsPreset();
+        testEditor();
+    }
+    if (part == "new")
+    {
+        std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
+        return failures == 0 ? 0 : 1;
+    }
     testSharedDecode();
     testRestoreRaces();
     testBadState();
@@ -230,7 +393,7 @@ int main()
 
     for (int i = 0; i < 6; ++i)
         p.setCurrentProgram (i % 2 == 0 ? 0 : ambient);
-    check (waitFor (p, p.getProgramName (0), 20000, true), "rapid program changes settle on the last request");
+    check (p.getProgramName (0) != "Ambient Piano" && waitFor (p, "Ambient Piano", 20000, true), "rapid program changes settle on the last request");
 
     p.setCurrentProgram (ambient);
     waitFor (p, "Ambient Piano", 20000, true);

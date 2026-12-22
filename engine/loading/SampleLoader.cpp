@@ -209,7 +209,7 @@ int decodedSampleSets()
 
 SampleLoadResult acquireSharedSamples (const juce::File& map, SampleFormat format, const std::function<bool()>& shouldCancel)
 {
-    const auto key = std::make_pair (map.getFullPathName(), int (format));
+    const auto key = std::make_pair (map.getFullPathName() + "@" + juce::String (map.loadFileAsString().hashCode64()), int (format));
     {
         std::unique_lock<std::mutex> lock (cacheMutex);
         for (;;)
@@ -334,6 +334,21 @@ LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& sample
     calibrateColor (loaded.program->patch);
     loaded.program->samples = loaded.samples.get();
     loaded.parameters = std::move (data.parameters);
+    const auto valueOr = [&loaded] (const char* id, float fallback)
+    {
+        for (const auto& [name, value] : loaded.parameters)
+            if (name == id)
+                return value;
+        return fallback;
+    };
+    const auto& reverb = loaded.program->patch.reverb;
+    const float space = valueOr ("space", reverb.mix);
+    const float length = valueOr ("spaceLength", reverb.decay);
+    std::erase_if (loaded.parameters, [] (const auto& p) { return p.first == "space" || p.first == "spaceLength"; });
+    loaded.parameters.emplace_back ("space", space);
+    loaded.parameters.emplace_back ("spaceLength", length);
+    loaded.program->baseAttack = valueOr ("attack", Parameters::attackRange.defaultValue);
+    loaded.program->baseRelease = valueOr ("release", Parameters::releaseRange.defaultValue);
     return loaded;
 }
 }

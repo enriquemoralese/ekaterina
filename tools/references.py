@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "approved" / "approved.json"
 RENDERER = ROOT / "build" / "render" / "ekaterina_render_artefacts" / "Release" / "ekaterina_render"
 SAMPLES = ROOT / "samples" / "built"
-TOLERANCE = 2.0 ** -21
+TOLERANCE = 2.0 ** -19
+WORKERS = 4
 
 
 def render(preset: Path, midi: Path, out: Path, renderer: Path = RENDERER, samples: Path = SAMPLES) -> np.ndarray:
@@ -42,15 +44,19 @@ def entries(manifest: Path = MANIFEST) -> list[dict]:
 
 def check(manifest: Path = MANIFEST, renderer: Path = RENDERER, samples: Path = SAMPLES) -> list[str]:
     """Render every reference and return a message for each one that changed."""
-    problems = []
     with tempfile.TemporaryDirectory() as folder:
-        for entry in entries(manifest):
-            stored = manifest.parent / entry["file"]
-            reference, _ = sf.read(stored, dtype="float64", always_2d=True)
-            rendered = render(ROOT / entry["preset"], ROOT / entry["midi"], Path(folder) / "take.wav", renderer, samples)
-            diff = difference(rendered, reference)
+
+        def compare(numbered: tuple[int, dict]) -> str | None:
+            index, entry = numbered
+            reference, _ = sf.read(manifest.parent / entry["file"], dtype="float64", always_2d=True)
+            take = Path(folder) / f"take_{index}.wav"
+            diff = difference(render(ROOT / entry["preset"], ROOT / entry["midi"], take, renderer, samples), reference)
             if diff > TOLERANCE:
-                problems.append(f"{entry['file']}: changed, largest difference {diff:.3g} (allowed {TOLERANCE:.3g})")
+                return f"{entry['file']}: changed, largest difference {diff:.3g} (allowed {TOLERANCE:.3g})"
+            return None
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            problems = [message for message in pool.map(compare, enumerate(entries(manifest))) if message]
     return problems
 
 

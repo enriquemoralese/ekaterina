@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -89,7 +90,44 @@ struct Patch
         float motionSeconds = 7.0f;
         float width = 0.8f;
         float sub = 0.2f;
+        float wave = 0.0f;
+        float octave = 0.0f;
+        float formant = 0.0f;
+        float vowel = 0.0f;
     } pad;
+
+    struct Fm
+    {
+        float gainDb = silentDb;
+        float attack = 0.001f;
+        float release = 0.6f;
+        float tailRings = 0.0f;
+        float touch = 0.6f;
+        float detuneCents = 4.0f;
+        float width = 0.6f;
+        float tremolo = 0.0f;
+        float tremoloHz = 4.5f;
+        float click = 0.0f;
+    } fm;
+
+    struct FmPair
+    {
+        float level = 0.0f;
+        float ratio = 1.0f;
+        float modRatio = 1.0f;
+        float index = 0.0f;
+        float indexDecay = 1.0f;
+        float indexSustain = 0.0f;
+        float decay = 4.0f;
+    };
+    FmPair fm1;
+    FmPair fm2;
+    FmPair fm3;
+
+    struct Master
+    {
+        float gainDb = 0.0f;
+    } master;
 
     struct Shimmer
     {
@@ -171,7 +209,7 @@ struct PatchField
 
 inline std::vector<PatchField> patchFields (Patch& p)
 {
-    return {
+    std::vector<PatchField> fields {
         { "sample.enabled", 0.0f, 1.0f, &p.sample.enabled },
         { "sample.gainDb", -96.0f, 24.0f, &p.sample.gainDb },
         { "felt.enabled", 0.0f, 1.0f, &p.felt.enabled },
@@ -222,6 +260,21 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "pad.motionSeconds", 0.5f, 60.0f, &p.pad.motionSeconds },
         { "pad.width", 0.0f, 1.0f, &p.pad.width },
         { "pad.sub", 0.0f, 1.0f, &p.pad.sub },
+        { "pad.wave", 0.0f, 1.0f, &p.pad.wave },
+        { "pad.octave", 0.0f, 1.0f, &p.pad.octave },
+        { "pad.formant", 0.0f, 1.0f, &p.pad.formant },
+        { "pad.vowel", 0.0f, 1.0f, &p.pad.vowel },
+        { "fm.gainDb", -96.0f, 24.0f, &p.fm.gainDb },
+        { "fm.attack", 0.0005f, 5.0f, &p.fm.attack },
+        { "fm.release", 0.02f, 20.0f, &p.fm.release },
+        { "fm.tailRings", 0.0f, 1.0f, &p.fm.tailRings },
+        { "fm.touch", 0.0f, 1.0f, &p.fm.touch },
+        { "fm.detuneCents", 0.0f, 40.0f, &p.fm.detuneCents },
+        { "fm.width", 0.0f, 1.0f, &p.fm.width },
+        { "fm.tremolo", 0.0f, 1.0f, &p.fm.tremolo },
+        { "fm.tremoloHz", 0.1f, 12.0f, &p.fm.tremoloHz },
+        { "fm.click", 0.0f, 1.0f, &p.fm.click },
+        { "master.gainDb", -24.0f, 24.0f, &p.master.gainDb },
         { "shimmer.gainDb", -96.0f, 24.0f, &p.shimmer.gainDb },
         { "shimmer.attack", 0.001f, 10.0f, &p.shimmer.attack },
         { "shimmer.sustain", 0.0f, 60.0f, &p.shimmer.sustain },
@@ -266,5 +319,19 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "stereo.spread", 0.0f, 1.0f, &p.stereo.spread },
         { "stereo.monoBelowHz", 0.0f, 400.0f, &p.stereo.monoBelowHz },
     };
+    const auto addPair = [&fields] (const std::array<const char*, 7>& keys, Patch::FmPair& pair)
+    {
+        fields.push_back ({ keys[0], 0.0f, 1.0f, &pair.level });
+        fields.push_back ({ keys[1], 0.1f, 20.0f, &pair.ratio });
+        fields.push_back ({ keys[2], 0.1f, 20.0f, &pair.modRatio });
+        fields.push_back ({ keys[3], 0.0f, 12.0f, &pair.index });
+        fields.push_back ({ keys[4], 0.005f, 30.0f, &pair.indexDecay });
+        fields.push_back ({ keys[5], 0.0f, 1.0f, &pair.indexSustain });
+        fields.push_back ({ keys[6], 0.0f, 40.0f, &pair.decay });
+    };
+    addPair ({ "fm1.level", "fm1.ratio", "fm1.modRatio", "fm1.index", "fm1.indexDecay", "fm1.indexSustain", "fm1.decay" }, p.fm1);
+    addPair ({ "fm2.level", "fm2.ratio", "fm2.modRatio", "fm2.index", "fm2.indexDecay", "fm2.indexSustain", "fm2.decay" }, p.fm2);
+    addPair ({ "fm3.level", "fm3.ratio", "fm3.modRatio", "fm3.index", "fm3.indexDecay", "fm3.indexSustain", "fm3.decay" }, p.fm3);
+    return fields;
 }
 }

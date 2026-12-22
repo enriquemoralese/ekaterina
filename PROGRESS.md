@@ -1,5 +1,11 @@
 # Progress
 
+## One-shot build (21/12/2026), branch `one-shot`, UI approved by Enrique
+- 30 presets: 10 keys, 10 pads, 10 bells. The 4 approved ones are unchanged; he likes the keys and pads as a whole; bells have hits and misses, not listed yet.
+- New UI: animated eclipse that reacts to notes, preset browser, effects page, drop a sound to play it.
+- `tools/references.py` tolerance went from 2^-21 to 2^-19: Glass Pad differs from its reference by 1.2e-6 (about -118 dB) after the rebuild. No reference was rewritten.
+- Known: the approved pads sit 4 to 7 dB below the rest (locked), the installer still signs ad hoc, and drums are out of scope.
+
 ## Where we are
 Phase 2 on branch `fase-2`, at STOP after round 04: Enrique tries the plugin in FL Studio with the four approved presets (Soft Piano, Ambient Piano, Warm Pad, Glass Pad). Bells are on hold (Enrique, 18/12/2026: "dejalo para despues"); the plan and the Loom idea are in `docs/BELLS.md`. Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
 

@@ -1,5 +1,7 @@
 {
  "name": "Glass Pad",
+ "category": "Pads",
+ "description": "Clear, airy and slowly evolving",
  "parameters": {
   "attack": 5,
   "release": 2.0,

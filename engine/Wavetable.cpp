@@ -15,6 +15,14 @@ double glassAmplitude (int k) noexcept
     return k <= int (shape.size()) ? shape[size_t (k - 1)] : 0.0;
 }
 
+double hollowAmplitude (int k) noexcept { return k % 2 == 1 ? 1.0 / std::pow (double (k), 1.25) : 0.12 / double (k); }
+
+double organAmplitude (int k) noexcept
+{
+    constexpr std::array<double, 16> shape { 1.0, 0.8, 0.55, 0.32, 0.0, 0.22, 0.0, 0.2, 0.0, 0.05, 0.0, 0.06, 0.0, 0.0, 0.0, 0.05 };
+    return k <= int (shape.size()) ? shape[size_t (k - 1)] : 0.0;
+}
+
 template <typename Amplitude>
 std::vector<float> build (const std::vector<double>& sine, int harmonics, Amplitude amplitude)
 {
@@ -48,6 +56,8 @@ PadWaves::PadWaves()
     {
         warmTables[level] = build (sine, harmonicLimits[level], warmAmplitude);
         glassTables[level] = build (sine, harmonicLimits[level], glassAmplitude);
+        hollowTables[level] = build (sine, harmonicLimits[level], hollowAmplitude);
+        organTables[level] = build (sine, harmonicLimits[level], organAmplitude);
     }
 }
 
@@ -57,12 +67,14 @@ const PadWaves& PadWaves::shared()
     return waves;
 }
 
-PadWaves::View PadWaves::view (double frequencyHz, double sampleRate) const noexcept
+PadWaves::View PadWaves::view (double frequencyHz, double sampleRate, bool hollow) const noexcept
 {
     const double top = std::min (topHz, 0.45 * sampleRate);
     size_t level = 0;
     while (level + 1 < harmonicLimits.size() && harmonicLimits[level + 1] * frequencyHz <= top)
         ++level;
+    if (hollow)
+        return { hollowTables[level].data(), organTables[level].data() };
     return { warmTables[level].data(), glassTables[level].data() };
 }
 }

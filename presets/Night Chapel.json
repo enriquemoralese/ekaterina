@@ -1,0 +1,76 @@
+{
+ "name": "Night Chapel",
+ "category": "Bells",
+ "description": "Tubular bell across a dark street",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "space": 0.6,
+  "spaceLength": 9,
+  "tone": 5500,
+  "chorus": 0.15
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 7,
+   "width": 0.7,
+   "click": 0.2
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 1.414,
+   "index": 2.2,
+   "indexDecay": 5,
+   "indexSustain": 0.45,
+   "decay": 11
+  },
+  "fm2": {
+   "level": 0.6,
+   "ratio": 2,
+   "modRatio": 2.83,
+   "index": 1.4,
+   "indexDecay": 3,
+   "indexSustain": 0.3,
+   "decay": 7
+  },
+  "fm3": {
+   "level": 0.45,
+   "ratio": 0.5,
+   "modRatio": 1.19,
+   "index": 0.8,
+   "indexDecay": 4,
+   "indexSustain": 0.3,
+   "decay": 12
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 250,
+   "lowShelfDb": 0,
+   "highShelfHz": 6000,
+   "highShelfDb": -2,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.6,
+   "decay": 9,
+   "predelayMs": 25,
+   "dampingHz": 5000,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -5.0
+  }
+ }
+}

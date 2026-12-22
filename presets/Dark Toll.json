@@ -1,0 +1,77 @@
+{
+ "name": "Dark Toll",
+ "category": "Bells",
+ "description": "Low iron bell with a heavy hum",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "space": 0.5,
+  "spaceLength": 8,
+  "tone": 3200,
+  "drive": 0.28,
+  "driveTone": 0.4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 11,
+   "width": 0.7,
+   "click": 0.3
+  },
+  "fm1": {
+   "level": 0.75,
+   "ratio": 0.5,
+   "modRatio": 1.19,
+   "index": 1.9,
+   "indexDecay": 7,
+   "indexSustain": 0.5,
+   "decay": 14
+  },
+  "fm2": {
+   "level": 0.65,
+   "ratio": 1.19,
+   "modRatio": 1.5,
+   "index": 1.2,
+   "indexDecay": 4,
+   "indexSustain": 0.4,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0.4,
+   "ratio": 2.51,
+   "modRatio": 1.33,
+   "index": 0.9,
+   "indexDecay": 1.6,
+   "indexSustain": 0.3,
+   "decay": 4
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 250,
+   "lowShelfDb": 2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.5,
+   "decay": 8,
+   "predelayMs": 25,
+   "dampingHz": 3500,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -4.5
+  }
+ }
+}

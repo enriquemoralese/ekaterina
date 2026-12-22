@@ -2,8 +2,10 @@
 
 #include "Color.h"
 #include "Drift.h"
+#include "Effects.h"
 #include "Envelope.h"
 #include "Filters.h"
+#include "Fm.h"
 #include "Interpolator.h"
 #include "Partials.h"
 #include "Patch.h"
@@ -43,12 +45,33 @@ struct Parameters
     static constexpr ParameterRange dynamicsRange { 0.0f, 1.0f, 0.6f };
     static constexpr ParameterRange bendRangeRange { 0.0f, 24.0f, 2.0f };
 
+    static constexpr ParameterRange unitRange { 0.0f, 1.0f, 0.0f };
+    static constexpr ParameterRange spaceLengthRange { 0.2f, 20.0f, 3.5f };
+    static constexpr float followPreset = -1.0f;
+
     std::atomic<float> volume { volumeRange.defaultValue };
     std::atomic<float> tone { toneRange.defaultValue };
     std::atomic<float> attack { attackRange.defaultValue };
     std::atomic<float> release { releaseRange.defaultValue };
     std::atomic<float> dynamics { dynamicsRange.defaultValue };
     std::atomic<float> bendRange { bendRangeRange.defaultValue };
+    std::atomic<float> drive { 0.0f };
+    std::atomic<float> driveTone { 0.5f };
+    std::atomic<float> lofi { 0.0f };
+    std::atomic<float> lofiGrit { 0.3f };
+    std::atomic<float> tape { 0.0f };
+    std::atomic<float> tapeAge { 0.3f };
+    std::atomic<float> chorus { 0.0f };
+    std::atomic<float> chorusRate { 0.4f };
+    std::atomic<float> echo { 0.0f };
+    std::atomic<float> echoTime { 4.0f };
+    std::atomic<float> echoRepeats { 0.4f };
+    std::atomic<float> space { followPreset };
+    std::atomic<float> spaceLength { followPreset };
+    std::atomic<float> pump { 0.0f };
+    std::atomic<float> pumpRate { 1.0f };
+    std::atomic<float> air { 0.0f };
+    std::atomic<float> width { 1.0f };
 };
 
 struct ParameterDescription
@@ -58,25 +81,46 @@ struct ParameterDescription
     ParameterRange range;
     const char* unit;
     bool logarithmic;
+    bool stepped = false;
 };
 
-inline constexpr std::array<ParameterDescription, 6> parameterDescriptions { {
+inline constexpr std::array<ParameterDescription, 23> parameterDescriptions { {
     { "volume", "Volume", Parameters::volumeRange, "dB", false },
     { "tone", "Tone", Parameters::toneRange, "Hz", true },
     { "attack", "Attack", Parameters::attackRange, "ms", true },
     { "release", "Release", Parameters::releaseRange, "s", true },
     { "dynamics", "Dynamics", Parameters::dynamicsRange, "", false },
-    { "bendRange", "Bend Range", Parameters::bendRangeRange, "st", false },
+    { "bendRange", "Bend Range", Parameters::bendRangeRange, "st", false, true },
+    { "drive", "Drive", Parameters::unitRange, "", false },
+    { "driveTone", "Drive Tone", { 0.0f, 1.0f, 0.5f }, "", false },
+    { "lofi", "Lo-Fi", Parameters::unitRange, "", false },
+    { "lofiGrit", "Lo-Fi Grit", { 0.0f, 1.0f, 0.3f }, "", false },
+    { "tape", "Tape Wobble", Parameters::unitRange, "", false },
+    { "tapeAge", "Tape Age", { 0.0f, 1.0f, 0.3f }, "", false },
+    { "chorus", "Chorus", Parameters::unitRange, "", false },
+    { "chorusRate", "Chorus Rate", { 0.0f, 1.0f, 0.4f }, "", false },
+    { "echo", "Echo", Parameters::unitRange, "", false },
+    { "echoTime", "Echo Time", { 0.0f, 7.0f, 4.0f }, "", false, true },
+    { "echoRepeats", "Echo Repeats", { 0.0f, 1.0f, 0.4f }, "", false },
+    { "space", "Space", { 0.0f, 1.0f, 0.3f }, "", false },
+    { "spaceLength", "Space Length", Parameters::spaceLengthRange, "s", true },
+    { "pump", "Pump", Parameters::unitRange, "", false },
+    { "pumpRate", "Pump Rate", { 0.0f, 3.0f, 1.0f }, "", false, true },
+    { "air", "Air", { -12.0f, 12.0f, 0.0f }, "dB", false },
+    { "width", "Width", { 0.0f, 1.6f, 1.0f }, "", false },
 } };
+
+inline std::array<std::atomic<float>*, parameterDescriptions.size()> parameterList (Parameters& p) noexcept
+{
+    return { &p.volume, &p.tone, &p.attack, &p.release, &p.dynamics, &p.bendRange, &p.drive, &p.driveTone, &p.lofi, &p.lofiGrit, &p.tape, &p.tapeAge,
+             &p.chorus, &p.chorusRate, &p.echo, &p.echoTime, &p.echoRepeats, &p.space, &p.spaceLength, &p.pump, &p.pumpRate, &p.air, &p.width };
+}
 
 inline std::atomic<float>* parameterById (Parameters& p, std::string_view id) noexcept
 {
-    if (id == "volume") return &p.volume;
-    if (id == "tone") return &p.tone;
-    if (id == "attack") return &p.attack;
-    if (id == "release") return &p.release;
-    if (id == "dynamics") return &p.dynamics;
-    if (id == "bendRange") return &p.bendRange;
+    for (size_t i = 0; i < parameterDescriptions.size(); ++i)
+        if (id == parameterDescriptions[i].id)
+            return parameterList (p)[i];
     return nullptr;
 }
 
@@ -85,6 +129,8 @@ struct Program
     std::string name;
     Patch patch;
     const SampleSet* samples = nullptr;
+    float baseAttack = 0.0f;
+    float baseRelease = 0.0f;
 };
 
 class Engine
@@ -108,6 +154,8 @@ public:
     void silenceAll() noexcept;
     int activeVoices() const noexcept;
     bool isIdle() const noexcept { return idle; }
+    void setTransport (double bpm, double beat, bool rolling) noexcept { effects.setTransport (bpm, beat, rolling); }
+    float pumpGain() const noexcept { return effects.pumpGain(); }
     void setEffectsBypassed (bool bypassed) noexcept { effectsBypassed = bypassed; }
 
     Parameters parameters;
@@ -151,6 +199,13 @@ private:
         Envelope airEnvelope;
         Envelope padEnvelope;
         Envelope shimmerEnvelope;
+        Envelope fmEnvelope;
+        FmStack fm;
+        StateVariableFilter clickFilter;
+        float clickLevel = 0.0f;
+        float clickDecay = 0.0f;
+        std::array<StateVariableFilter, 6> formant;
+        Drift vowelDrift;
         PartialBank<strikePartials> strike;
         PartialBank<haloPartials> halo;
         StateVariableFilter feltLeft;
@@ -191,7 +246,8 @@ private:
 
         bool isActive() const noexcept
         {
-            return envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive() || padEnvelope.isActive() || shimmerEnvelope.isActive();
+            return envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive() || padEnvelope.isActive() || shimmerEnvelope.isActive()
+                   || fmEnvelope.isActive();
         }
         bool isReleasing() const noexcept
         {
@@ -219,6 +275,10 @@ private:
     void resetEnvelopes (Voice& v) noexcept;
     void moveVoice (Voice& v, int numSamples) noexcept;
     void configureMaster (const Patch& patch) noexcept;
+    void followSpace (int numSamples, bool immediately) noexcept;
+    EffectSettings effectSettings() const noexcept;
+    double attackScale() const noexcept;
+    double releaseScale() const noexcept;
     Voice* findSlot() noexcept;
     void render (float* left, float* right, int start, int numSamples) noexcept;
     void renderVoice (Voice& v, float* left, float* right, int numSamples) noexcept;
@@ -232,6 +292,8 @@ private:
     bool switchingProgram = false;
 
     Reverb reverb;
+    EffectsRack effects;
+    Patch::ReverbSettings liveSpace;
     Degrade degrade;
     Amp amp;
     bool degradeOn = false;
@@ -257,6 +319,10 @@ private:
     bool pedalDown = false;
     uint64_t orderCounter = 0;
     uint32_t noiseSeed = 0x12345u;
+    float limiterLevel = 0.0f;
+    int limiterHold = 0;
+    int limiterHoldSamples = 0;
+    float limiterRelease = 0.999f;
     float smoothedGain = 0.0f;
     float smoothedCutoff = 20000.0f;
     float toneMix = 0.0f;

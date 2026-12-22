@@ -1,0 +1,79 @@
+{
+ "name": "Broken Music Box",
+ "category": "Bells",
+ "description": "Tiny, wobbling, a little haunted",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "tape": 0.72,
+  "tapeAge": 0.45,
+  "lofi": 0.2,
+  "lofiGrit": 0.5,
+  "space": 0.28,
+  "spaceLength": 2.6,
+  "width": 0.8
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 3,
+   "width": 0.4,
+   "click": 0.55
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 2,
+   "modRatio": 5.19,
+   "index": 0.9,
+   "indexDecay": 0.35,
+   "indexSustain": 0.08,
+   "decay": 1.9
+  },
+  "fm2": {
+   "level": 0.5,
+   "ratio": 6.27,
+   "modRatio": 1,
+   "index": 0.3,
+   "indexDecay": 0.1,
+   "indexSustain": 0,
+   "decay": 0.8
+  },
+  "fm3": {
+   "level": 0.28,
+   "ratio": 4,
+   "modRatio": 2.93,
+   "index": 0.8,
+   "indexDecay": 0.25,
+   "indexSustain": 0.1,
+   "decay": 1.1
+  },
+  "eq": {
+   "highpassHz": 300,
+   "lowShelfHz": 250,
+   "lowShelfDb": -4,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 2,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 2.6,
+   "predelayMs": 25,
+   "dampingHz": 7000,
+   "size": 1,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -0.9
+  }
+ }
+}

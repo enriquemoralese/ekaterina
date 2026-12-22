@@ -1,0 +1,59 @@
+{
+ "name": "Slow Strings",
+ "category": "Pads",
+ "description": "Ensemble strings that lean in slowly",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "chorus": 0.7,
+  "chorusRate": 0.45,
+  "space": 0.4,
+  "spaceLength": 4.5
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "pad": {
+   "gainDb": -13,
+   "attack": 0.9,
+   "release": 2.2,
+   "shape": 0,
+   "cutoffHz": 3600,
+   "q": 0.6,
+   "detuneCents": 24,
+   "driftCents": 7,
+   "motion": 0.25,
+   "motionSeconds": 8,
+   "width": 0.9,
+   "sub": 0,
+   "octave": 0.8
+  },
+  "eq": {
+   "highpassHz": 150,
+   "lowShelfHz": 250,
+   "lowShelfDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": 1,
+   "presenceHz": 3000,
+   "presenceDb": 1.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.4,
+   "decay": 4.5,
+   "predelayMs": 25,
+   "dampingHz": 7000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": 2.3
+  }
+ }
+}

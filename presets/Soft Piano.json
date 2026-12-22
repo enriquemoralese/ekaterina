@@ -1,5 +1,7 @@
 {
  "name": "Soft Piano",
+ "category": "Keys",
+ "description": "Intimate felt piano with a quiet halo",
  "samples": "accurate_ms/map.json",
  "parameters": {},
  "patch": {

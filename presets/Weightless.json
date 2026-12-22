@@ -1,0 +1,74 @@
+{
+ "name": "Weightless",
+ "category": "Pads",
+ "description": "Only shimmer and halo, no floor",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "space": 0.7,
+  "spaceLength": 12,
+  "chorus": 0.3,
+  "chorusRate": 0.2,
+  "air": 3,
+  "echo": 0.2,
+  "echoTime": 6,
+  "echoRepeats": 0.6
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "shimmer": {
+   "gainDb": -2,
+   "attack": 1.8,
+   "sustain": 0,
+   "release": 8,
+   "brightness": 0.7,
+   "motion": 1,
+   "motionSeconds": 5,
+   "width": 1
+  },
+  "halo": {
+   "gainDb": -10,
+   "attack": 1.8,
+   "sustain": 60,
+   "release": 8,
+   "detuneCents": 8,
+   "brightness": 0.3,
+   "width": 1,
+   "harmonics": 3
+  },
+  "air": {
+   "gainDb": -22,
+   "attack": 1.5,
+   "decay": 20,
+   "q": 9
+  },
+  "eq": {
+   "highpassHz": 220,
+   "lowShelfHz": 250,
+   "lowShelfDb": -5,
+   "highShelfHz": 6000,
+   "highShelfDb": 2,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.7,
+   "decay": 12,
+   "predelayMs": 25,
+   "dampingHz": 10000,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 350
+  },
+  "master": {
+   "gainDb": -5.6
+  }
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "name": "Lost Signal",
+ "category": "Bells",
+ "description": "Crushed digital bell from a dead channel",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "lofi": 0.62,
+  "lofiGrit": 1,
+  "echo": 0.42,
+  "echoTime": 6,
+  "echoRepeats": 0.6,
+  "tape": 0.4,
+  "tapeAge": 0.3,
+  "space": 0.4,
+  "spaceLength": 5,
+  "drive": 0.3
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 5,
+   "width": 0.9,
+   "click": 0.08
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.41,
+   "index": 2.4,
+   "indexDecay": 1.0,
+   "indexSustain": 0.35,
+   "decay": 3.5
+  },
+  "fm2": {
+   "level": 0.5,
+   "ratio": 3,
+   "modRatio": 3.73,
+   "index": 1.6,
+   "indexDecay": 0.8,
+   "indexSustain": 0.25,
+   "decay": 2.4
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 2,
+   "modRatio": 9.2,
+   "index": 1.1,
+   "indexDecay": 0.3,
+   "indexSustain": 0.1,
+   "decay": 1.2
+  },
+  "eq": {
+   "highpassHz": 200,
+   "lowShelfHz": 250,
+   "lowShelfDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.4,
+   "decay": 5,
+   "predelayMs": 25,
+   "dampingHz": 6000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": 0.4
+  }
+ }
+}

@@ -1,6 +1,7 @@
 #include "Processor.h"
 
 #include "Editor.h"
+#include "UserSounds.h"
 
 namespace
 {
@@ -42,12 +43,27 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
         return juce::String (value, 2) + " s";
     if (id == "dynamics")
         return juce::String (juce::roundToInt (value * 100.0f)) + " %";
-    return juce::String (juce::roundToInt (value)) + " st";
+    if (id == "bendRange")
+        return juce::String (juce::roundToInt (value)) + " st";
+    if (id == "echoTime")
+        return juce::StringArray { "1/16", "1/8 T", "1/8", "1/4 T", "1/8 D", "1/4", "1/4 D", "1/2" }[juce::roundToInt (value)];
+    if (id == "pumpRate")
+        return juce::StringArray { "1/8", "1/4", "1/2", "1 bar" }[juce::roundToInt (value)];
+    if (id == "spaceLength")
+        return juce::String (value, 1) + " s";
+    if (id == "air")
+        return (value > 0.05f ? "+" : "") + juce::String (value, 1) + " dB";
+    return juce::String (juce::roundToInt (value * 100.0f)) + " %";
+}
+
+bool isOriginal (const juce::String& id)
+{
+    return juce::StringArray { "volume", "tone", "attack", "release", "dynamics", "bendRange" }.contains (id);
 }
 
 juce::NormalisableRange<float> rangeOf (const ekaterina::ParameterDescription& d)
 {
-    juce::NormalisableRange<float> range (d.range.minimum, d.range.maximum, juce::String (d.id) == "bendRange" ? 1.0f : 0.0f);
+    juce::NormalisableRange<float> range (d.range.minimum, d.range.maximum, d.stepped ? 1.0f : 0.0f);
     if (d.logarithmic)
         range.setSkewForCentre (std::sqrt (d.range.minimum * d.range.maximum));
     return range;
@@ -58,7 +74,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     for (const auto& d : ekaterina::parameterDescriptions)
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { d.id, 1 },
+            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : 2 },
             d.name,
             rangeOf (d),
             d.range.defaultValue,
@@ -80,11 +96,24 @@ public:
         while (! threadShouldExit())
         {
             juce::String name;
+            juce::File incoming;
             int serial = 0;
             {
                 const juce::ScopedLock lock (owner.messageLock);
+                std::swap (incoming, owner.importRequest);
                 name = owner.requestedName;
                 serial = owner.requestSerial;
+            }
+            if (incoming != juce::File())
+            {
+                const auto result = usersounds::import (incoming);
+                {
+                    const juce::ScopedLock lock (owner.messageLock);
+                    owner.importedName = result.name;
+                    owner.noticeText = result.error;
+                    owner.noticeTime = juce::Time::getMillisecondCounter();
+                }
+                owner.triggerAsyncUpdate();
             }
             if (serial != done)
             {
@@ -100,8 +129,10 @@ private:
     void load (const juce::String& name, int serial)
     {
         const auto data = ekaterina::installedDataFolder();
-        const auto preset = data.getChildFile ("Presets").getChildFile (name + ".json");
-        auto loaded = ekaterina::loadPreset (preset, data.getChildFile ("Samples"), ekaterina::SampleFormat::int16,
+        const auto shipped = data.getChildFile ("Presets").getChildFile (name + ".json");
+        const auto mine = usersounds::folder().getChildFile (name + ".json");
+        const bool isMine = ! shipped.existsAsFile() && mine.existsAsFile();
+        auto loaded = ekaterina::loadPreset (isMine ? mine : shipped, isMine ? usersounds::folder() : data.getChildFile ("Samples"), ekaterina::SampleFormat::int16,
                                              [this] { return threadShouldExit(); });
         if (threadShouldExit())
             return;
@@ -123,11 +154,8 @@ Processor::Processor()
     for (size_t i = 0; i < ekaterina::parameterDescriptions.size(); ++i)
         rawValues[i] = parameters.getRawParameterValue (ekaterina::parameterDescriptions[i].id);
     events.reserve (size_t (eventCapacity + reservedForReleases));
-    for (const auto& file : ekaterina::installedDataFolder().getChildFile ("Presets").findChildFiles (juce::File::findFiles, false, "*.json"))
-        presetNames.add (file.getFileNameWithoutExtension());
-    presetNames.sortNatural();
-    if (! presetNames.contains (defaultPreset))
-        presetNames.insert (0, defaultPreset);
+    scanPresets();
+    hostPrograms = int (std::count_if (presets.begin(), presets.end(), [] (const Preset& p) { return p.category != "Mine"; }));
     keyboardState.addListener (this);
     loaderThread = std::make_unique<LoaderThread> (*this);
     loaderThread->startThread();
@@ -138,6 +166,77 @@ Processor::~Processor()
     cancelPendingUpdate();
     keyboardState.removeListener (this);
     loaderThread->stopThread (5000);
+}
+
+void Processor::scanPresets()
+{
+    const juce::StringArray order { "Keys", "Pads", "Bells", "Mine" };
+    const juce::StringArray first { "Soft Piano", "Ambient Piano", "Warm Pad", "Glass Pad" };
+    std::vector<Preset> found;
+    for (const auto& folder : { ekaterina::installedDataFolder().getChildFile ("Presets"), usersounds::folder() })
+        for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "*.json"))
+        {
+            const auto json = juce::JSON::parse (file.loadFileAsString());
+            const auto category = json["category"].toString();
+            const auto name = file.getFileNameWithoutExtension();
+            if (std::none_of (found.begin(), found.end(), [&name] (const Preset& p) { return p.name == name; }))
+                found.push_back ({ name, order.contains (category) ? category : juce::String ("Mine"), json["description"].toString() });
+        }
+    const auto rank = [&] (const Preset& p) { return order.indexOf (p.category) * 100 + (first.contains (p.name) ? first.indexOf (p.name) : 50); };
+    std::sort (found.begin(), found.end(), [&rank] (const Preset& a, const Preset& b)
+               { return rank (a) != rank (b) ? rank (a) < rank (b) : a.name.compareNatural (b.name) < 0; });
+    if (found.empty())
+        found.push_back ({ defaultPreset, "Keys", {} });
+    presets = std::move (found);
+    ++listVersion;
+}
+
+const Processor::Preset* Processor::find (const juce::String& name) const
+{
+    for (const auto& p : presets)
+        if (p.name == name)
+            return &p;
+    return nullptr;
+}
+
+void Processor::choosePreset (const juce::String& name)
+{
+    if (find (name) != nullptr && name != currentChoice())
+        requestPreset (name, true);
+}
+
+void Processor::stepPreset (int direction)
+{
+    const int count = int (presets.size());
+    const auto* active = activePreset();
+    const int index = active != nullptr ? int (active - presets.data()) : 0;
+    choosePreset (presets[size_t ((index + direction + count) % count)].name);
+}
+
+void Processor::importSound (const juce::File& file)
+{
+    {
+        const juce::ScopedLock lock (messageLock);
+        importRequest = file;
+        noticeText = "Reading " + file.getFileName();
+        noticeTime = juce::Time::getMillisecondCounter();
+    }
+    loaderThread->notify();
+}
+
+void Processor::shiftRoot (const juce::String& name, int semitones)
+{
+    const auto* preset = find (name);
+    if (preset != nullptr && preset->category == "Mine" && usersounds::setRootNote (name, usersounds::rootNote (name) + semitones))
+        requestPreset (name, false);
+}
+
+juce::String Processor::notice() const
+{
+    const juce::ScopedLock lock (messageLock);
+    if (loadMessage.startsWith ("Error"))
+        return loadMessage;
+    return juce::Time::getMillisecondCounter() - noticeTime < 6000 ? noticeText : juce::String();
 }
 
 void Processor::requestPreset (const juce::String& name, bool applyParameters)
@@ -168,6 +267,11 @@ void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::Stri
         {
             parametersToApply = loaded.parameters;
             parametersWaiting = true;
+            missingParameters.clear();
+        }
+        else if (! missingParameters.isEmpty())
+        {
+            parametersToApply = loaded.parameters;
         }
         retired.push_back (std::move (current));
         current.program = std::move (loaded.program);
@@ -194,16 +298,29 @@ void Processor::handleAsyncUpdate()
 {
     std::vector<std::pair<juce::String, float>> values;
     bool apply = false;
+    juce::String added;
+    juce::StringArray missing;
     {
         const juce::ScopedLock lock (messageLock);
         values.swap (parametersToApply);
         apply = parametersWaiting;
+        added = std::exchange (importedName, {});
+        if (! values.empty())
+            missing = std::exchange (missingParameters, {});
         parametersWaiting = false;
     }
-    if (apply)
+    if (added.isNotEmpty())
+    {
+        scanPresets();
+        choosePreset (added);
+        return;
+    }
+    if (apply || ! missing.isEmpty())
     {
         for (const auto& d : ekaterina::parameterDescriptions)
         {
+            if (! apply && ! missing.contains (d.id))
+                continue;
             float value = d.range.defaultValue;
             for (const auto& [id, v] : values)
                 if (id == d.id)
@@ -223,20 +340,22 @@ juce::String Processor::currentChoice() const
 
 int Processor::getCurrentProgram()
 {
-    const auto index = presetNames.indexOf (currentChoice());
-    return std::max (0, index);
+    const auto choice = currentChoice();
+    for (size_t i = 0; i < size_t (hostPrograms) && i < presets.size(); ++i)
+        if (presets[i].name == choice)
+            return int (i);
+    return 0;
 }
 
 void Processor::setCurrentProgram (int index)
 {
-    if (index < 0 || index >= presetNames.size() || presetNames[index] == currentChoice())
-        return;
-    requestPreset (presetNames[index], true);
+    if (index >= 0 && index < hostPrograms && index != getCurrentProgram())
+        choosePreset (presets[size_t (index)].name);
 }
 
 const juce::String Processor::getProgramName (int index)
 {
-    return index >= 0 && index < presetNames.size() ? presetNames[index] : presetName();
+    return index >= 0 && index < hostPrograms ? presets[size_t (index)].name : presetName();
 }
 
 juce::String Processor::loadStatus() const
@@ -280,13 +399,43 @@ void Processor::handleNoteOff (juce::MidiKeyboardState*, int, int note, float)
     pushKeyboardEvent (0x80, uint8_t (note), 0);
 }
 
+void Processor::followTransport()
+{
+    auto* head = getPlayHead();
+    const auto position = head != nullptr ? head->getPosition() : juce::Optional<juce::AudioPlayHead::PositionInfo>();
+    if (! position.hasValue())
+        return;
+    const auto beat = position->getPpqPosition();
+    engine.setTransport (position->getBpm().orFallback (140.0), beat.orFallback (0.0), position->getIsPlaying() && beat.hasValue());
+}
+
+void Processor::trackNotes() noexcept
+{
+    for (const auto& e : events)
+    {
+        const int type = e.status & 0xF0;
+        const auto note = size_t (e.data1 & 127);
+        if (type == 0x90 && e.data2 > 0)
+        {
+            noteLevels[note].store (e.data2, std::memory_order_relaxed);
+            hits[note].fetch_add (1, std::memory_order_relaxed);
+        }
+        else if (type == 0x80 || type == 0x90)
+            noteLevels[note].store (0, std::memory_order_relaxed);
+        else if (type == 0xB0 && (e.data1 == 120 || e.data1 == 123))
+            for (auto& level : noteLevels)
+                level.store (0, std::memory_order_relaxed);
+    }
+}
+
 void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    const auto targets = ekaterina::parameterList (engine.parameters);
+    followTransport();
 
     for (size_t i = 0; i < ekaterina::parameterDescriptions.size(); ++i)
-        ekaterina::parameterById (engine.parameters, ekaterina::parameterDescriptions[i].id)
-            ->store (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load (std::memory_order_relaxed)), std::memory_order_relaxed);
+        targets[i]->store (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load (std::memory_order_relaxed)), std::memory_order_relaxed);
 
     events.clear();
     const auto read = keyboardFifo.read (keyboardFifo.getNumReady());
@@ -309,6 +458,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         e.data2 = metadata.numBytes > 2 ? metadata.data[2] : 0;
         events.push_back (e);
     }
+    trackNotes();
     const int n = buffer.getNumSamples();
     if (buffer.getNumChannels() >= 2)
     {
@@ -335,6 +485,9 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
         }
     }
     midi.clear();
+    pumpNow.store (engine.pumpGain(), std::memory_order_relaxed);
+    if (n > 0)
+        peak.store (std::max (peak.load (std::memory_order_relaxed), buffer.getMagnitude (0, n)), std::memory_order_relaxed);
 }
 
 juce::AudioProcessorEditor* Processor::createEditor()
@@ -370,7 +523,11 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         requestedApplyParameters = false;
         parametersWaiting = false;
         parametersToApply.clear();
-        needsLoading = isPlainPresetName (preset) && preset != requestedName;
+        missingParameters.clear();
+        for (const auto& d : ekaterina::parameterDescriptions)
+            if (! restored.getChildWithProperty ("id", juce::String (d.id)).isValid())
+                missingParameters.add (d.id);
+        needsLoading = isPlainPresetName (preset) && (preset != requestedName || ! missingParameters.isEmpty());
     }
     parameters.replaceState (restored);
     if (needsLoading)

@@ -1,0 +1,80 @@
+{
+ "name": "Velvet Rhodes",
+ "category": "Keys",
+ "description": "Round electric piano, slow stereo sway",
+ "parameters": {
+  "release": 0.35,
+  "dynamics": 0.5,
+  "chorus": 0.18,
+  "chorusRate": 0.3,
+  "drive": 0.16,
+  "driveTone": 0.45,
+  "space": 0.2,
+  "spaceLength": 2.8,
+  "tone": 7500
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "release": 0.35,
+   "touch": 0.85,
+   "detuneCents": 3,
+   "width": 0.35,
+   "tremolo": 0.4,
+   "tremoloHz": 4.2,
+   "click": 0.12
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 1,
+   "index": 1.15,
+   "indexDecay": 1.8,
+   "indexSustain": 0.22,
+   "decay": 9
+  },
+  "fm2": {
+   "level": 0.22,
+   "ratio": 1,
+   "modRatio": 14,
+   "index": 0.5,
+   "indexDecay": 0.25,
+   "indexSustain": 0,
+   "decay": 1.1
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 2,
+   "modRatio": 1,
+   "index": 0.35,
+   "indexDecay": 1.2,
+   "indexSustain": 0.1,
+   "decay": 5
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 250,
+   "lowShelfDb": 2,
+   "highShelfHz": 6000,
+   "highShelfDb": -2,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.2,
+   "decay": 2.8,
+   "predelayMs": 25,
+   "dampingHz": 5000,
+   "size": 1.1,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -3.7
+  }
+ }
+}

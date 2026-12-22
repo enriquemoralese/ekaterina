@@ -1,0 +1,75 @@
+{
+ "name": "Bronze Temple",
+ "category": "Bells",
+ "description": "Struck bronze with slow beating overtones",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "space": 0.42,
+  "spaceLength": 6,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.9,
+   "detuneCents": 18,
+   "width": 0.7,
+   "click": 0.15
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 1.52,
+   "index": 2.9,
+   "indexDecay": 3,
+   "indexSustain": 0.4,
+   "decay": 8
+  },
+  "fm2": {
+   "level": 0.55,
+   "ratio": 2.76,
+   "modRatio": 1.07,
+   "index": 1.6,
+   "indexDecay": 2.2,
+   "indexSustain": 0.35,
+   "decay": 5
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 4.1,
+   "modRatio": 2.3,
+   "index": 1.2,
+   "indexDecay": 0.9,
+   "indexSustain": 0.2,
+   "decay": 2.5
+  },
+  "eq": {
+   "highpassHz": 120,
+   "lowShelfHz": 250,
+   "lowShelfDb": -1,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.42,
+   "decay": 6,
+   "predelayMs": 25,
+   "dampingHz": 6000,
+   "size": 1.7,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -3.8
+  }
+ }
+}

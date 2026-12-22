@@ -1,0 +1,78 @@
+{
+ "name": "Crystal EP",
+ "category": "Keys",
+ "description": "Glassy eighties electric piano, wide and clean",
+ "parameters": {
+  "release": 0.5,
+  "dynamics": 0.5,
+  "chorus": 0.55,
+  "chorusRate": 0.35,
+  "space": 0.32,
+  "spaceLength": 4,
+  "air": 2,
+  "echo": 0.12,
+  "echoTime": 5
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "release": 0.6,
+   "touch": 0.75,
+   "detuneCents": 8,
+   "width": 0.75,
+   "click": 0.05
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 1,
+   "index": 0.7,
+   "indexDecay": 2.5,
+   "indexSustain": 0.3,
+   "decay": 10
+  },
+  "fm2": {
+   "level": 0.42,
+   "ratio": 1,
+   "modRatio": 14,
+   "index": 0.95,
+   "indexDecay": 0.9,
+   "indexSustain": 0.06,
+   "decay": 4.5
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 3,
+   "modRatio": 1,
+   "index": 0.5,
+   "indexDecay": 1.2,
+   "indexSustain": 0,
+   "decay": 3.5
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 250,
+   "lowShelfDb": -1,
+   "highShelfHz": 6000,
+   "highShelfDb": 2,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 4,
+   "predelayMs": 25,
+   "dampingHz": 9000,
+   "size": 1.5,
+   "modulation": 1.0,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -2.3
+  }
+ }
+}
