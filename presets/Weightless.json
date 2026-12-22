@@ -13,7 +13,8 @@
   "air": 3,
   "echo": 0.2,
   "echoTime": 6,
-  "echoRepeats": 0.6
+  "echoRepeats": 0.6,
+  "studioSource": 4
  },
  "patch": {
   "sample": {

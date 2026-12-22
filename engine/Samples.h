@@ -31,6 +31,9 @@ struct SampleZone
     int sideDecimation = 0;
     float sideScale = 0.0f;
     double inharmonicity = 0.0;
+    int take = -1;
+    int64_t loopStart = 0;
+    int64_t loopEnd = 0;
     std::vector<int16_t> pcm16[2];
     std::vector<float> pcm32[2];
 
@@ -64,6 +67,10 @@ struct SampleSet
 {
     std::string name;
     std::vector<SampleZone> zones;
+    double attack = 0.0;
+    double release = 0.0;
+    float gain = 1.0f;
+    float spread = 0.0f;
 
     std::size_t bytes() const noexcept
     {

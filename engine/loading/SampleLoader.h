@@ -26,22 +26,44 @@ struct PresetData
 {
     juce::String name;
     juce::String samplesPath;
+    juce::String partner;
+    juce::String spaceFile;
+    float baseAttack = -1.0f;
+    float baseRelease = -1.0f;
     Patch patch;
     std::vector<std::pair<juce::String, float>> parameters;
 };
 
 bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error);
 
+struct StudioInstrument
+{
+    const char* name;
+    const char* folder;
+};
+
+inline constexpr std::array<StudioInstrument, 5> studioInstruments { { { "Tine", "studio_tine" }, { "Reed", "studio_reed" }, { "Pipe", "studio_pipe" },
+                                                                       { "Strings", "studio_strings" }, { "Voices", "studio_voices" } } };
+inline constexpr int noStudio = -1;
+inline constexpr int studioFromPreset = -2;
+
 struct LoadedProgram
 {
     std::unique_ptr<Program> program;
     std::shared_ptr<const SampleSet> samples;
+    std::shared_ptr<const SampleSet> studio;
+    int studioSource = noStudio;
+    juce::String partner;
+    juce::String spaceFile;
     std::vector<std::pair<juce::String, float>> parameters;
     juce::String error;
 };
 
 LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format,
-                          const std::function<bool()>& shouldCancel = {});
+                          const std::function<bool()>& shouldCancel = {}, const juce::File& studioFolder = {}, int studioSource = noStudio);
+
+/** An impulse response at the wanted rate, reshaped to a decay time and levelled. Zero seconds keeps its own decay. */
+std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds);
 
 juce::File installedDataFolder();
 }

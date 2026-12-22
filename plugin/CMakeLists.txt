@@ -15,7 +15,7 @@ juce_add_plugin(Ekaterina
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     MICROPHONE_PERMISSION_ENABLED FALSE)
 
-target_sources(Ekaterina PRIVATE Processor.cpp Editor.cpp Eclipse.cpp Widgets.cpp UserSounds.cpp)
+target_sources(Ekaterina PRIVATE Processor.cpp Editor.cpp Eclipse.cpp Widgets.cpp Pages.cpp UserSounds.cpp)
 target_compile_definitions(Ekaterina PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0

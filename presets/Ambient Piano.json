@@ -4,7 +4,8 @@
  "description": "Clear piano blooming into a long halo",
  "samples": "accurate_ms/map.json",
  "parameters": {
-  "release": 1.5
+  "release": 1.5,
+  "studioSource": 4
  },
  "patch": {
   "felt": {

@@ -13,7 +13,8 @@
   "space": 0.16,
   "spaceLength": 1.6,
   "air": -4,
-  "width": 0.7
+  "width": 0.7,
+  "studioSource": 0
  },
  "patch": {
   "felt": {

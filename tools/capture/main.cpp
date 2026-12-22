@@ -62,14 +62,38 @@ int main (int argc, char* argv[])
             processor.processBlock (quiet, none);
             juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
         } while ((processor.presetName() != name || ! processor.loadStatus().startsWith ("Ready")) && juce::Time::getMillisecondCounter() < limit);
-        editor.showEffects (false);
+        editor.show (Editor::View::play);
         run (processor, editor, 60, {});
         bool saved = save (editor, folder.getChildFile (name + " idle.png"));
         run (processor, editor, 26, { 53, 60, 64, 67, 79 });
         saved = save (editor, folder.getChildFile (name + " play.png")) && saved;
-        editor.showEffects (true);
+        editor.show (Editor::View::effects);
         run (processor, editor, 20, {});
         saved = save (editor, folder.getChildFile (name + " effects.png")) && saved;
+        if (name == names[0])
+        {
+            for (const auto& [id, value] : std::initializer_list<std::pair<const char*, float>> { { "filterMode", 1.0f }, { "filterCutoff", 1400.0f }, { "filterReso", 0.45f }, { "studio", 0.4f }, { "studioSource", 3.0f }, { "lfo2Shape", 5.0f } })
+                processor.setKnob (id, value);
+            processor.addRoute (ekaterina::Source::lfo1, 21);
+            processor.addRoute (ekaterina::Source::env1, 5);
+            processor.choosePartner ("Ooh Choir");
+            processor.setKnob ("mod5Amount", -0.4f);
+            for (const auto& [view, title] : std::initializer_list<std::pair<Editor::View, const char*>> { { Editor::View::sound, " sound.png" }, { Editor::View::motion, " motion.png" } })
+            {
+                editor.show (view);
+                run (processor, editor, 70, { 53, 60, 64 });
+                saved = save (editor, folder.getChildFile (name + title)) && saved;
+            }
+            editor.search ("dark");
+            editor.show (Editor::View::play);
+            run (processor, editor, 20, {});
+            saved = save (editor, folder.getChildFile (name + " routed.png")) && saved;
+            editor.search ({});
+            editor.askForName();
+            saved = save (editor, folder.getChildFile (name + " save.png")) && saved;
+            editor.closeNameBox();
+            editor.show (Editor::View::play);
+        }
         juce::AudioBuffer<float> buffer (2, 800);
         juce::MidiBuffer off;
         off.addEvent (juce::MidiMessage::allNotesOff (1), 0);
@@ -78,7 +102,7 @@ int main (int argc, char* argv[])
             return 1;
         std::cout << name << ": " << processor.loadStatus() << std::endl;
     }
-    editor.showEffects (false);
+    editor.show (Editor::View::play);
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < 120; ++i)
         editor.tick (1.0f / 60.0f);

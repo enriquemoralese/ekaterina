@@ -110,8 +110,34 @@ juce::String loadZone (const juce::File& map, const juce::var& z, SampleFormat f
     target.highVelocity = z["highVelocity"];
     target.centsCorrection = z.getProperty ("cents", 0.0);
     target.gain = std::pow (10.0f, float (gainDb) / 20.0f);
+    target.take = int (z.getProperty ("take", -1));
+    target.loopStart = juce::int64 (z.getProperty ("loopStart", 0));
+    target.loopEnd = juce::int64 (z.getProperty ("loopEnd", 0));
+    if (target.loopEnd != 0 && (target.loopStart < 0 || target.loopEnd <= target.loopStart || target.loopEnd >= target.length() - 1))
+        return "zone with a loop outside the sound: " + z["file"].toString();
     target.inharmonicity = std::clamp (double (z.getProperty ("inharmonicity", 0.0)), 0.0, 0.05);
     return {};
+}
+
+constexpr double spaceLevel = 0.4;
+
+/** Time to fall 60 dB, read from the energy still to come between -5 and -30 dB. */
+double decaySeconds (const juce::AudioBuffer<float>& impulse, double sampleRate)
+{
+    const int length = impulse.getNumSamples();
+    std::vector<double> remaining (size_t (length + 1), 0.0);
+    for (int i = length - 1; i >= 0; --i)
+    {
+        const double l = impulse.getSample (0, i);
+        const double r = impulse.getSample (1, i);
+        remaining[size_t (i)] = remaining[size_t (i + 1)] + l * l + r * r;
+    }
+    const auto below = [&] (double db)
+    {
+        const double limit = remaining[0] * std::pow (10.0, db / 10.0);
+        return double (std::lower_bound (remaining.begin(), remaining.end(), limit, std::greater<>()) - remaining.begin()) / sampleRate;
+    };
+    return std::clamp (2.4 * (below (-30.0) - below (-5.0)), 0.1, 20.0);
 }
 
 std::mutex cacheMutex;
@@ -155,6 +181,10 @@ SampleLoadResult loadSampleMap (const juce::File& map, SampleFormat format, cons
 
     auto set = std::make_shared<SampleSet>();
     set->name = root["name"].toString().toStdString();
+    set->attack = std::clamp (double (root.getProperty ("attack", 0.0)), 0.0, 10.0);
+    set->release = std::clamp (double (root.getProperty ("release", 0.0)), 0.0, 20.0);
+    set->spread = std::clamp (float (double (root.getProperty ("spread", 0.0))), 0.0f, 1.0f);
+    set->gain = std::pow (10.0f, std::clamp (float (double (root.getProperty ("levelDb", 0.0))), -40.0f, 40.0f) / 20.0f);
     set->zones.resize (static_cast<std::size_t> (zones->size()));
     std::vector<juce::String> errors (set->zones.size());
     std::atomic<int> next { 0 };
@@ -244,6 +274,15 @@ bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error
     }
     preset.name = json["name"].toString();
     preset.samplesPath = json["samples"].toString();
+    preset.partner = json["blend"].toString();
+    preset.spaceFile = json["spaceFile"].toString();
+    const auto base = [&json] (const char* key, const ParameterRange& range)
+    {
+        const double value = json[key];
+        return json[key].isVoid() || ! std::isfinite (value) ? -1.0f : juce::jlimit (range.minimum, range.maximum, float (value));
+    };
+    preset.baseAttack = base ("baseAttack", Parameters::attackRange);
+    preset.baseRelease = base ("baseRelease", Parameters::releaseRange);
 
     if (const auto* params = json["parameters"].getDynamicObject())
     {
@@ -305,7 +344,8 @@ bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error
     return true;
 }
 
-LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format, const std::function<bool()>& shouldCancel)
+LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format, const std::function<bool()>& shouldCancel,
+                          const juce::File& studioFolder, int studioSource)
 {
     LoadedProgram loaded;
     PresetData data;
@@ -333,6 +373,8 @@ LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& sample
     loaded.program->patch = data.patch;
     calibrateColor (loaded.program->patch);
     loaded.program->samples = loaded.samples.get();
+    loaded.partner = data.partner;
+    loaded.spaceFile = data.spaceFile;
     loaded.parameters = std::move (data.parameters);
     const auto valueOr = [&loaded] (const char* id, float fallback)
     {
@@ -341,14 +383,91 @@ LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& sample
                 return value;
         return fallback;
     };
+    const int source = studioSource == studioFromPreset && valueOr ("studio", 0.0f) > 0.0f ? int (std::lround (valueOr ("studioSource", 0.0f))) : studioSource;
+    if (source >= 0 && source < int (studioInstruments.size()))
+    {
+        auto model = acquireSharedSamples (studioFolder.getChildFile (studioInstruments[size_t (source)].folder).getChildFile ("map.json"), format, shouldCancel);
+        if (model.samples == nullptr)
+        {
+            loaded.program.reset();
+            loaded.error = model.error;
+            return loaded;
+        }
+        loaded.studio = model.samples;
+        loaded.program->studio = loaded.studio.get();
+        loaded.program->studioGain = std::pow (10.0f, -loaded.program->patch.master.gainDb / 20.0f);
+        loaded.studioSource = source;
+    }
     const auto& reverb = loaded.program->patch.reverb;
     const float space = valueOr ("space", reverb.mix);
     const float length = valueOr ("spaceLength", reverb.decay);
     std::erase_if (loaded.parameters, [] (const auto& p) { return p.first == "space" || p.first == "spaceLength"; });
     loaded.parameters.emplace_back ("space", space);
     loaded.parameters.emplace_back ("spaceLength", length);
-    loaded.program->baseAttack = valueOr ("attack", Parameters::attackRange.defaultValue);
-    loaded.program->baseRelease = valueOr ("release", Parameters::releaseRange.defaultValue);
+    loaded.program->baseAttack = data.baseAttack >= 0.0f ? data.baseAttack : valueOr ("attack", Parameters::attackRange.defaultValue);
+    loaded.program->baseRelease = data.baseRelease >= 0.0f ? data.baseRelease : valueOr ("release", Parameters::releaseRange.defaultValue);
     return loaded;
+}
+
+std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    if (reader == nullptr || reader->lengthInSamples < 32 || reader->sampleRate < 8000.0 || reader->numChannels < 1)
+        return nullptr;
+    const int length = int (std::min<juce::int64> (reader->lengthInSamples, juce::int64 (12.0 * reader->sampleRate)));
+    juce::AudioBuffer<float> source (2, length);
+    if (! reader->read (&source, 0, length, 0, true, true))
+        return nullptr;
+
+    const double ratio = reader->sampleRate / sampleRate;
+    const int wanted = int (length / ratio);
+    juce::AudioBuffer<float> impulse (2, wanted);
+    impulse.clear();
+    if (std::abs (ratio - 1.0) < 1.0e-9)
+        for (int c = 0; c < 2; ++c)
+            impulse.copyFrom (c, 0, source, c, 0, wanted);
+    else
+    {
+        const double band = std::min (1.0, 1.0 / ratio) * 0.95;
+        constexpr int reach = 24;
+        for (int c = 0; c < 2; ++c)
+        {
+            const auto* in = source.getReadPointer (c);
+            auto* out = impulse.getWritePointer (c);
+            for (int i = 0; i < wanted; ++i)
+            {
+                const double at = i * ratio;
+                const int centre = int (at);
+                double sum = 0.0;
+                for (int k = std::max (0, centre - reach + 1); k <= std::min (length - 1, centre + reach); ++k)
+                {
+                    const double x = at - k;
+                    const double window = 0.5 + 0.5 * std::cos (M_PI * x / (reach + 1.0));
+                    sum += in[k] * window * (std::abs (x) < 1.0e-9 ? band : std::sin (M_PI * band * x) / (M_PI * x));
+                }
+                out[i] = float (sum);
+            }
+        }
+    }
+
+    const double natural = decaySeconds (impulse, sampleRate);
+    const double rate = seconds > 0.0 ? std::log (1000.0) * (1.0 / natural - 1.0 / std::clamp (seconds, 0.2, 2.0 * natural)) : 0.0;
+    double energy = 0.0;
+    for (int c = 0; c < 2; ++c)
+    {
+        auto* x = impulse.getWritePointer (c);
+        for (int i = 0; i < wanted; ++i)
+        {
+            const double closing = std::min (1.0, double (wanted - i) / (0.05 * sampleRate));
+            x[i] *= float (std::exp (rate * i / sampleRate) * closing);
+            energy += double (x[i]) * double (x[i]);
+        }
+    }
+    if (! (energy > 1.0e-12) || ! std::isfinite (energy))
+        return nullptr;
+    impulse.applyGain (float (spaceLevel / std::sqrt (0.5 * energy)));
+    return std::make_unique<SpaceKernel> (impulse.getReadPointer (0), impulse.getReadPointer (1), wanted);
 }
 }

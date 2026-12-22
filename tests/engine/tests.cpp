@@ -1124,8 +1124,268 @@ void testChoirHasFormants()
     check (ratio (1.0f) > 3.0 * ratio (0.0f), "the vowel control moves the choir's formants");
 }
 
+void setRoute (Parameters& p, int slot, Source source, size_t target, float amount)
+{
+    p.extra[size_t (Extra::routes) + size_t (3 * slot)] = float (int (source));
+    p.extra[size_t (Extra::routes) + size_t (3 * slot + 1)] = float (target);
+    p.extra[size_t (Extra::routes) + size_t (3 * slot + 2)] = amount;
+}
+
+void setExtra (Parameters& p, Extra e, float value) { p.extra[size_t (e)] = value; }
+
+Patch purePatch()
+{
+    Patch patch;
+    patch.sample.enabled = 0.0f;
+    patch.fm.gainDb = -6.0f;
+    patch.fm.detuneCents = 0.0f;
+    patch.fm1.level = 1.0f;
+    patch.fm1.decay = 0.0f;
+    return patch;
+}
+
+void testGlideAndMono()
+{
+    Rig rig (purePatch());
+    setExtra (rig.engine.parameters, Extra::glide, 0.4f);
+    setExtra (rig.engine.parameters, Extra::voiceMode, 1.0f);
+    const auto t = play (rig.engine, 48000 * 3, { { 0, 0x90, 57, 100 }, { 48000, 0x90, 69, 100 }, { 96000, 0x80, 69, 0 } });
+    const double middle = measuredFrequency (t.left, 48000.0, 48000 + 8600, 48000 + 10600);
+    check (middle > 290.0 && middle < 335.0, "glide passes through the notes in between: " + std::to_string (middle) + " Hz");
+    check (std::abs (cents (measuredFrequency (t.left, 48000.0, 48000 + 28000, 48000 + 46000), 440.0)) < 3.0, "glide lands on the played note");
+    check (std::abs (cents (measuredFrequency (t.left, 48000.0, 96000 + 28000, 96000 + 46000), 220.0)) < 3.0, "mono mode returns to the note still held");
+    check (rig.engine.activeVoices() == 1, "mono mode keeps one voice");
+}
+
+void testMpeBendsOneNote()
+{
+    Rig rig (purePatch());
+    setExtra (rig.engine.parameters, Extra::mpe, 1.0f);
+    const int up = 8192 + int (std::lround (8192.0 * 12.0 / 48.0));
+    const auto t = play (rig.engine, 48000, { { 0, 0x91, 57, 100 }, { 0, 0x92, 64, 100 }, { 4800, 0xE1, uint8_t (up & 127), uint8_t (up >> 7) } });
+    const auto level = [&t] (double hz) { return toneLevel (t.left, hz, 48000.0, 12000, 48000); };
+    check (level (440.0) > 20.0 * level (220.0), "an MPE bend moves the note on its own channel by an octave");
+    check (level (329.63) > 20.0 * level (659.26), "an MPE bend leaves the other note alone");
+}
+
+void testWheelAddsVibrato()
+{
+    Rig rig (purePatch());
+    const auto t = play (rig.engine, 96000, { { 0, 0x90, 69, 100 }, { 48000, 0xB0, 1, 127 } });
+    double low = 1.0e9;
+    double high = 0.0;
+    for (size_t at = 52800; at + 1920 < 91200; at += 960)
+    {
+        const double hz = measuredFrequency (t.left, 48000.0, at, at + 1920);
+        low = std::min (low, hz);
+        high = std::max (high, hz);
+    }
+    check (std::abs (cents (measuredFrequency (t.left, 48000.0, 9600, 43200), 440.0)) < 1.0, "the wheel at rest leaves the pitch alone");
+    check (cents (high, low) > 20.0 && cents (high, low) < 60.0, "the wheel adds vibrato without any setup: " + std::to_string (cents (high, low)) + " cents");
+}
+
+void testEveryRouteIsSafe()
+{
+    watchedAllocations = 0;
+    float worst = 0.0f;
+    bool finite = true;
+    for (size_t target = 1; target < modulationTargets.size(); ++target)
+    {
+        auto patch = purePatch();
+        patch.pad.gainDb = -12.0f;
+        patch.halo.gainDb = -12.0f;
+        patch.fm1.index = 2.0f;
+        Rig rig (patch);
+        setEveryEffect (rig.engine.parameters);
+        setExtra (rig.engine.parameters, Extra::filterMode, float (1 + target % 3));
+        setExtra (rig.engine.parameters, Extra::filterReso, 0.8f);
+        setExtra (rig.engine.parameters, Extra::lfo1Rate, 13.0f);
+        setExtra (rig.engine.parameters, Extra::lfo1Shape, float (target % 6));
+        setExtra (rig.engine.parameters, Extra::macro1, 1.0f);
+        for (int i = 0; i < routeCount; ++i)
+            setRoute (rig.engine.parameters, i, Source (1 + (int (target) + i) % (int (Source::count) - 1)), i < 6 ? target : 1 + (target + size_t (i)) % (modulationTargets.size() - 1), i % 2 == 0 ? 1.0f : -1.0f);
+        const auto t = play (rig.engine, 24000, { { 0, 0xB0, 1, 127 }, { 0, 0xD0, 100, 0 }, { 0, 0x90, 40, 110 }, { 6000, 0x90, 67, 90 }, { 12000, 0x80, 40, 0 } });
+        for (size_t i = 0; i < t.left.size(); ++i)
+        {
+            finite = finite && std::isfinite (t.left[i]) && std::isfinite (t.right[i]);
+            worst = std::max ({ worst, std::abs (t.left[i]), std::abs (t.right[i]) });
+        }
+    }
+    check (finite && worst <= 0.9f, "every target driven to its limits stays finite and under full scale, peak " + std::to_string (worst));
+    check (watchedAllocations.load() == 0, "modulation does not allocate on the audio thread");
+}
+
+void testModulationIsAudibleAndSmooth()
+{
+    const auto run = [] (size_t target, float amount, int filter)
+    {
+        auto patch = purePatch();
+        patch.pad.gainDb = -6.0f;
+        patch.pad.attack = 0.01f;
+        patch.pad.cutoffHz = 12000.0f;
+        Rig rig (patch);
+        setExtra (rig.engine.parameters, Extra::filterMode, float (filter));
+        setExtra (rig.engine.parameters, Extra::filterCutoff, 700.0f);
+        setExtra (rig.engine.parameters, Extra::lfo1Rate, 3.0f);
+        setRoute (rig.engine.parameters, 3, Source::lfo1, target, amount);
+        return play (rig.engine, 72000, { { 0, 0x90, 45, 100 } }).left;
+    };
+    const auto swing = [] (const std::vector<float>& x)
+    {
+        float low = 1.0e9f;
+        float high = 0.0f;
+        for (size_t at = 24000; at + 2400 <= 72000; at += 2400)
+        {
+            const float level = rms (x, at, at + 2400);
+            low = std::min (low, level);
+            high = std::max (high, level);
+        }
+        return high / low;
+    };
+    check (swing (run (targetLevel, 0.8f, 0)) > 3.0f, "an LFO on Level is a tremolo");
+    check (swing (run (21, 0.5f, 1)) > 1.6f, "an LFO on the filter opens and closes the sound");
+    const auto still = run (targetLevel, 0.0f, 0);
+    const auto moving = run (targetLevel, 0.8f, 0);
+    float a = 0.0f;
+    float b = 0.0f;
+    for (size_t i = 24001; i < still.size(); ++i)
+    {
+        a = std::max (a, std::abs (still[i] - still[i - 1]));
+        b = std::max (b, std::abs (moving[i] - moving[i - 1]));
+    }
+    check (b < 2.2f * a, "level modulation moves without steps");
+}
+
+void testHumanVariesRepeatedNotes()
+{
+    const auto difference = [] (float human)
+    {
+        auto f = sineFixture (60, 261.63, 48000.0, 2.0);
+        auto second = sineFixture (63, 311.13, 48000.0, 2.0, 1.1, 0.4f);
+        f->set.zones[0].highNote = 61;
+        second->set.zones[0].lowNote = 62;
+        f->set.zones.push_back (std::move (second->set.zones[0]));
+        Engine e;
+        e.prepare (48000.0);
+        e.publishProgram (&f->program);
+        waitForProgram (e, 48000.0);
+        setExtra (e.parameters, Extra::human, human);
+        e.parameters.release = 0.05f;
+        const auto t = play (e, 96000, { { 0, 0x90, 60, 90 }, { 9600, 0x80, 60, 0 }, { 48000, 0x90, 60, 90 }, { 57600, 0x80, 60, 0 } });
+        double sum = 0.0;
+        for (size_t i = 0; i < 9600; ++i)
+            sum += std::abs (t.left[i] - t.left[48000 + i]);
+        return sum / 9600.0;
+    };
+    check (difference (0.0f) < 1.0e-6, "without Human a repeated note is identical");
+    check (difference (1.0f) > 1.0e-3, "Human makes a repeated note a different take");
+}
+
+void testLayersAndStudio()
+{
+    auto patch = purePatch();
+    Rig muted (patch);
+    setExtra (muted.engine.parameters, Extra::layerFm, layerOffDb);
+    check (rms (play (muted.engine, 24000, { { 0, 0x90, 60, 100 } }).left, 0, 24000) < 1.0e-6f, "a layer at its minimum is silent");
+
+    auto model = sineFixture (69, 440.0 * 1.5, 48000.0, 1.0);
+    auto& zone = model->set.zones[0];
+    zone.loopStart = 4800;
+    zone.loopEnd = 4800 + 4800 * 8;
+    model->set.attack = 0.01;
+    model->set.release = 0.2;
+    Rig rig (patch);
+    rig.program.studio = &model->set;
+    setExtra (rig.engine.parameters, Extra::studio, 1.0f);
+    const auto t = play (rig.engine, 48000 * 5, { { 0, 0x90, 69, 100 }, { 48000 * 4, 0x80, 69, 0 } });
+    check (toneLevel (t.left, 660.0, 48000.0, 48000 * 3, 48000 * 4 - 4800) > 30.0 * toneLevel (t.left, 440.0, 48000.0, 48000 * 3, 48000 * 4 - 4800), "Studio at full replaces the original and its loop holds past the recording");
+    float jump = 0.0f;
+    for (size_t i = 24000; i < 48000 * 3; ++i)
+        jump = std::max (jump, std::abs (t.left[i] - t.left[i - 1]));
+    check (jump < 1.3f * 2.0f * float (M_PI) * 660.0f / 48000.0f * 1.4143f * rms (t.left, 48000, 96000), "the loop has no click");
+    check (rms (t.left, 48000 * 5 - 2400, 48000 * 5) < 1.0e-4f, "the studio layer ends after release");
+}
+
+void testSpaceMatchesDirectConvolution()
+{
+    constexpr int length = 30000;
+    std::vector<float> impulse (length);
+    Noise noise;
+    for (int i = 0; i < length; ++i)
+        impulse[size_t (i)] = noise.next() * float (std::exp (-double (i) / 6000.0));
+    const SpaceKernel kernel (impulse.data(), impulse.data(), length);
+    Convolver c;
+    c.prepare();
+    std::vector<float> left (48000, 0.0f);
+    left[0] = 1.0f;
+    left[7777] = -0.5f;
+    auto right = left;
+    for (int at = 0, turn = 0; at < 48000; ++turn)
+    {
+        const int n = std::min (turn % 2 == 0 ? 32 : 19, 48000 - at);
+        c.process (left.data() + at, right.data() + at, n, kernel, 1.0f);
+        at += n;
+    }
+    float error = 0.0f;
+    for (int i = 9000; i < 48000; ++i)
+    {
+        const int first = i - Convolver::latency;
+        const int second = first - 7777;
+        const float expected = (first < length ? impulse[size_t (first)] : 0.0f) - (second < length ? 0.5f * impulse[size_t (second)] : 0.0f);
+        error = std::max (error, std::abs (left[size_t (i)] - expected));
+    }
+    check (error < 1.0e-4f, "the convolution matches the direct sum, error " + std::to_string (error));
+    std::vector<float> silence (256, 0.0f);
+    std::vector<float> other (256, 0.0f);
+    for (int i = 0; i < 400 && ! c.isIdle(); ++i)
+    {
+        std::fill (silence.begin(), silence.end(), 0.0f);
+        std::fill (other.begin(), other.end(), 0.0f);
+        c.process (silence.data(), other.data(), 256, kernel, 1.0f);
+    }
+    check (c.isIdle(), "the space goes idle once its tail is over");
+}
+
+void testSpaceSwitchesWithoutClicks()
+{
+    std::vector<float> impulse (24000);
+    Noise noise;
+    for (size_t i = 0; i < impulse.size(); ++i)
+        impulse[i] = 0.02f * noise.next() * float (std::exp (-double (i) / 5000.0));
+    const SpaceKernel first (impulse.data(), impulse.data(), 24000);
+    const SpaceKernel second (impulse.data(), impulse.data(), 9000);
+    auto patch = purePatch();
+    patch.reverb.mix = 0.5f;
+    Rig rig (patch);
+    watchedAllocations = 0;
+    const auto steepest = [&rig] (const SpaceKernel* kernel, const std::vector<MidiEvent>& events)
+    {
+        rig.engine.setSpace (kernel);
+        const auto t = play (rig.engine, 24000, events);
+        float jump = 0.0f;
+        for (size_t i = 2400; i < t.left.size(); ++i)
+            jump = std::max (jump, std::abs (t.left[i] - t.left[i - 1]));
+        return jump;
+    };
+    const float calm = steepest (nullptr, { { 0, 0x90, 57, 100 } });
+    const float a = steepest (&first, {});
+    const float b = steepest (&second, {});
+    const float c = steepest (nullptr, {});
+    check (std::max ({ a, b, c }) < 1.6f * calm, "changing space while a note rings does not click");
+    check (rig.engine.spaceInUse() == nullptr && watchedAllocations.load() == 0, "an old space is let go and nothing is allocated");
+}
+
 int main()
 {
+    testGlideAndMono();
+    testMpeBendsOneNote();
+    testWheelAddsVibrato();
+    testEveryRouteIsSafe();
+    testModulationIsAudibleAndSmooth();
+    testHumanVariesRepeatedNotes();
+    testLayersAndStudio();
+    testSpaceMatchesDirectConvolution();
+    testSpaceSwitchesWithoutClicks();
     testFmIsInharmonicTunedAndEnds();
     testFmStaysBelowNyquist();
     testEveryEffectIsHeardAndSafe();

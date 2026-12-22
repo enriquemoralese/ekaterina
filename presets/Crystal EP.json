@@ -11,7 +11,8 @@
   "spaceLength": 4,
   "air": 2,
   "echo": 0.12,
-  "echoTime": 5
+  "echoTime": 5,
+  "studioSource": 0
  },
  "patch": {
   "sample": {

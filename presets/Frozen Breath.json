@@ -10,7 +10,8 @@
   "spaceLength": 10,
   "air": 4,
   "tape": 0.25,
-  "tapeAge": 0.1
+  "tapeAge": 0.1,
+  "studioSource": 4
  },
  "patch": {
   "sample": {

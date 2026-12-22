@@ -9,7 +9,9 @@ constexpr int headerHeight = 58;
 constexpr int browserWidth = 264;
 constexpr int keyboardHeight = 108;
 constexpr int stageLeft = margin + browserWidth + 24;
-constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - 16;
+constexpr int chipsHeight = 34;
+constexpr int stripWidth = 38;
+constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - chipsHeight - 26;
 }
 
 Editor::Editor (Processor& p)
@@ -19,17 +21,41 @@ Editor::Editor (Processor& p)
       browser (p),
       previous (false, [this] { owner.stepPreset (-1); }),
       next (true, [this] { owner.stepPreset (1); }),
-      play ("Play", [this] { showEffects (false); }),
-      effectsTab ("Effects", [this] { showEffects (true); }),
+      undoButton ("Undo", [this] { owner.undo(); }),
+      redoButton ("Redo", [this] { owner.redo(); }),
+      sideButton ("A / B", [this] { owner.swapSides(); }),
+      saveButton ("Save", [this] { saveBox.open(); }),
+      qualityButton ("HQ", [this] { showQualityMenu(); }),
+      soundPage (p),
+      motionPage (p),
+      bendStrip ("Bend", true, [this] (float v) { owner.sendBend (v); }),
+      wheelStrip ("Mod", false, [this] (float v) { owner.sendWheel (v); }),
+      saveBox (p),
       rootDown ("Root down", [this] { owner.shiftRoot (owner.presetName(), -1); }),
       rootUp ("Root up", [this] { owner.shiftRoot (owner.presetName(), 1); }),
       volume (p),
       keyboard (p)
 {
+    styleMenus (menuLook);
+    setLookAndFeel (&menuLook);
+    const juce::StringArray names { "Play", "Sound", "Motion", "Effects" };
+    for (int i = 0; i < 4; ++i)
+        tabs[size_t (i)] = std::make_unique<TextButton> (names[i], [this, i] { show (View (i)); });
     addAndMakeVisible (canvas);
     canvas.setBounds (0, 0, baseWidth, baseHeight);
-    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, &play, &effectsTab, &volume, &keyboard })
+    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(),
+                                                                  &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &volume, &keyboard, &bendStrip, &wheelStrip })
         canvas.addAndMakeVisible (c);
+    using ekaterina::Source;
+    for (const auto source : { Source::lfo1, Source::lfo2, Source::env1, Source::env2, Source::velocity, Source::wheel, Source::pressure, Source::slide, Source::note, Source::random,
+                               Source::macro1, Source::macro2, Source::macro3, Source::macro4 })
+    {
+        chips.push_back (std::make_unique<SourceChip> (p, source));
+        canvas.addAndMakeVisible (*chips.back());
+    }
+    canvas.addChildComponent (soundPage);
+    canvas.addChildComponent (motionPage);
+    canvas.addChildComponent (saveBox);
     canvas.addChildComponent (rootDown);
     canvas.addChildComponent (rootUp);
     plate.setInterceptsMouseClicks (false, false);
@@ -65,10 +91,26 @@ Editor::Editor (Processor& p)
     next.setBounds (juce::Rectangle<int> (44, 60).withCentre ({ centre.x + 330, centre.y }));
     rootDown.setBounds (stageLeft + 6, eclipse.getBottom() - 34, 92, 28);
     rootUp.setBounds (stageLeft + 104, eclipse.getBottom() - 34, 80, 28);
-    play.setBounds (stageLeft + stageWidth / 2 - 96, 14, 92, 32);
-    effectsTab.setBounds (stageLeft + stageWidth / 2 + 4, 14, 92, 32);
-    volume.setBounds (baseWidth - margin - 210, 16, 210, 28);
-    keyboard.setBounds (margin, baseHeight - margin - keyboardHeight, baseWidth - 2 * margin, keyboardHeight);
+    for (int i = 0; i < 4; ++i)
+        tabs[size_t (i)]->setBounds (stageLeft + i * 82, 14, 78, 32);
+    int x = stageLeft + 4 * 82 + 18;
+    for (const auto& [button, width] : std::initializer_list<std::pair<TextButton*, int>> { { &undoButton, 54 }, { &redoButton, 54 }, { &sideButton, 56 }, { &saveButton, 54 }, { &qualityButton, 46 } })
+    {
+        button->setBounds (x, 14, width, 32);
+        x += width + 2;
+    }
+    volume.setBounds (x + 14, 16, baseWidth - margin - x - 14, 28);
+    soundPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
+    motionPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
+    saveBox.setBounds (canvas.getLocalBounds());
+    const int keyboardTop = baseHeight - margin - keyboardHeight;
+    const int chipsTop = keyboardTop - chipsHeight - 8;
+    const float chipWidth = float (baseWidth - 2 * margin) / float (chips.size());
+    for (size_t i = 0; i < chips.size(); ++i)
+        chips[i]->setBounds (margin + juce::roundToInt (float (i) * chipWidth), chipsTop, juce::roundToInt (chipWidth), chipsHeight - 4);
+    bendStrip.setBounds (margin, keyboardTop, stripWidth, keyboardHeight);
+    wheelStrip.setBounds (margin + stripWidth, keyboardTop, stripWidth, keyboardHeight);
+    keyboard.setBounds (margin + 2 * stripWidth + 8, keyboardTop, baseWidth - 2 * margin - 2 * stripWidth - 8, keyboardHeight);
     keyboard.setKeyWidth (float (keyboard.getWidth()) / 49.0f);
     keyboard.setBlackNoteLengthProportion (0.62f);
 
@@ -83,7 +125,7 @@ Editor::Editor (Processor& p)
 
     for (int n = 0; n < 128; ++n)
         seenHits[size_t (n)] = owner.noteHits (n);
-    showEffects (false);
+    show (View::play);
     setResizable (true, true);
     setResizeLimits (baseWidth * 6 / 10, baseHeight * 6 / 10, baseWidth * 17 / 10, baseHeight * 17 / 10);
     getConstrainer()->setFixedAspectRatio (double (baseWidth) / double (baseHeight));
@@ -92,18 +134,58 @@ Editor::Editor (Processor& p)
     startTimerHz (60);
 }
 
-Editor::~Editor() { stopTimer(); }
-
-void Editor::showEffects (bool on)
+Editor::~Editor()
 {
-    effectsShown = on;
+    stopTimer();
+    setLookAndFeel (nullptr);
+}
+
+void Editor::show (View v)
+{
+    view = v;
     for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &plate, &previous, &next })
-        c->setVisible (! on);
+        c->setVisible (view == View::play);
     for (auto& knob : knobs)
-        knob->setVisible (! on);
+        knob->setVisible (view == View::play);
     for (auto& module : modules)
-        module->setVisible (on);
+        module->setVisible (view == View::effects);
+    soundPage.setVisible (view == View::sound);
+    motionPage.setVisible (view == View::motion);
     tick (0.0f);
+}
+
+void Editor::showQualityMenu()
+{
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("Studio quality runs the engine at twice the sample rate");
+    menu.addItem (1, "Off", true, owner.quality() == Processor::Quality::normal);
+    menu.addItem (2, "Only when exporting", true, owner.quality() == Processor::Quality::studioExport);
+    menu.addItem (3, "Always (about twice the CPU)", true, owner.quality() == Processor::Quality::studioAlways);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (qualityButton), [safe = juce::Component::SafePointer<Editor> (this)] (int choice)
+    {
+        if (safe != nullptr && choice > 0)
+            safe->owner.setQuality (Processor::Quality (choice - 1));
+    });
+}
+
+bool Editor::dropsSpace (int x, int y) const
+{
+    return view == View::effects && float (x) * float (baseWidth) / float (std::max (1, getWidth())) > float (stageLeft) && y < getHeight() * (headerHeight + stageHeight) / baseHeight;
+}
+
+void Editor::fileDragMove (const juce::StringArray&, int x, int y)
+{
+    const bool space = dropsSpace (x, y);
+    browser.setDropping (! space);
+    if (space != spaceHot)
+        owner.showNotice (space ? "Let go to use it as a space" : juce::String());
+    spaceHot = space;
+}
+
+void Editor::fileDragExit (const juce::StringArray&)
+{
+    browser.setDropping (false);
+    spaceHot = false;
 }
 
 const Processor::Preset* Editor::currentPreset() const
@@ -115,7 +197,7 @@ void Editor::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double elapsed = now - lastTick;
-    if (! eclipse.isMoving() && elapsed < 48.0)
+    if (! eclipse.isMoving() && elapsed < 32.0)
     {
         bool played = false;
         for (int n = 0; n < 128 && ! played; ++n)
@@ -147,22 +229,45 @@ void Editor::tick (float seconds)
         }
     }
     eclipse.advance (seconds, 0.6f * level * level, owner.pumpGain(), accent);
-    if (effectsShown)
+    if (view == View::effects)
         for (auto& module : modules)
         {
             module->setAccent (accent);
             module->advance (seconds, level);
         }
     for (auto& knob : knobs)
+    {
         knob->setAccent (accent);
+        if (view == View::play)
+            knob->followModulation();
+    }
+    for (auto* page : std::initializer_list<Page*> { &soundPage, &motionPage })
+        if (page->isVisible())
+        {
+            page->setAccent (accent);
+            page->advance (seconds);
+        }
+    for (auto& chip : chips)
+        chip->follow (accent);
+    bendStrip.setAccent (accent);
+    wheelStrip.setAccent (accent);
     browser.refresh();
     browser.setAccent (accent);
     keyboard.setAccent (accent);
     keyboard.followHost();
     volume.setLevel (peak, accent);
-    play.setOn (! effectsShown, accent);
-    effectsTab.setOn (effectsShown, accent);
-    const bool mine = preset != nullptr && preset->category == "Mine" && ! effectsShown;
+    for (size_t i = 0; i < tabs.size(); ++i)
+        tabs[i]->setOn (view == View (i), accent);
+    undoButton.setAlpha (owner.canUndo() ? 1.0f : 0.35f);
+    redoButton.setAlpha (owner.canRedo() ? 1.0f : 0.35f);
+    sideButton.setLabel (owner.activeSide() == 0 ? "A / b" : "a / B");
+    qualityButton.setOn (owner.quality() != Processor::Quality::normal, accent);
+    if (const auto current = preset != nullptr ? preset->name : juce::String(); current != rootChecked)
+    {
+        rootChecked = current;
+        rootKnown = preset != nullptr && preset->category == "Mine" && owner.hasRoot (current);
+    }
+    const bool mine = rootKnown && view == View::play;
     rootDown.setVisible (mine);
     rootUp.setVisible (mine);
 
@@ -210,8 +315,12 @@ bool Editor::isInterestedInFileDrag (const juce::StringArray& files)
     return files.size() == 1 && juce::File (files[0]).hasFileExtension ("wav;aif;aiff;flac;mp3;ogg");
 }
 
-void Editor::filesDropped (const juce::StringArray& files, int, int)
+void Editor::filesDropped (const juce::StringArray& files, int x, int y)
 {
     browser.setDropping (false);
-    owner.importSound (juce::File (files[0]));
+    spaceHot = false;
+    if (dropsSpace (x, y))
+        owner.importSpace (juce::File (files[0]));
+    else
+        owner.importSound (juce::File (files[0]));
 }

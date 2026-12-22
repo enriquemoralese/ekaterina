@@ -13,7 +13,8 @@
   "chorus": 0.2,
   "release": 1.4,
   "space": 0.42,
-  "spaceLength": 5.5
+  "spaceLength": 5.5,
+  "studioSource": 3
  },
  "patch": {
   "felt": {

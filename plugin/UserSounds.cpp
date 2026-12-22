@@ -77,9 +77,11 @@ juce::AudioBuffer<float> sustained (const juce::AudioBuffer<float>& b, double ra
     return out;
 }
 
+}
+
 juce::String availableName (const juce::String& wanted)
 {
-    auto base = juce::File::createLegalFileName (wanted).trim().trimCharactersAtStart (".").substring (0, 28).trim();
+    auto base = juce::File::createLegalFileName (wanted).trim().trimCharactersAtStart (" .~").substring (0, 28).trim();
     if (base.isEmpty())
         base = "Sound";
     const auto shipped = ekaterina::installedDataFolder().getChildFile ("Presets");
@@ -88,9 +90,59 @@ juce::String availableName (const juce::String& wanted)
         name = base + " " + juce::String (n);
     return name;
 }
-}
 
 juce::File folder() { return ekaterina::installedDataFolder().getChildFile ("User"); }
+
+juce::File spacesFolder() { return folder().getChildFile ("Spaces"); }
+
+Imported importSpace (const juce::File& source)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (source));
+    if (reader == nullptr)
+        return { {}, "That file is not audio Ekaterina can read" };
+    const double rate = reader->sampleRate;
+    if (rate < 8000.0 || reader->lengthInSamples < juce::int64 (0.05 * rate))
+        return { {}, "That recording is too short to be a space" };
+    const int length = int (std::min<juce::int64> (reader->lengthInSamples, juce::int64 (20.0 * rate)));
+    juce::AudioBuffer<float> raw (2, length);
+    if (! reader->read (&raw, 0, length, 0, true, true))
+        return { {}, "Could not decode that file" };
+    if (reader->numChannels == 1)
+        raw.copyFrom (1, 0, raw, 0, 0, length);
+    const float peak = raw.getMagnitude (0, length);
+    if (! (peak > 1.0e-4f) || ! std::isfinite (peak))
+        return { {}, "That file is silent" };
+    int start = 0;
+    while (start < length - 1 && std::max (std::abs (raw.getSample (0, start)), std::abs (raw.getSample (1, start))) < 0.2f * peak)
+        ++start;
+    start = std::max (0, start - int (0.001 * rate));
+    const int count = std::min (length - start, int (10.0 * rate));
+    if (count < int (0.05 * rate))
+        return { {}, "Leave some silence after the clap" };
+    juce::AudioBuffer<float> trimmed (2, count);
+    for (int c = 0; c < 2; ++c)
+        trimmed.copyFrom (c, 0, raw, c, start, count);
+    trimmed.applyGain (0.9f / peak);
+    const int fade = std::min (count / 4, int (0.2 * rate));
+    trimmed.applyGainRamp (count - fade, fade, 1.0f, 0.0f);
+
+    if (! spacesFolder().createDirectory())
+        return { {}, "Could not write to the Ekaterina folder" };
+    auto base = juce::File::createLegalFileName (source.getFileNameWithoutExtension()).trim().trimCharactersAtStart (" .~").substring (0, 28).trim();
+    if (base.isEmpty())
+        base = "Space";
+    auto name = base;
+    for (int n = 2; spacesFolder().getChildFile (name + ".wav").exists(); ++n)
+        name = base + " " + juce::String (n);
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (spacesFolder().getChildFile (name + ".wav"));
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (trimmed, 0, count))
+        return { {}, "Could not save the space" };
+    return { name, {} };
+}
 
 Pitch detectPitch (const std::vector<float>& mono, double sampleRate)
 {

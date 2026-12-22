@@ -11,7 +11,8 @@
   "drive": 0.25,
   "driveTone": 0.6,
   "space": 0.3,
-  "spaceLength": 4
+  "spaceLength": 4,
+  "studioSource": 3
  },
  "patch": {
   "sample": {

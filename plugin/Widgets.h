@@ -24,7 +24,12 @@ juce::Font font (float size, bool strong = false);
 juce::Font title (float size);
 }
 
-class Knob final : public juce::Component
+juce::RangedAudioParameter& knobParameter (Processor&, const juce::String& id);
+void setWithGesture (juce::RangedAudioParameter&, float value);
+juce::String sourceName (ekaterina::Source);
+void styleMenus (juce::LookAndFeel&);
+
+class Knob final : public juce::Component, public juce::DragAndDropTarget
 {
 public:
     Knob (Processor&, const juce::String& id, const juce::String& label);
@@ -34,13 +39,43 @@ public:
     void resized() override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void followModulation();
+    void setDimmed (bool shouldDim);
+
+    bool isInterestedInDragSource (const SourceDetails&) override { return target > 0; }
+    void itemDragEnter (const SourceDetails&) override { setHot (true); }
+    void itemDragExit (const SourceDetails&) override { setHot (false); }
+    void itemDropped (const SourceDetails&) override;
 
 private:
     struct Dial final : juce::Slider
     {
         Dial() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox) {}
         void paint (juce::Graphics&) override {}
+        void mouseDown (const juce::MouseEvent& e) override { e.mods.isPopupMenu() ? menu() : juce::Slider::mouseDown (e); }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! e.mods.isPopupMenu())
+                juce::Slider::mouseDrag (e);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! e.mods.isPopupMenu())
+                juce::Slider::mouseUp (e);
+        }
+        std::function<void()> menu;
     };
+
+    void showMenu();
+    void setHot (bool on);
+
+    Processor& owner;
+    size_t index = 0;
+    size_t target = 0;
+    bool routed = false;
+    bool hot = false;
+    bool dimmed = false;
+    float live = 0.0f;
 
     juce::RangedAudioParameter& parameter;
     juce::String name;
@@ -55,6 +90,7 @@ public:
     enum class Kind { drive, lofi, tape, chorus, echo, space, pump, image };
 
     EffectModule (Processor&, Kind, const juce::String& title, const std::vector<std::pair<juce::String, juce::String>>& controls);
+    ~EffectModule() override;
 
     void setAccent (juce::Colour c);
     void advance (float seconds, float level);
@@ -74,6 +110,7 @@ private:
     juce::String title;
     std::vector<juce::RangedAudioParameter*> parameters;
     std::vector<std::unique_ptr<Knob>> knobs;
+    std::unique_ptr<class ChoiceButton> selector;
     juce::Colour accent { 0xffe3a869 };
     float phase = 0.0f;
     float energy = 0.0f;
@@ -93,9 +130,13 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void resized() override;
+    void setCategory (const juce::String& name);
+    void setQuery (const juce::String& text) { search.setText (text); }
 
 private:
-    static constexpr int tabsHeight = 46;
+    static constexpr int searchHeight = 38;
+    static constexpr int tabsHeight = searchHeight + 46;
     static constexpr int rowHeight = 44;
 
     std::vector<const Processor::Preset*> rows() const;
@@ -104,6 +145,7 @@ private:
     void clampScroll();
 
     Processor& owner;
+    juce::TextEditor search;
     juce::String category { "Keys" };
     juce::String shown;
     int version = -1;
@@ -136,6 +178,7 @@ public:
     TextButton (const juce::String& label, std::function<void()> action);
 
     void setOn (bool shouldBeOn, juce::Colour c);
+    void setLabel (const juce::String& text);
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override { action(); }
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
@@ -184,4 +227,85 @@ private:
     juce::SliderParameterAttachment attachment;
     juce::Colour accent { 0xffe3a869 };
     float level = 0.0f;
+};
+
+class ChoiceButton final : public juce::Component
+{
+public:
+    ChoiceButton (Processor&, const juce::String& id, int choices, const juce::String& prefix = {});
+
+    void setAccent (juce::Colour c) { accent = c; }
+    void refresh();
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+    std::function<bool (int)> allowed;
+
+private:
+    juce::RangedAudioParameter& parameter;
+    int choices;
+    juce::String prefix;
+    juce::String shown;
+    juce::Colour accent { 0xffe3a869 };
+};
+
+class SwitchButton final : public juce::Component
+{
+public:
+    SwitchButton (Processor&, const juce::String& id, const juce::String& label);
+
+    void setAccent (juce::Colour c) { accent = c; }
+    void refresh();
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+private:
+    juce::RangedAudioParameter& parameter;
+    juce::String label;
+    bool on = false;
+    juce::Colour accent { 0xffe3a869 };
+};
+
+class SourceChip final : public juce::Component
+{
+public:
+    SourceChip (Processor&, ekaterina::Source);
+
+    void follow (juce::Colour c);
+    void paint (juce::Graphics&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+private:
+    Processor& owner;
+    ekaterina::Source source;
+    bool used = false;
+    float level = 0.0f;
+    juce::Colour accent { 0xffe3a869 };
+};
+
+class Strip final : public juce::Component
+{
+public:
+    Strip (const juce::String& label, bool springsBack, std::function<void (float)> action);
+
+    void setAccent (juce::Colour c);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent& e) override { move (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { move (e); }
+    void mouseUp (const juce::MouseEvent&) override;
+
+private:
+    void move (const juce::MouseEvent&);
+
+    juce::String label;
+    bool springs;
+    std::function<void (float)> action;
+    float value = 0.0f;
+    juce::Colour accent { 0xffe3a869 };
 };

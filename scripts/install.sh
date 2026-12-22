@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 artefacts="$root/build/plugin/Ekaterina_artefacts/Release"
 data="$HOME/Library/Application Support/Ekaterina"
-sample_sets=(accurate_ms)
+sample_sets=(accurate_ms studio_tine studio_reed studio_pipe studio_strings studio_voices spaces)
 
 cmake --build "$root/build" --config Release
 
@@ -18,8 +18,8 @@ cp -R "$artefacts/VST3/Ekaterina.vst3" "$HOME/Library/Audio/Plug-Ins/VST3/"
 cp -R "$artefacts/AU/Ekaterina.component" "$HOME/Library/Audio/Plug-Ins/Components/"
 
 for set in "${sample_sets[@]}"; do
-    if [ ! -f "$root/samples/built/$set/map.json" ]; then
-        echo "missing prepared samples in samples/built/$set (run tools/prepare_piano.py)" >&2
+    if [ ! -f "$root/samples/built/$set/map.json" ] && [ ! -f "$root/samples/built/$set/plate.flac" ]; then
+        echo "missing prepared samples in samples/built/$set (run tools/prepare_piano.py or tools/studio.py)" >&2
         exit 1
     fi
 done

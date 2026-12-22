@@ -3,7 +3,9 @@
  "category": "Keys",
  "description": "Intimate felt piano with a quiet halo",
  "samples": "accurate_ms/map.json",
- "parameters": {},
+ "parameters": {
+  "studioSource": 3
+ },
  "patch": {
   "felt": {
    "enabled": 1,

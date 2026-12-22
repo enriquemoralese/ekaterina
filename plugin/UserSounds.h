@@ -19,6 +19,9 @@ struct Imported
 };
 
 juce::File folder();
+juce::File spacesFolder();
+juce::String availableName (const juce::String& wanted);
+Imported importSpace (const juce::File& source);
 Pitch detectPitch (const std::vector<float>& mono, double sampleRate);
 Imported import (const juce::File& source);
 int rootNote (const juce::String& name);

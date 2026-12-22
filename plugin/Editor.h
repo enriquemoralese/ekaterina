@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Eclipse.h"
+#include "Pages.h"
 #include "Processor.h"
 #include "Widgets.h"
 
@@ -9,23 +10,29 @@
 #include <memory>
 #include <vector>
 
-class Editor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
+class Editor final : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, public juce::DragAndDropContainer, private juce::Timer
 {
 public:
     static constexpr int baseWidth = 1180;
-    static constexpr int baseHeight = 740;
+    static constexpr int baseHeight = 790;
+
+    enum class View { play, sound, motion, effects };
 
     explicit Editor (Processor&);
     ~Editor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void showEffects (bool on);
+    void show (View v);
+    void search (const juce::String& text) { browser.setQuery (text); }
+    void askForName() { saveBox.open(); }
+    void closeNameBox() { saveBox.close(); }
     void tick (float seconds);
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { browser.setDropping (true); }
-    void fileDragExit (const juce::StringArray&) override { browser.setDropping (false); }
+    void fileDragEnter (const juce::StringArray& files, int x, int y) override { fileDragMove (files, x, y); }
+    void fileDragMove (const juce::StringArray&, int x, int y) override;
+    void fileDragExit (const juce::StringArray&) override;
     void filesDropped (const juce::StringArray& files, int, int) override;
 
 private:
@@ -47,6 +54,8 @@ private:
     void timerCallback() override;
     void paintCanvas (juce::Graphics&);
     const Processor::Preset* currentPreset() const;
+    bool dropsSpace (int x, int y) const;
+    void showQualityMenu();
 
     Processor& owner;
     Canvas canvas;
@@ -55,8 +64,19 @@ private:
     NamePlate plate;
     ArrowButton previous;
     ArrowButton next;
-    TextButton play;
-    TextButton effectsTab;
+    std::array<std::unique_ptr<TextButton>, 4> tabs;
+    TextButton undoButton;
+    TextButton redoButton;
+    TextButton sideButton;
+    TextButton saveButton;
+    TextButton qualityButton;
+    SoundPage soundPage;
+    MotionPage motionPage;
+    std::vector<std::unique_ptr<SourceChip>> chips;
+    Strip bendStrip;
+    Strip wheelStrip;
+    SaveBox saveBox;
+    juce::LookAndFeel_V4 menuLook;
     TextButton rootDown;
     TextButton rootUp;
     LevelSlider volume;
@@ -65,6 +85,9 @@ private:
     std::vector<std::unique_ptr<EffectModule>> modules;
     juce::Colour accent { look::accentFor ("Keys") };
     std::array<int, 128> seenHits {};
-    bool effectsShown = false;
+    View view = View::play;
+    bool spaceHot = false;
+    juce::String rootChecked;
+    bool rootKnown = false;
     double lastTick = 0.0;
 };

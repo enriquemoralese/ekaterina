@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Decimator.h"
 #include "Engine.h"
 #include "loading/SampleLoader.h"
 
@@ -12,10 +13,12 @@
 
 class Processor final : public juce::AudioProcessor,
                         private juce::MidiKeyboardState::Listener,
-                        private juce::AsyncUpdater
+                        private juce::AsyncUpdater,
+                        private juce::AudioProcessorListener
 {
 public:
-    static constexpr int stateSchema = 3;
+    static constexpr int stateSchema = 4;
+    static constexpr int mineSpace = 6;
 
     struct Preset
     {
@@ -23,6 +26,17 @@ public:
         juce::String category;
         juce::String description;
     };
+
+    struct Snapshot
+    {
+        juce::String preset;
+        juce::String partner;
+        juce::String spaceFile;
+        std::array<float, ekaterina::parameterDescriptions.size()> values {};
+        bool operator== (const Snapshot&) const = default;
+    };
+
+    enum class Quality { normal, studioExport, studioAlways };
 
     Processor();
     ~Processor() override;
@@ -65,6 +79,39 @@ public:
     void importSound (const juce::File& file);
     void shiftRoot (const juce::String& name, int semitones);
     juce::String notice() const;
+    bool hasLayer (size_t layer) const noexcept { return (layers.load() >> layer & 1u) != 0; }
+    bool hasRoot (const juce::String& name) const;
+    void showNotice (const juce::String& text);
+
+    void choosePartner (const juce::String& name);
+    juce::String partnerName() const;
+    void importSpace (const juce::File& file);
+    juce::String spaceName() const;
+    juce::String saveSound (const juce::String& wantedName);
+    bool deleteSound (const juce::String& name);
+    void forgetSound (const juce::String& name);
+    bool isFavorite (const juce::String& name) const { return favorites.contains (name); }
+    void toggleFavorite (const juce::String& name);
+
+    bool canUndo() const noexcept { return historyPlace > 0; }
+    bool canRedo() const noexcept { return historyPlace + 1 < int (history.size()); }
+    void undo();
+    void redo();
+    void swapSides();
+    int activeSide() const noexcept { return side; }
+
+    void setQuality (Quality q);
+    Quality quality() const noexcept { return Quality (qualityChoice.load()); }
+
+    void setKnob (const juce::String& id, float value);
+    float knob (const juce::String& id) const;
+    int routeFor (size_t target, ekaterina::Source source = ekaterina::Source::none) const;
+    bool addRoute (ekaterina::Source source, size_t target);
+    void clearRoutes (size_t target);
+    void sendWheel (float amount) { pushKeyboardEvent (0xB0, 1, uint8_t (juce::jlimit (0, 127, juce::roundToInt (127.0f * amount)))); }
+    void sendBend (float amount);
+    float shownOffset (size_t parameter) const noexcept { return engine.shownOffset (parameter); }
+    float shownSource (ekaterina::Source source) const noexcept { return engine.shownSource (size_t (source)); }
     float noteLevel (int note) const noexcept { return float (noteLevels[size_t (note & 127)].load (std::memory_order_relaxed)) / 127.0f; }
     int noteHits (int note) const noexcept { return int (hits[size_t (note & 127)].load (std::memory_order_relaxed)); }
     float outputPeak() noexcept { return peak.exchange (0.0f); }
@@ -84,8 +131,31 @@ private:
     void releaseRetiredPrograms();
     void handleAsyncUpdate() override;
     void scanPresets();
+    uint32_t currentEdge() const noexcept;
+    bool blockHasEnded (uint32_t edge) const noexcept;
     void followTransport();
     void trackNotes() noexcept;
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override;
+    void renderBlock (float* left, float* right, int numSamples, std::vector<ekaterina::MidiEvent>& list);
+    void renderSounds (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list);
+    void loadPartner (const juce::String& name);
+    int studioWanted() const;
+    void followStudio();
+    struct SpaceSlot
+    {
+        std::unique_ptr<ekaterina::SpaceKernel> kernel;
+        std::vector<std::unique_ptr<ekaterina::SpaceKernel>> retired;
+        juce::String key;
+        uint32_t edge = 0;
+    };
+    void buildSpace (bool force);
+    juce::File spaceSource (int type, const juce::String& mine) const;
+    void updateSpace (SpaceSlot&, ekaterina::Engine&, const juce::File&, float length, bool force);
+    Snapshot capture() const;
+    void apply (const Snapshot& s);
+    void remember();
     const Preset* find (const juce::String& name) const;
 
     juce::AudioProcessorValueTreeState parameters;
@@ -103,6 +173,7 @@ private:
     {
         std::unique_ptr<ekaterina::Program> program;
         std::shared_ptr<const ekaterina::SampleSet> samples;
+        std::shared_ptr<const ekaterina::SampleSet> studio;
     };
 
     std::vector<Preset> presets;
@@ -117,8 +188,51 @@ private:
     std::atomic<float> peak { 0.0f };
     std::atomic<float> pumpNow { 1.0f };
     juce::StringArray missingParameters;
+
+    ekaterina::Engine partner;
+    ekaterina::Limiter mixLimiter;
+    std::array<ekaterina::Decimator, 2> decimator;
+    std::vector<float> partnerLeft, partnerRight, wideLeft, wideRight;
+    std::vector<ekaterina::MidiEvent> partnerEvents, chunkEvents;
+    std::atomic<bool> partnerOn { false };
+    int partnerShift = 0;
+    float blendGain = 0.0f;
+    LoadedSound partnerSound;
+    std::vector<LoadedSound> retiredPartners;
+    uint32_t partnerEdge = 0;
+    bool partnerResting = true;
+    juce::String partnerRequest;
+    juce::String partnerLoaded;
+
+    juce::CriticalSection spaceLock;
+    SpaceSlot mainSpace;
+    SpaceSlot partnerSpace;
+    juce::String partnerSpaceFile;
+    juce::String spaceFile;
+    juce::File spaceRequest;
+    std::atomic<double> engineRate { 48000.0 };
+
+    std::atomic<int> qualityChoice { 0 };
+    bool doubled = false;
+    double hostRate = 0.0;
+    int hostBlock = 0;
+
+    std::atomic<unsigned> layers { 0 };
+    int loadedStudio = ekaterina::noStudio;
+    juce::StringArray favorites;
+    std::vector<Snapshot> history;
+    int historyPlace = -1;
+    std::array<Snapshot, 2> sides;
+    std::array<bool, 2> sideFilled {};
+    int side = 0;
+    std::atomic<bool> gestureEnded { false };
+    std::atomic<bool> projectRestored { false };
+    std::atomic<bool> spaceArrived { false };
+    std::vector<ekaterina::MidiEvent> monoEvents;
     LoadedSound current;
     std::vector<LoadedSound> retired;
+    uint32_t retiredEdge = 0;
+    std::atomic<uint32_t> blockEdges { 0 };
     std::unique_ptr<LoaderThread> loaderThread;
     mutable juce::CriticalSection messageLock;
     juce::String loadMessage { "Loading..." };

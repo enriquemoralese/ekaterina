@@ -11,7 +11,8 @@
   "tapeAge": 0.4,
   "space": 0.14,
   "spaceLength": 1.4,
-  "width": 0.8
+  "width": 0.8,
+  "studioSource": 1
  },
  "patch": {
   "sample": {

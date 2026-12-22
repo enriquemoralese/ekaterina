@@ -24,22 +24,23 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 
 ## Commands
 - Build: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`
-- Tests: `./build/tests/engine/ekaterina_engine_tests`, `./build/tests/plugin/ekaterina_plugin_tests_artefacts/Release/ekaterina_plugin_tests` (needs `scripts/install.sh` first: it loads the installed presets) and `.venv/bin/python -m pytest -q tests`
+- Tests: `./build/tests/engine/ekaterina_engine_tests`, `./build/tests/plugin/ekaterina_plugin_tests_artefacts/Release/ekaterina_plugin_tests` (parts `new`, `studio`, `projects`, or everything; it reads the installed presets, or a copy of that folder set through `CFFIXED_USER_HOME`; an open FL Studio with an older build rejects newer presets, so install with it closed) and `.venv/bin/python -m pytest -q tests`
 - Approved sounds: `.venv/bin/python -I tools/references.py` fails if a render of an approved sound changes; `--write` only after Enrique approves the change
 - Lint: `uvx ruff@0.17.7 check --no-cache --quiet .`
 - Prepare the soft piano (Accurate, phase-aligned mid/side): `.venv/bin/python -I tools/prepare_piano.py --origin samples/raw/accurate/48khz24bit --sfz samples/raw/accurate/sfz_minimum/Accurate-SalamanderGrandPiano_flat.Recommended.sfz --layers 1,4,8,12 --stereo aligned --side-decimation 2 --name "Accurate soft, aligned mid/side" --credit "Accurate-Salamander V6.3" --out samples/built/accurate_ms` (`--stereo mono` for one channel per note, `--bits 24` for a reference)
-- Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]`
+- Build the studio instruments and spaces: `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -I tools/studio.py [--only NAME ...]` (writes `samples/built/studio_*` and `samples/built/spaces`)
+- Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--set parameter=value ...] [--space ir.flac]`
 - Gates: `.venv/bin/python -I tools/gates.py --render <ekaterina_render> --preset "presets/Soft Piano.json" --samples samples/built --out build/gates/soft`
 - Reverb probe (ringing, echo density, decay per band): `.venv/bin/python -I tools/reverb_probe.py --render <ekaterina_render> --preset <json> --samples samples/built --out build/ir.wav` (the renderer's `--impulse-response` writes the wet impulse response)
 - Space probe (band balance, width, mono lows, repeating movement): `.venv/bin/python -I tools/space_probe.py --render <ekaterina_render> --samples samples/built --preset <json> [--notes 73]`
 - Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-03/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-03` (a candidate may name its own `renderer`, used to replay an earlier round exactly)
 - Install and validate: `scripts/install.sh && scripts/validate.sh`
-- UI screenshots: `./build/tools/capture/ekaterina_capture_artefacts/Release/ekaterina_capture build/captures [preset ...]` (idle, playing and effects page for each preset)
+- UI screenshots: `./build/tools/capture/ekaterina_capture_artefacts/Release/ekaterina_capture build/captures [preset ...]` (idle, playing and effects for each preset; every page for the first one)
 - Catalogue (loudness, peak, CPU, range, bell inharmonicity, nearest neighbour): `.venv/bin/python -I tools/catalog.py [--only NAME ...] [--match]`; `--match` levels every preset that is not locked
 
 ## Layout
 - `engine/`: all DSP in C++20, no UI, no JUCE GUI, tested on its own. `loading/` reads presets and sample maps.
-- `plugin/`: JUCE wrapper and UI. `Eclipse` is the animated visual (shaded on the CPU at half resolution), `Widgets` the controls, `Editor` the layout (fixed 1180x740 canvas, scaled), `UserSounds` imports dropped audio.
+- `plugin/`: JUCE wrapper and UI. `Eclipse` is the animated visual (shaded on the CPU at half resolution), `Widgets` the controls, `Pages` the Sound and Motion pages, `Editor` the layout (fixed 1180x790 canvas, scaled), `UserSounds` imports dropped audio and spaces.
 - `render/`: CLI that renders preset + MIDI to WAV with the same engine and prints CPU, RAM and load time.
 - `tools/`: offline Python (analysis, sample preparation, gates, loudness, listening kits). Environment in `.venv` (uv, Python 3.12).
 - `approved/`: locked renders of approved sounds and their list (`approved.json`). `references/` is Enrique's own audio for measuring, out of git.
@@ -51,6 +52,10 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Name **Ekaterina**, frozen. Plugin IDs never change: manufacturer `Ektr`, plugin `Ek01`, bundle `com.ekaterina.instrumento`, AU type `aumu`.
 - Parameter IDs (frozen since 17/12/2026): `volume`, `tone`, `attack`, `release`, `dynamics`, `bendRange`. Phase 1 projects lose their knob values (one-time rename).
 - Parameters added 21/12/2026, frozen too: `drive`, `driveTone`, `lofi`, `lofiGrit`, `tape`, `tapeAge`, `chorus`, `chorusRate`, `echo`, `echoTime`, `echoRepeats`, `space`, `spaceLength`, `pump`, `pumpRate`, `air`, `width`. At their defaults they do nothing. `space` and `spaceLength` replace the preset's reverb mix and decay; the loader fills them from the patch when the preset does not name them.
+- Second one-shot parameters (21/12/2026), frozen too: 78 "extra" ones in `engine/Modulation.h` (`enum class Extra`), 101 in total. **Neutral by default:** every one of them leaves the 30 sounds bit-identical until somebody moves it.
+- Modulation (`engine/Modulator.cpp`): 12 routes stored as parameters (source, target, amount), evaluated every 32 samples; per voice for voice targets, newest voice for global knobs. The UI reads live values through `shownOffset` and `shownSource`.
+- Studio layer: five sets computed by `tools/studio.py` (tine, reed, pipe, strings, voices) with two takes per note, loaded only when `studio` is first raised. Spaces: computed impulse responses, or a dropped recording, through a two-stage FFT convolver (256-sample wet delay).
+- Blend: a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export.
 - Live effects (`engine/Effects.h`): drive, lo-fi, Tone, air, tape, chorus, echo, reverb, pump, width. Echo and pump follow the host tempo. The lo-fi never retunes a running filter: it crossfades to a fresh one, because moving the elliptic filter's coefficients while it ran blew up to 4e7. A peak limiter holds the output at -1 dBFS; below that it does not touch the signal.
 - FM layer (`engine/Fm.h`): three carrier and modulator pairs, each doubled for width, index capped below Nyquist. Bells use non-integer ratios. Choirs are the pad oscillators through three moving formants.
 - The Attack and Release knobs scale every synthesized layer relative to the preset's own values; attacks longer than the preset's grow with a gentle curve so pads never vanish. User sounds are not host programs, because hosts fix the program count at start.
@@ -67,7 +72,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Effects: EQ, Tone filter and a 16-line FDN reverb (6 input allpass diffusers per side, modulated taps up to 2 ms). `--dry` / `setEffectsBypassed` skips them for dry renders.
 - Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers.
 - Audio thread: no allocation, no locks, no file access. Presets load on a separate thread; the program swaps only after all voices are silent. In silence the engine returns zeros without processing.
-- Plugin state: schema version (3; knobs missing from an older project come from its preset) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
+- Plugin state: schema version (4, which adds the blend, the dropped space and the quality; knobs missing from an older project come from its preset) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
 
 ## Rules and what enforces them
 | Rule | Enforced by |
@@ -76,6 +81,9 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Ten sounds per family, even level, distinct, mono safe | `tests/test_catalog.py` |
 | Effects bounded while every control moves | `tests/engine/tests.cpp` |
 | Preset switching and project restore | `tests/plugin/main.cpp` |
+| Routes safe, glide, MPE, Human, convolution exact | `tests/engine/tests.cpp` |
+| Undo, A/B, save, blend, spaces, quality, restored projects | `tests/plugin/main.cpp` (`studio` and `projects` parts) |
+| Studio instruments in tune, seamless, mono safe | `tests/test_studio.py` |
 | Lint at zero (Python) | `calidad.toml` + commit hook |
 | No comments in code (Python; C++ by convention) | commit hook (Python) / review (C++) |
 | A test with every code change | commit hook |

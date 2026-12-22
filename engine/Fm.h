@@ -18,6 +18,7 @@ public:
     void clear() noexcept
     {
         gain = 0.0f;
+        depthScale = 1.0f;
         for (auto& p : pair)
             p.amplitude = 0.0f;
     }
@@ -76,6 +77,8 @@ public:
         }
     }
 
+    void setDepth (float scale) noexcept { depthScale = scale; }
+
     bool isOn() const noexcept { return gain > 0.0f; }
 
     bool isRinging() const noexcept
@@ -94,7 +97,7 @@ public:
         {
             if (! p.audible || p.amplitude <= 1.0e-5f)
                 continue;
-            const float depth = std::min (p.index, p.maxIndex) * float (4294967296.0 / (2.0 * M_PI));
+            const float depth = std::min (p.index * depthScale, p.maxIndex) * float (4294967296.0 / (2.0 * M_PI));
             for (size_t v = 0; v < 2; ++v)
             {
                 const auto bend = uint32_t (int64_t (depth * waves.sine (p.modulator[v])));
@@ -150,6 +153,7 @@ private:
 
     std::array<Pair, pairs> pair {};
     float gain = 0.0f;
+    float depthScale = 1.0f;
     double detune = 0.0;
     float tremoloDepth = 0.0f;
     uint32_t tremoloPhase = 0;

@@ -5,7 +5,8 @@
  "parameters": {
   "attack": 5,
   "release": 2.0,
-  "dynamics": 0.35
+  "dynamics": 0.35,
+  "studioSource": 3
  },
  "patch": {
   "sample": {

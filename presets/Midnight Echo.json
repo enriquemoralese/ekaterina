@@ -11,7 +11,8 @@
   "release": 0.7,
   "space": 0.4,
   "spaceLength": 6,
-  "air": 3
+  "air": 3,
+  "studioSource": 4
  },
  "patch": {
   "felt": {

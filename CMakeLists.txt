@@ -24,9 +24,12 @@ set(EKATERINA_WARNINGS -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion 
 
 add_library(ekaterina_engine STATIC
     engine/Engine.cpp
+    engine/Modulator.cpp
+    engine/Convolver.cpp
     engine/Reverb.cpp
     engine/Wavetable.cpp)
 target_include_directories(ekaterina_engine PUBLIC engine)
+target_link_libraries(ekaterina_engine PUBLIC "-framework Accelerate")
 target_compile_options(ekaterina_engine PRIVATE ${EKATERINA_WARNINGS} -O3)
 
 add_library(ekaterina_loading INTERFACE)

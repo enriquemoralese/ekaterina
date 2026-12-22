@@ -1,5 +1,13 @@
 # Progress
 
+## Second one-shot (21/12/2026), interface approved by Enrique, tag `one-shot-2`
+- No sounds added. All 30 presets render bit-identical to `one-shot-1`.
+- New: modulation by dragging, layers, filter, five modelled studio instruments, blend of two sounds, glide, mono, MPE, Human, six spaces plus dropped ones, undo, A/B, save, favourites, search, studio quality.
+- The modelled instruments and spaces have only been measured: nobody has listened to them yet.
+- Missing: several takes for the user's own recordings.
+- Not tested inside FL Studio: studio quality on export and MPE.
+- Dropped for now (Enrique): a rendered piano in a hall instead of the eclipse; the focus is elsewhere.
+
 ## One-shot build (21/12/2026), branch `one-shot`, UI approved by Enrique
 - 30 presets: 10 keys, 10 pads, 10 bells. The 4 approved ones are unchanged; he likes the keys and pads as a whole; bells have hits and misses, not listed yet.
 - New UI: animated eclipse that reacts to notes, preset browser, effects page, drop a sound to play it.

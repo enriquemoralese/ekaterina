@@ -28,17 +28,57 @@ namespace
 constexpr float dialStart = juce::MathConstants<float>::pi * 1.25f;
 constexpr float dialEnd = juce::MathConstants<float>::pi * 2.75f;
 
-juce::RangedAudioParameter& find (Processor& p, const juce::String& id)
+juce::Path heartShape (juce::Rectangle<float> a)
+{
+    juce::Path p;
+    p.startNewSubPath (a.getCentreX(), a.getBottom());
+    p.cubicTo (a.getX() - 0.15f * a.getWidth(), a.getY() + 0.5f * a.getHeight(), a.getX() + 0.1f * a.getWidth(), a.getY() - 0.2f * a.getHeight(), a.getCentreX(), a.getY() + 0.27f * a.getHeight());
+    p.cubicTo (a.getRight() - 0.1f * a.getWidth(), a.getY() - 0.2f * a.getHeight(), a.getRight() + 0.15f * a.getWidth(), a.getY() + 0.5f * a.getHeight(), a.getCentreX(), a.getBottom());
+    p.closeSubPath();
+    return p;
+}
+
+juce::RangedAudioParameter& find (Processor& p, const juce::String& id) { return knobParameter (p, id); }
+}
+
+juce::RangedAudioParameter& knobParameter (Processor& p, const juce::String& id)
 {
     auto* parameter = p.state().getParameter (id);
     jassert (parameter != nullptr);
     return *parameter;
 }
+
+void setWithGesture (juce::RangedAudioParameter& p, float value)
+{
+    p.beginChangeGesture();
+    p.setValueNotifyingHost (p.convertTo0to1 (value));
+    p.endChangeGesture();
+}
+
+juce::String sourceName (ekaterina::Source source) { return ekaterina::sourceNames[size_t (source)]; }
+
+void styleMenus (juce::LookAndFeel& l)
+{
+    l.setColour (juce::PopupMenu::backgroundColourId, juce::Colour (0xff1c1820));
+    l.setColour (juce::PopupMenu::textColourId, look::text);
+    l.setColour (juce::PopupMenu::headerTextColourId, look::quiet);
+    l.setColour (juce::PopupMenu::highlightedBackgroundColourId, juce::Colour (0xff3a3240));
+    l.setColour (juce::PopupMenu::highlightedTextColourId, look::text);
+    l.setColour (juce::TextEditor::backgroundColourId, look::panel);
+    l.setColour (juce::TextEditor::textColourId, look::text);
+    l.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    l.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
+    l.setColour (juce::TextEditor::highlightColourId, juce::Colour (0xff4a4052));
+    l.setColour (juce::CaretComponent::caretColourId, look::text);
 }
 
 Knob::Knob (Processor& p, const juce::String& id, const juce::String& label)
-    : parameter (find (p, id)), name (label), attachment (parameter, dial)
+    : owner (p), index (ekaterina::indexOf (std::string_view (id.toRawUTF8()))), parameter (find (p, id)), name (label), attachment (parameter, dial)
 {
+    for (size_t i = ekaterina::firstKnobTarget; i < ekaterina::modulationTargets.size(); ++i)
+        if (id == ekaterina::modulationTargets[i].id)
+            target = i;
+    dial.menu = [this] { showMenu(); };
     dial.setMouseDragSensitivity (180);
     dial.setDoubleClickReturnValue (true, parameter.convertFrom0to1 (parameter.getDefaultValue()));
     dial.setTitle (label);
@@ -56,15 +96,85 @@ void Knob::setAccent (juce::Colour c)
     }
 }
 
+void Knob::setHot (bool on)
+{
+    hot = on;
+    repaint();
+}
+
+void Knob::setDimmed (bool shouldDim)
+{
+    if (dimmed != shouldDim)
+    {
+        dimmed = shouldDim;
+        repaint();
+    }
+}
+
+void Knob::itemDropped (const SourceDetails& details)
+{
+    hot = false;
+    owner.addRoute (ekaterina::Source (int (details.description)), target);
+    followModulation();
+    repaint();
+}
+
+void Knob::followModulation()
+{
+    if (target == 0)
+        return;
+    const bool now = owner.routeFor (target) > 0;
+    const float offset = now ? owner.shownOffset (index) : 0.0f;
+    if (now == routed && std::abs (offset - live) < 0.002f)
+        return;
+    routed = now;
+    live = offset;
+    repaint();
+}
+
+void Knob::showMenu()
+{
+    juce::PopupMenu menu;
+    if (target > 0)
+    {
+        juce::PopupMenu sources;
+        for (int i = 1; i < int (ekaterina::Source::count); ++i)
+            sources.addItem (i, sourceName (ekaterina::Source (i)), true, owner.routeFor (target, ekaterina::Source (i)) > 0);
+        menu.addSubMenu ("Modulate with", sources);
+        menu.addItem (100, "Remove modulation", owner.routeFor (target) > 0);
+    }
+    menu.addItem (101, "Reset");
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<Knob> (this)] (int choice)
+    {
+        if (safe == nullptr || choice == 0)
+            return;
+        if (choice == 100)
+            safe->owner.clearRoutes (safe->target);
+        else if (choice == 101)
+            setWithGesture (safe->parameter, safe->parameter.convertFrom0to1 (safe->parameter.getDefaultValue()));
+        else
+            safe->owner.addRoute (ekaterina::Source (choice), safe->target);
+        safe->followModulation();
+    });
+}
+
 void Knob::resized() { dial.setBounds (getLocalBounds().withTrimmedBottom (20)); }
 
 void Knob::paint (juce::Graphics& g)
 {
     const auto area = dial.getBounds().toFloat();
-    const float size = std::min (area.getWidth(), area.getHeight()) - 6.0f;
+    const float size = std::min (area.getWidth(), area.getHeight()) - 11.0f;
     const auto centre = area.getCentre();
     const float r = 0.5f * size;
     const bool active = dial.isMouseOverOrDragging();
+    const juce::Graphics::ScopedSaveState saved (g);
+    if (dimmed && ! active)
+        g.beginTransparencyLayer (0.38f);
+    if (hot)
+    {
+        g.setColour (accent.withAlpha (0.22f));
+        g.fillEllipse (juce::Rectangle<float> (size + 6.0f, size + 6.0f).withCentre (centre));
+    }
     const float place = parameter.getValue();
     const float angle = dialStart + place * (dialEnd - dialStart);
     const juce::PathStrokeType stroke (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
@@ -78,7 +188,7 @@ void Knob::paint (juce::Graphics& g)
     g.strokePath (track, stroke);
 
     const auto& range = parameter.getNormalisableRange();
-    const float zero = range.start < 0.0f && range.end > 0.0f && parameter.paramID == "air" ? parameter.convertTo0to1 (0.0f) : 0.0f;
+    const float zero = range.start < 0.0f && range.end > 0.0f && (parameter.paramID == "air" || parameter.paramID == "blendOctave") ? parameter.convertTo0to1 (0.0f) : 0.0f;
     const float from = dialStart + zero * (dialEnd - dialStart);
     if (std::abs (angle - from) > 0.01f)
     {
@@ -94,9 +204,25 @@ void Knob::paint (juce::Graphics& g)
     g.setColour (look::text);
     g.drawLine ({ base, tip }, 2.2f);
 
+    if (routed)
+    {
+        const float moved = ekaterina::moved (ekaterina::parameterDescriptions[index], parameter.convertFrom0to1 (place), live);
+        const float at = dialStart + parameter.convertTo0to1 (moved) * (dialEnd - dialStart);
+        if (std::abs (at - angle) > 0.01f)
+        {
+            juce::Path reach;
+            reach.addCentredArc (centre.x, centre.y, r + 2.6f, r + 2.6f, 0.0f, std::min (at, angle), std::max (at, angle), true);
+            g.setColour (look::text.withAlpha (0.55f));
+            g.strokePath (reach, juce::PathStrokeType (1.8f));
+        }
+        g.setColour (look::text);
+        g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (centre.getPointOnCircumference (r + 2.6f, at)));
+    }
     g.setFont (look::font (13.5f));
     g.setColour (active ? look::text : look::quiet);
     g.drawText (active ? parameter.getCurrentValueAsText() : name, getLocalBounds().removeFromBottom (20), juce::Justification::centred);
+    if (dimmed && ! active)
+        g.endTransparencyLayer();
 }
 
 EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const std::vector<std::pair<juce::String, juce::String>>& controls)
@@ -108,7 +234,15 @@ EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const s
         knobs.push_back (std::make_unique<Knob> (p, id, label));
         addAndMakeVisible (*knobs.back());
     }
+    if (kind == Kind::space)
+    {
+        selector = std::make_unique<ChoiceButton> (p, "spaceType", Processor::mineSpace + 1);
+        selector->allowed = [this] (int choice) { return choice != Processor::mineSpace || owner.spaceName().isNotEmpty(); };
+        addAndMakeVisible (*selector);
+    }
 }
+
+EffectModule::~EffectModule() = default;
 
 float EffectModule::value (size_t control) const { return parameters[control]->getValue(); }
 
@@ -119,12 +253,18 @@ void EffectModule::setAccent (juce::Colour c)
     accent = c;
     for (auto& knob : knobs)
         knob->setAccent (c);
+    if (selector != nullptr)
+        selector->setAccent (c);
 }
 
 void EffectModule::advance (float seconds, float level)
 {
     phase += seconds;
     energy = level;
+    for (auto& knob : knobs)
+        knob->followModulation();
+    if (selector != nullptr)
+        selector->refresh();
     repaint (0, 0, getWidth(), 164);
 }
 
@@ -148,6 +288,8 @@ void EffectModule::mouseUp (const juce::MouseEvent& e)
 
 void EffectModule::resized()
 {
+    if (selector != nullptr)
+        selector->setBounds (74, 9, getWidth() - 112, 25);
     auto area = getLocalBounds().reduced (10, 0).withTrimmedBottom (12);
     auto row = area.removeFromBottom (90);
     const int width = row.getWidth() / int (knobs.size());
@@ -275,7 +417,43 @@ void EffectModule::paint (juce::Graphics& g)
     g.strokePath (shape, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
-Browser::Browser (Processor& p) : owner (p) {}
+Browser::Browser (Processor& p) : owner (p)
+{
+    search.setFont (look::font (15.0f));
+    search.setTextToShowWhenEmpty ("Search", look::quiet);
+    search.setIndents (14, 7);
+    search.setColour (juce::TextEditor::backgroundColourId, look::panel);
+    search.setColour (juce::TextEditor::textColourId, look::text);
+    search.setColour (juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    search.setColour (juce::TextEditor::focusedOutlineColourId, look::line.brighter (0.4f));
+    search.setTitle ("Search sounds");
+    search.onTextChange = [this]
+    {
+        scroll = 0.0f;
+        repaint();
+    };
+    search.onEscapeKey = [this]
+    {
+        search.clear();
+        search.giveAwayKeyboardFocus();
+    };
+    search.onReturnKey = [this]
+    {
+        if (const auto list = rows(); ! list.empty())
+            owner.choosePreset (list.front()->name);
+        search.giveAwayKeyboardFocus();
+    };
+    addAndMakeVisible (search);
+}
+
+void Browser::resized() { search.setBounds (2, 0, getWidth() - 4, 32); }
+
+void Browser::setCategory (const juce::String& name)
+{
+    category = name;
+    scroll = 0.0f;
+    repaint();
+}
 
 void Browser::setAccent (juce::Colour c)
 {
@@ -302,9 +480,10 @@ void Browser::refresh()
         return;
     shown = now;
     version = owner.presetListVersion();
-    for (const auto& p : owner.presetList())
-        if (p.name == shown)
-            category = p.category;
+    if (category != "Saved")
+        for (const auto& p : owner.presetList())
+            if (p.name == shown)
+                category = p.category;
     const auto list = rows();
     for (size_t i = 0; i < list.size(); ++i)
         if (list[i]->name == shown)
@@ -321,7 +500,8 @@ std::vector<const Processor::Preset*> Browser::rows() const
 {
     std::vector<const Processor::Preset*> list;
     for (const auto& p : owner.presetList())
-        if (p.category == category)
+        if (const auto query = search.getText().trim(); query.isNotEmpty() ? (p.name + " " + p.description + " " + p.category).containsIgnoreCase (query)
+                                                                           : category == "Saved" ? owner.isFavorite (p.name) : p.category == category)
             list.push_back (&p);
     return list;
 }
@@ -363,13 +543,42 @@ void Browser::mouseDown (const juce::MouseEvent& e)
 {
     if (e.y < tabsHeight)
     {
-        category = juce::StringArray { "Keys", "Pads", "Bells", "Mine" }[juce::jlimit (0, 3, e.x * 4 / std::max (1, getWidth()))];
-        scroll = 0.0f;
-        repaint();
+        search.clear();
+        setCategory (juce::StringArray { "Keys", "Pads", "Bells", "Mine", "Saved" }[juce::jlimit (0, 4, e.x * 5 / std::max (1, getWidth()))]);
         return;
     }
-    if (const int row = rowAt (e.getPosition()); row >= 0)
-        owner.choosePreset (rows()[size_t (row)]->name);
+    const int row = rowAt (e.getPosition());
+    if (row < 0)
+        return;
+    const auto name = rows()[size_t (row)]->name;
+    const bool mine = rows()[size_t (row)]->category == "Mine";
+    if (e.mods.isPopupMenu())
+    {
+        juce::PopupMenu menu;
+        menu.addItem (1, owner.isFavorite (name) ? "Remove from Saved" : "Add to Saved");
+        menu.addItem (2, "Blend with the current sound", name != owner.presetName());
+        if (mine)
+            menu.addItem (3, "Move to Trash");
+        menu.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Browser> (this), name] (int choice)
+        {
+            if (safe == nullptr)
+                return;
+            if (choice == 1)
+                safe->owner.toggleFavorite (name);
+            else if (choice == 2)
+                safe->owner.choosePartner (name);
+            else if (choice == 3)
+                safe->owner.deleteSound (name);
+            safe->repaint();
+        });
+    }
+    else if (e.x > getWidth() - 40)
+    {
+        owner.toggleFavorite (name);
+        repaint();
+    }
+    else
+        owner.choosePreset (name);
 }
 
 void Browser::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
@@ -381,12 +590,13 @@ void Browser::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDet
 
 void Browser::paint (juce::Graphics& g)
 {
-    const juce::StringArray tabs { "Keys", "Pads", "Bells", "Mine" };
-    const float width = float (getWidth()) / 4.0f;
+    const juce::StringArray tabs { "Keys", "Pads", "Bells", "Mine", "Saved" };
+    const float width = float (getWidth()) / 5.0f;
+    const bool searching = search.getText().trim().isNotEmpty();
     for (int i = 0; i < tabs.size(); ++i)
     {
-        const juce::Rectangle<float> cell (width * float (i), 0.0f, width, float (tabsHeight) - 8.0f);
-        const bool on = tabs[i] == category;
+        const juce::Rectangle<float> cell (width * float (i), float (searchHeight), width, float (tabsHeight - searchHeight) - 8.0f);
+        const bool on = tabs[i] == category && ! searching;
         g.setColour (on ? look::text : look::quiet);
         g.setFont (look::font (15.0f, on));
         g.drawText (tabs[i], cell, juce::Justification::centred);
@@ -399,7 +609,7 @@ void Browser::paint (juce::Graphics& g)
     const auto drop = dropArea();
     const auto list = rows();
     {
-        const juce::Graphics::ScopedSaveState saved (g);
+        const juce::Graphics::ScopedSaveState clip (g);
         g.reduceClipRegion (0, tabsHeight, getWidth(), getHeight() - tabsHeight - (drop.isEmpty() ? 0 : 120));
         for (size_t i = 0; i < list.size(); ++i)
         {
@@ -413,12 +623,20 @@ void Browser::paint (juce::Graphics& g)
             g.setColour (chosen ? look::text : look::text.withAlpha (0.78f));
             g.setFont (look::font (16.0f, chosen));
             g.drawText (list[i]->name, row.withTrimmedLeft (16.0f).withTrimmedRight (30.0f), juce::Justification::centredLeft);
-            if (chosen)
+            const bool saved = owner.isFavorite (list[i]->name);
+            if (saved || int (i) == hovered)
             {
-                g.setColour (accent);
-                g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ row.getRight() - 18.0f, row.getCentreY() }));
+                const auto heart = heartShape (juce::Rectangle<float> (13.0f, 12.0f).withCentre ({ row.getRight() - 20.0f, row.getCentreY() }));
+                g.setColour (saved ? look::accentFor (list[i]->category) : look::quiet);
+                saved ? g.fillPath (heart) : g.strokePath (heart, juce::PathStrokeType (1.3f));
             }
         }
+    }
+    if (list.empty() && drop.isEmpty())
+    {
+        g.setColour (look::quiet);
+        g.setFont (look::font (14.0f));
+        g.drawFittedText (searching ? "Nothing matches" : "Tap the heart next to a sound to keep it here", getLocalBounds().withTrimmedTop (tabsHeight + 14).withHeight (44).reduced (18, 0), juce::Justification::centredTop, 2);
     }
     if (drop.isEmpty())
         return;
@@ -517,6 +735,15 @@ void TextButton::setOn (bool shouldBeOn, juce::Colour c)
     repaint();
 }
 
+void TextButton::setLabel (const juce::String& text)
+{
+    if (label != text)
+    {
+        label = text;
+        repaint();
+    }
+}
+
 void TextButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
@@ -580,4 +807,175 @@ void LevelSlider::paint (juce::Graphics& g)
     g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * level), 2.0f);
     g.setColour (look::text);
     g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ bar.getX() + 6.0f + parameter.getValue() * (bar.getWidth() - 12.0f), bar.getCentreY() }));
+}
+
+ChoiceButton::ChoiceButton (Processor& p, const juce::String& id, int count, const juce::String& text) : parameter (find (p, id)), choices (count), prefix (text)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTitle (parameter.getName (40));
+    refresh();
+}
+
+void ChoiceButton::refresh()
+{
+    if (const auto now = parameter.getCurrentValueAsText(); now != shown)
+    {
+        shown = now;
+        repaint();
+    }
+}
+
+void ChoiceButton::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (juce::Colour (isMouseOver() ? 0xff2f2935 : 0xff231e28));
+    g.fillRoundedRectangle (area, 6.0f);
+    const auto arrow = area.removeFromRight (20.0f);
+    juce::Path p;
+    p.addTriangle (arrow.getX() + 3.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 11.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 7.0f, arrow.getCentreY() + 3.0f);
+    g.setColour (accent);
+    g.fillPath (p);
+    g.setColour (look::text);
+    g.setFont (look::font (13.5f));
+    g.drawFittedText (prefix + shown, area.withTrimmedLeft (9.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+
+void ChoiceButton::mouseDown (const juce::MouseEvent&)
+{
+    juce::PopupMenu menu;
+    const int current = juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue()));
+    for (int i = 0; i < choices; ++i)
+        menu.addItem (i + 1, parameter.getText (parameter.convertTo0to1 (float (i)), 40), allowed == nullptr || allowed (i), i == current);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<ChoiceButton> (this)] (int choice)
+    {
+        if (safe == nullptr || choice == 0)
+            return;
+        setWithGesture (safe->parameter, float (choice - 1));
+        safe->refresh();
+    });
+}
+
+SwitchButton::SwitchButton (Processor& p, const juce::String& id, const juce::String& text) : parameter (find (p, id)), label (text)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTitle (parameter.getName (40));
+    refresh();
+}
+
+void SwitchButton::refresh()
+{
+    if (const bool now = parameter.getValue() > 0.5f; now != on)
+    {
+        on = now;
+        repaint();
+    }
+}
+
+void SwitchButton::mouseDown (const juce::MouseEvent&)
+{
+    setWithGesture (parameter, on ? 0.0f : 1.0f);
+    refresh();
+}
+
+void SwitchButton::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (on ? accent.withAlpha (0.24f) : juce::Colour (isMouseOver() ? 0xff2f2935 : 0xff231e28));
+    g.fillRoundedRectangle (area, 6.0f);
+    if (on)
+    {
+        g.setColour (accent.withAlpha (0.7f));
+        g.drawRoundedRectangle (area, 6.0f, 1.2f);
+    }
+    g.setColour (on ? look::text : look::quiet);
+    g.setFont (look::font (13.5f, on));
+    g.drawText (label, area, juce::Justification::centred);
+}
+
+SourceChip::SourceChip (Processor& p, ekaterina::Source s) : owner (p), source (s)
+{
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    setTitle (sourceName (s) + ", drag onto a knob");
+}
+
+void SourceChip::follow (juce::Colour c)
+{
+    bool now = false;
+    for (int i = 1; i <= ekaterina::routeCount && ! now; ++i)
+        now = juce::roundToInt (owner.knob ("mod" + juce::String (i) + "Source")) == int (source) && owner.knob ("mod" + juce::String (i) + "Target") > 0.5f;
+    const float next = owner.shownSource (source);
+    if (now == used && std::abs (next - level) < 0.01f && c == accent)
+        return;
+    used = now;
+    level = next;
+    accent = c;
+    repaint();
+}
+
+void SourceChip::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat().reduced (1.5f);
+    g.setColour (juce::Colour (isMouseOver() ? 0xff332c39 : 0xff1d1921));
+    g.fillRoundedRectangle (area, 6.0f);
+    const auto bar = area.reduced (7.0f, 0.0f).removeFromBottom (4.0f).withTrimmedBottom (2.0f);
+    const float from = level < 0.0f ? 0.5f + 0.5f * level : source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 ? 0.5f : 0.0f;
+    const bool swings = source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 || source == ekaterina::Source::note || source == ekaterina::Source::random;
+    const float width = swings ? 0.5f * std::abs (level) : std::abs (level);
+    g.setColour (accent.withAlpha (used ? 1.0f : 0.45f));
+    g.fillRect (juce::Rectangle<float> (bar.getX() + (swings && level >= 0.0f ? 0.5f : from) * bar.getWidth(), bar.getY(), width * bar.getWidth(), bar.getHeight()));
+    g.setColour (used || isMouseOver() ? look::text : look::quiet);
+    g.setFont (look::font (12.5f, used));
+    g.drawText (sourceName (source), area.withTrimmedBottom (3.0f), juce::Justification::centred);
+}
+
+void SourceChip::mouseDrag (const juce::MouseEvent&)
+{
+    if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (this); container != nullptr && ! container->isDragAndDropActive())
+        container->startDragging (int (source), this, juce::ScaledImage (createComponentSnapshot (getLocalBounds(), true, 2.0f), 2.0));
+}
+
+Strip::Strip (const juce::String& text, bool springsBack, std::function<void (float)> a) : label (text), springs (springsBack), action (std::move (a)) { setTitle (text); }
+
+void Strip::setAccent (juce::Colour c)
+{
+    if (accent != c)
+    {
+        accent = c;
+        repaint();
+    }
+}
+
+void Strip::move (const juce::MouseEvent& e)
+{
+    const float place = 1.0f - juce::jlimit (0.0f, 1.0f, (float (e.y) - 6.0f) / std::max (1.0f, float (getHeight()) - 30.0f));
+    value = springs ? 2.0f * place - 1.0f : place;
+    action (value);
+    repaint();
+}
+
+void Strip::mouseUp (const juce::MouseEvent&)
+{
+    if (! springs)
+        return;
+    value = 0.0f;
+    action (0.0f);
+    repaint();
+}
+
+void Strip::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds().toFloat();
+    g.setColour (look::quiet);
+    g.setFont (look::font (11.5f));
+    g.drawText (label, area.removeFromBottom (17.0f), juce::Justification::centred);
+    const auto slot = area.reduced (3.0f, 1.0f);
+    g.setColour (juce::Colour (0xff1d1921));
+    g.fillRoundedRectangle (slot, 6.0f);
+    const float place = springs ? 0.5f + 0.5f * value : value;
+    const float y = slot.getBottom() - 6.0f - place * (slot.getHeight() - 12.0f);
+    const float base = springs ? slot.getCentreY() : slot.getBottom() - 6.0f;
+    g.setColour (accent.withAlpha (0.35f));
+    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (slot.getX() + 5.0f, std::min (y, base), slot.getRight() - 5.0f, std::max (y, base)));
+    g.setColour (accent);
+    g.fillRoundedRectangle (slot.getX() + 3.0f, y - 2.0f, slot.getWidth() - 6.0f, 4.0f, 2.0f);
 }

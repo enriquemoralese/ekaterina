@@ -14,7 +14,8 @@
   "chorus": 0.4,
   "chorusRate": 0.15,
   "space": 0.5,
-  "spaceLength": 7
+  "spaceLength": 7,
+  "studioSource": 4
  },
  "patch": {
   "sample": {

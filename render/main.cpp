@@ -24,6 +24,8 @@ struct Options
     bool dry = false;
     bool impulseResponse = false;
     juce::File colorInput;
+    juce::File space;
+    std::vector<std::pair<juce::String, float>> settings;
     ekaterina::SampleFormat format = ekaterina::SampleFormat::int16;
 };
 
@@ -63,6 +65,19 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
         else if (key == "--color-input") o.colorInput = argumentPath (value);
         else if (key == "--midi") o.midi = argumentPath (value);
         else if (key == "--out") o.output = argumentPath (value);
+        else if (key == "--space") o.space = argumentPath (value);
+        else if (key == "--set")
+        {
+            const auto id = value.upToFirstOccurrenceOf ("=", false, false);
+            const auto index = ekaterina::indexOf (std::string_view (id.toRawUTF8()));
+            if (index >= ekaterina::parameterDescriptions.size() || ! value.contains ("="))
+            {
+                error = "--set needs a known parameter: " + value;
+                return false;
+            }
+            const auto& range = ekaterina::parameterDescriptions[index].range;
+            o.settings.emplace_back (id, std::clamp (value.fromFirstOccurrenceOf ("=", false, false).getFloatValue(), range.minimum, range.maximum));
+        }
         else if (key == "--samples") o.samples = argumentPath (value);
         else if (key == "--rate") o.rate = value.getDoubleValue();
         else if (key == "--block") o.block = value.getIntValue();
@@ -84,7 +99,7 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
     }
     if (o.preset == juce::File() || (o.midi == juce::File() && ! o.impulseResponse && o.colorInput == juce::File()) || o.output == juce::File())
     {
-        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response | --color-input in.wav) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry]";
+        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response | --color-input in.wav) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--space ir.flac] [--set parameter=value ...]";
         return false;
     }
     if (o.rate < 8000.0 || o.rate > 384000.0 || o.block < 1 || o.block > 8192)
@@ -221,7 +236,16 @@ int main (int argc, char* argv[])
         return fail (error);
 
     const auto loadStart = std::chrono::steady_clock::now();
-    auto loaded = ekaterina::loadPreset (o.preset, o.samples, o.format);
+    const auto chosen = [&o] (const char* id)
+    {
+        float value = -1.0f;
+        for (const auto& [name, v] : o.settings)
+            if (name == id)
+                value = v;
+        return value;
+    };
+    const int studio = chosen ("studio") > 0.0f && chosen ("studioSource") >= 0.0f ? juce::roundToInt (chosen ("studioSource")) : ekaterina::studioFromPreset;
+    auto loaded = ekaterina::loadPreset (o.preset, o.samples, o.format, {}, o.samples, studio);
     const double loadSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - loadStart).count();
     if (loaded.program == nullptr)
         return fail (loaded.error);
@@ -237,6 +261,16 @@ int main (int argc, char* argv[])
     ekaterina::Engine engine;
     for (const auto& [id, value] : loaded.parameters)
         ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
+    for (const auto& [id, value] : o.settings)
+        ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
+    std::unique_ptr<ekaterina::SpaceKernel> space;
+    if (o.space != juce::File())
+    {
+        space = ekaterina::loadSpace (o.space, o.rate, chosen ("spaceLength"));
+        if (space == nullptr)
+            return fail ("could not read the space " + o.space.getFullPathName());
+        engine.setSpace (space.get());
+    }
     engine.prepare (o.rate);
     engine.setEffectsBypassed (o.dry);
     engine.publishProgram (loaded.program.get());
