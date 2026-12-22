@@ -43,9 +43,11 @@ public:
     void setDimmed (bool shouldDim);
 
     bool isInterestedInDragSource (const SourceDetails&) override { return target > 0; }
-    void itemDragEnter (const SourceDetails&) override { setHot (true); }
+    void itemDragEnter (const SourceDetails&) override;
     void itemDragExit (const SourceDetails&) override { setHot (false); }
     void itemDropped (const SourceDetails&) override;
+    /** Connects a source, or takes it off when it is already moving this knob. */
+    void toggleSource (ekaterina::Source);
 
 private:
     struct Dial final : juce::Slider
@@ -76,6 +78,8 @@ private:
     bool hot = false;
     bool dimmed = false;
     float live = 0.0f;
+    juce::String movers;
+    juce::String offered;
 
     juce::RangedAudioParameter& parameter;
     juce::String name;

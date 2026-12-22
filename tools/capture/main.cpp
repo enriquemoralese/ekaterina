@@ -103,11 +103,15 @@ int main (int argc, char* argv[])
                 processor.setKnob (id, value);
             processor.addRoute (ekaterina::Source::lfo1, 21);
             processor.addRoute (ekaterina::Source::env1, 5);
+            for (const auto source : { ekaterina::Source::lfo1, ekaterina::Source::lfo2, ekaterina::Source::env1, ekaterina::Source::env2, ekaterina::Source::velocity, ekaterina::Source::wheel })
+                processor.addRoute (source, 6);
+            processor.addRoute (ekaterina::Source::velocity, 17);
             processor.choosePartner ("Ooh Choir");
             processor.setKnob ("mod5Amount", -0.4f);
             for (const auto& [view, title] : std::initializer_list<std::pair<Editor::View, const char*>> { { Editor::View::sound, " sound.png" }, { Editor::View::motion, " motion.png" } })
             {
                 editor.show (view);
+                processor.showNotice ("LFO 1 now moves Cutoff. Right-click the knob to remove it.");
                 run (processor, editor, 70, { 53, 60, 64 });
                 saved = save (editor, folder.getChildFile (name + title)) && saved;
             }

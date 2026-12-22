@@ -363,6 +363,87 @@ float loudness (Processor& p, int note, int blocks = 200, int skip = 100)
     return float (std::sqrt (sum / (blocks - skip)));
 }
 
+Knob* firstKnob (juce::Component& parent, const juce::String& name)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (auto* knob = dynamic_cast<Knob*> (child); knob != nullptr && knob->getNumChildComponents() > 0 && knob->getChildComponent (0)->getTitle() == name)
+            return knob;
+        if (auto* found = firstKnob (*child, name))
+            return found;
+    }
+    return nullptr;
+}
+
+void testKnobSaysWhatMovesIt()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    Editor editor (p);
+    auto* air = firstKnob (editor, "Air");
+    check (air != nullptr, "the Air knob is on the Play page");
+    if (air == nullptr)
+        return;
+    const auto target = size_t (6);
+    const auto picture = [air] { return air->createComponentSnapshot (air->getLocalBounds(), true, 1.0f); };
+    const auto differs = [] (const juce::Image& a, const juce::Image& b)
+    {
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                    return true;
+        return false;
+    };
+    check (p.movedBy (target) == "Wheel", "Air starts with the wheel on it and says so");
+    p.clearRoutes (target);
+    air->followModulation();
+    const auto plain = picture();
+    const auto drop = [air] (ekaterina::Source source) { air->itemDropped ({ int (source), nullptr, {} }); };
+    drop (ekaterina::Source::macro1);
+    check (p.movedBy (target) == "Macro 1" && p.notice().contains ("Macro 1 now moves Air"), "a dropped source is named and explained: " + p.notice());
+    const auto one = picture();
+    drop (ekaterina::Source::macro2);
+    drop (ekaterina::Source::macro2);
+    const auto two = picture();
+    check (p.movedBy (target) == "Macro 2 +1" && differs (plain, one) && differs (one, two), "each new source changes what the knob says, and a repeated one adds nothing");
+    air->toggleSource (ekaterina::Source::macro1);
+    check (p.movedBy (target) == "Macro 2" && p.routeFor (target, ekaterina::Source::macro1) == 0, "the menu takes off one source and leaves the other");
+    air->toggleSource (ekaterina::Source::macro3);
+    check (p.movedBy (target) == "Macro 3 +1", "the menu connects a source, and the newest is named even in an earlier slot");
+    p.clearRoutes (target);
+    air->followModulation();
+    check (p.movedBy (target).isEmpty() && ! differs (plain, picture()), "a knob with nothing moving it looks as before");
+    air->itemDragEnter ({ int (ekaterina::Source::lfo1), nullptr, {} });
+    const auto offeredFirst = picture();
+    air->itemDragEnter ({ int (ekaterina::Source::macro4), nullptr, {} });
+    check (differs (offeredFirst, picture()), "the knob under a dragged source names it");
+    air->itemDragExit ({ 0, nullptr, {} });
+
+    drop (ekaterina::Source::macro1);
+    p.setKnob ("mod2Amount", 0.0f);
+    check (p.movedBy (target).isEmpty(), "a source with no amount is not named");
+    p.setKnob ("mod2Amount", 0.3f);
+    p.setKnob ("mod6Target", float (target));
+    p.setKnob ("mod6Amount", 0.3f);
+    p.setKnob ("mod6Source", float (int (ekaterina::Source::macro1)));
+    check (p.movedBy (target) == "Macro 1", "a source connected twice counts once");
+    bool safe = true;
+    for (int i = int (ekaterina::Source::count); i <= 31; ++i)
+    {
+        p.setKnob ("mod6Source", float (i));
+        safe = safe && p.movedBy (target) == "Macro 1";
+    }
+    check (safe, "a source number that does not exist is never named");
+    for (const auto view : { Editor::View::play, Editor::View::sound, Editor::View::motion, Editor::View::effects, Editor::View::samples })
+    {
+        editor.show (view);
+        drop (ekaterina::Source::macro1);
+        editor.tick (0.016f);
+        check (editor.shownMessage().contains ("now moves Air"), "the message is on the open page");
+    }
+}
+
 void testUndoAndSides()
 {
     Processor p;
@@ -416,10 +497,10 @@ void testSaveBlendStudio()
     pump (p, 1200);
     p.setKnob ("studio", 0.0f);
     p.setKnob ("blend", 1.0f);
-    const float together = loudness (p, 60);
+    const float together = loudness (p, 60, 900, 300);
     p.setKnob ("blend", 0.0f);
     loudness (p, 60);
-    const float quiet = loudness (p, 60);
+    const float quiet = loudness (p, 60, 900, 300);
     check (together > 1.15f * quiet, "a blended sound is heard: " + juce::String (together, 4) + " against " + juce::String (quiet, 4));
 
     p.setKnob ("blend", 0.5f);
@@ -1115,6 +1196,7 @@ int main (int argc, char* argv[])
     }
     if (part == "studio" || part == "all")
     {
+        testKnobSaysWhatMovesIt();
         testUndoAndSides();
         testSaveBlendStudio();
         testSpaces();

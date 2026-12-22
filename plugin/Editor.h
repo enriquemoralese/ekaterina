@@ -30,6 +30,8 @@ public:
     void askForName() { saveBox.open(); }
     void closeNameBox() { saveBox.close(); }
     void tick (float seconds);
+    /** What the open page tells the user right now, empty when nothing is shown. */
+    juce::String shownMessage() const;
 
     bool isInterestedInFileDrag (const juce::StringArray& files) override;
     void fileDragEnter (const juce::StringArray& files, int x, int y) override { fileDragMove (files, x, y); }
@@ -53,6 +55,12 @@ private:
         juce::String notice;
     };
 
+    struct MessageLine final : juce::Component
+    {
+        void paint (juce::Graphics&) override;
+        juce::String text;
+    };
+
     void timerCallback() override;
     void paintCanvas (juce::Graphics&);
     const Processor::Preset* currentPreset() const;
@@ -64,6 +72,7 @@ private:
     Browser browser;
     Eclipse eclipse;
     NamePlate plate;
+    MessageLine message;
     ArrowButton previous;
     ArrowButton next;
     std::array<std::unique_ptr<TextButton>, 5> tabs;

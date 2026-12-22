@@ -1,5 +1,8 @@
 # Progress
 
+## Knobs say what moves them (22/12/2026)
+- Source named above the knob's label, a message on drop, and one source can be removed from the right-click menu. Approved by Enrique. The blend test measured the slow choir too early and failed now and then, also before this change; it now listens for longer.
+
 ## Samples page (22/12/2026)
 - New fifth page: 14 voices (175 cuts) from VocalSet, three ways to play (Keys, Slices, Chop), formant, tune, speed, double, tape pitch, your own acapella cut and tuned by itself, and a chop you can drag to the song as a two-bar WAV.
 - Measured: held notes 0.3 to 3 cents from the key (median per kit), 456 notes checked for the right octave, one voice about 0.2 % CPU, 14 MB on disk, a kit loads in 0.1 to 0.5 s and only when the page or Samples is used.

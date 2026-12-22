@@ -113,12 +113,29 @@ void Knob::setDimmed (bool shouldDim)
     }
 }
 
+void Knob::itemDragEnter (const SourceDetails& details)
+{
+    offered = sourceName (ekaterina::Source (int (details.description)));
+    setHot (true);
+}
+
 void Knob::itemDropped (const SourceDetails& details)
 {
     hot = false;
-    owner.addRoute (ekaterina::Source (int (details.description)), target);
+    const auto source = ekaterina::Source (int (details.description));
+    if (owner.addRoute (source, target))
+        owner.showNotice (sourceName (source) + " now moves " + name + ". Right-click the knob to remove it.");
     followModulation();
     repaint();
+}
+
+void Knob::toggleSource (ekaterina::Source source)
+{
+    if (owner.routeFor (target, source) > 0)
+        owner.clearRoutes (target, source);
+    else
+        owner.addRoute (source, target);
+    followModulation();
 }
 
 void Knob::followModulation()
@@ -127,9 +144,11 @@ void Knob::followModulation()
         return;
     const bool now = owner.routeFor (target) > 0;
     const float offset = now ? owner.shownOffset (index) : 0.0f;
-    if (now == routed && std::abs (offset - live) < 0.002f)
+    const auto by = now ? owner.movedBy (target) : juce::String();
+    if (now == routed && by == movers && std::abs (offset - live) < 0.002f)
         return;
     routed = now;
+    movers = by;
     live = offset;
     repaint();
 }
@@ -155,7 +174,7 @@ void Knob::showMenu()
         else if (choice == 101)
             setWithGesture (safe->parameter, safe->parameter.convertFrom0to1 (safe->parameter.getDefaultValue()));
         else
-            safe->owner.addRoute (ekaterina::Source (choice), safe->target);
+            safe->toggleSource (ekaterina::Source (choice));
         safe->followModulation();
     });
 }
@@ -219,6 +238,12 @@ void Knob::paint (juce::Graphics& g)
         }
         g.setColour (look::text);
         g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (centre.getPointOnCircumference (r + 2.6f, at)));
+    }
+    if (const auto& by = hot ? offered : movers; by.isNotEmpty())
+    {
+        g.setFont (look::font (10.5f, true));
+        g.setColour (accent);
+        g.drawFittedText (by, juce::Rectangle<float> (float (getWidth()), 13.0f).withCentre ({ centre.x, centre.y + r - 1.0f }).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     g.setFont (look::font (13.5f));
     g.setColour (active ? look::text : look::quiet);

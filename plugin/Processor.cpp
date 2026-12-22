@@ -1361,6 +1361,7 @@ int Processor::routeFor (size_t target, ekaterina::Source source) const
 
 bool Processor::addRoute (ekaterina::Source source, size_t target)
 {
+    newestSource[target] = source;
     if (routeFor (target, source) > 0)
         return true;
     for (int i = 1; i <= ekaterina::routeCount; ++i)
@@ -1379,10 +1380,31 @@ bool Processor::addRoute (ekaterina::Source source, size_t target)
     return false;
 }
 
-void Processor::clearRoutes (size_t target)
+juce::String Processor::movedBy (size_t target) const
+{
+    std::array<bool, size_t (ekaterina::Source::count)> moving {};
+    int last = 0;
+    for (int i = 1; i <= ekaterina::routeCount; ++i)
+    {
+        const auto id = "mod" + juce::String (i);
+        const int from = juce::roundToInt (knob (id + "Source"));
+        if (from <= 0 || from >= int (moving.size()) || size_t (juce::roundToInt (knob (id + "Target"))) != target || std::abs (knob (id + "Amount")) < 1.0e-6f)
+            continue;
+        moving[size_t (from)] = true;
+        last = from;
+    }
+    if (last == 0)
+        return {};
+    if (const auto newest = size_t (newestSource[target]); moving[newest])
+        last = int (newest);
+    const auto count = std::count (moving.begin(), moving.end(), true);
+    return ekaterina::sourceNames[size_t (last)] + (count > 1 ? " +" + juce::String (int (count) - 1) : juce::String());
+}
+
+void Processor::clearRoutes (size_t target, ekaterina::Source source)
 {
     for (int i = 1; i <= ekaterina::routeCount; ++i)
-        if (const auto id = "mod" + juce::String (i); size_t (juce::roundToInt (knob (id + "Target"))) == target)
+        if (const auto id = "mod" + juce::String (i); size_t (juce::roundToInt (knob (id + "Target"))) == target && (source == ekaterina::Source::none || juce::roundToInt (knob (id + "Source")) == int (source)))
         {
             setKnob (id + "Source", 0.0f);
             setKnob (id + "Target", 0.0f);

@@ -65,6 +65,8 @@ Editor::Editor (Processor& p)
     canvas.addChildComponent (saveBox);
     canvas.addChildComponent (rootDown);
     canvas.addChildComponent (rootUp);
+    canvas.addChildComponent (message);
+    message.setInterceptsMouseClicks (false, false);
     plate.setInterceptsMouseClicks (false, false);
 
     const std::vector<std::pair<juce::String, juce::String>> main { { "tone", "Tone" }, { "air", "Air" }, { "drive", "Drive" }, { "tape", "Wobble" }, { "echo", "Echo" },
@@ -114,6 +116,7 @@ Editor::Editor (Processor& p)
     saveBox.setBounds (canvas.getLocalBounds());
     const int keyboardTop = baseHeight - margin - keyboardHeight;
     const int chipsTop = keyboardTop - chipsHeight - 8;
+    message.setBounds (stageLeft, headerHeight + stageHeight, stageWidth, chipsTop - headerHeight - stageHeight);
     const float chipWidth = float (baseWidth - 2 * margin) / float (chips.size());
     for (size_t i = 0; i < chips.size(); ++i)
         chips[i]->setBounds (margin + juce::roundToInt (float (i) * chipWidth), chipsTop, juce::roundToInt (chipWidth), chipsHeight - 4);
@@ -316,6 +319,24 @@ void Editor::tick (float seconds)
         plate.notice = notice;
         plate.repaint();
     }
+    message.setVisible (warning.isNotEmpty() && view != View::play && view != View::samples);
+    if (warning != message.text)
+    {
+        message.text = warning;
+        message.repaint();
+    }
+}
+
+juce::String Editor::shownMessage() const
+{
+    return view == View::play ? plate.notice : view == View::samples ? owner.notice() : message.isVisible() ? message.text : juce::String();
+}
+
+void Editor::MessageLine::paint (juce::Graphics& g)
+{
+    g.setColour (look::text);
+    g.setFont (look::font (13.0f));
+    g.drawFittedText (text, getLocalBounds(), juce::Justification::centred, 1, 0.8f);
 }
 
 void Editor::NamePlate::paint (juce::Graphics& g)

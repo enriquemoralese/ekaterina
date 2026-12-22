@@ -133,7 +133,9 @@ public:
     float knob (const juce::String& id) const;
     int routeFor (size_t target, ekaterina::Source source = ekaterina::Source::none) const;
     bool addRoute (ekaterina::Source source, size_t target);
-    void clearRoutes (size_t target);
+    void clearRoutes (size_t target, ekaterina::Source source = ekaterina::Source::none);
+    /** What moves a knob, short enough for its label: the newest source and how many more. Sources with no amount do not count. */
+    juce::String movedBy (size_t target) const;
     void sendWheel (float amount) { pushKeyboardEvent (0xB0, 1, uint8_t (juce::jlimit (0, 127, juce::roundToInt (127.0f * amount)))); }
     void sendBend (float amount);
     float shownOffset (size_t parameter) const noexcept { return engine.shownOffset (parameter); }
@@ -212,6 +214,7 @@ private:
     int hostPrograms = 0;
     juce::File importRequest;
     juce::String importedName;
+    std::array<ekaterina::Source, ekaterina::modulationTargets.size()> newestSource {};
     juce::String noticeText;
     juce::uint32 noticeTime = 0;
     std::array<std::atomic<uint8_t>, 128> noteLevels {};
