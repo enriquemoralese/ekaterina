@@ -12,6 +12,8 @@ juce::Colour accentFor (const juce::String& category)
         return juce::Colour (0xff8ec9d8);
     if (category == "Mine")
         return juce::Colour (0xffb9c79a);
+    if (category == "Samples")
+        return juce::Colour (0xffb79ce0);
     return juce::Colour (0xffe3a869);
 }
 
@@ -188,7 +190,7 @@ void Knob::paint (juce::Graphics& g)
     g.strokePath (track, stroke);
 
     const auto& range = parameter.getNormalisableRange();
-    const float zero = range.start < 0.0f && range.end > 0.0f && (parameter.paramID == "air" || parameter.paramID == "blendOctave") ? parameter.convertTo0to1 (0.0f) : 0.0f;
+    const float zero = range.start < 0.0f && range.end > 0.0f && (parameter.paramID == "air" || parameter.paramID == "blendOctave" || parameter.paramID == "vocalFormant" || parameter.paramID == "vocalLevel") ? parameter.convertTo0to1 (0.0f) : parameter.paramID == "vocalSpeed" ? parameter.convertTo0to1 (1.0f) : 0.0f;
     const float from = dialStart + zero * (dialEnd - dialStart);
     if (std::abs (angle - from) > 0.01f)
     {
@@ -578,7 +580,10 @@ void Browser::mouseDown (const juce::MouseEvent& e)
         repaint();
     }
     else
+    {
+        owner.leaveSamplesOnly();
         owner.choosePreset (name);
+    }
 }
 
 void Browser::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)

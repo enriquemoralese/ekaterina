@@ -27,13 +27,14 @@ add_library(ekaterina_engine STATIC
     engine/Modulator.cpp
     engine/Convolver.cpp
     engine/Reverb.cpp
-    engine/Wavetable.cpp)
+    engine/Wavetable.cpp
+    engine/Vocal.cpp)
 target_include_directories(ekaterina_engine PUBLIC engine)
 target_link_libraries(ekaterina_engine PUBLIC "-framework Accelerate")
 target_compile_options(ekaterina_engine PRIVATE ${EKATERINA_WARNINGS} -O3)
 
 add_library(ekaterina_loading INTERFACE)
-target_sources(ekaterina_loading INTERFACE ${CMAKE_SOURCE_DIR}/engine/loading/SampleLoader.cpp)
+target_sources(ekaterina_loading INTERFACE ${CMAKE_SOURCE_DIR}/engine/loading/SampleLoader.cpp ${CMAKE_SOURCE_DIR}/engine/loading/VocalLoader.cpp)
 target_link_libraries(ekaterina_loading INTERFACE ekaterina_engine juce::juce_audio_formats juce::juce_cryptography)
 
 add_subdirectory(plugin)

@@ -444,7 +444,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
     if (parameters.bendRange.load() != appliedBendRange)
         updateBend();
 
-    if (numEvents == 0 && activeVoices() == 0 && reverb.isIdle() && convolver.isIdle() && effects.isIdle() && std::abs (residueLeft) + std::abs (residueRight) < 1.0e-7f)
+    if (insertLeft == nullptr && numEvents == 0 && activeVoices() == 0 && reverb.isIdle() && convolver.isIdle() && effects.isIdle() && std::abs (residueLeft) + std::abs (residueRight) < 1.0e-7f)
     {
         if (! idle)
         {
@@ -496,6 +496,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
     }
     while (nextEvent < numEvents)
         handleEvent (events[nextEvent++]);
+    setInsert (nullptr, nullptr);
 }
 
 void Engine::handleEvent (const MidiEvent& e) noexcept
@@ -1155,6 +1156,16 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
             amp.process (l, r, numSamples);
         if (degradeOn)
             degrade.process (l, r, numSamples);
+    }
+
+    if (insertLeft != nullptr)
+    {
+        const float level = current != nullptr ? 1.0f / dbToGain (current->patch.master.gainDb) : 1.0f;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            l[i] += level * insertLeft[start + i];
+            r[i] += level * insertRight[start + i];
+        }
     }
 
     if (! effectsBypassed && current != nullptr)

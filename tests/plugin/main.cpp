@@ -336,7 +336,7 @@ void testEditor()
         editor.setSize (int (Editor::baseWidth * size), int (Editor::baseHeight * size));
         for (int i = 0; i < 6; ++i)
         {
-            editor.show (Editor::View (i % 4));
+            editor.show (Editor::View (i % 5));
             editor.tick (0.016f);
         }
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds());
@@ -771,10 +771,348 @@ void testComputerKeyboard()
     check (resting() == keyboards.front(), "in the standalone app the computer keys go to the piano");
 }
 
+bool waitForVoice (Processor& p, const juce::String& name, int milliseconds = 15000)
+{
+    const auto end = juce::Time::getMillisecondCounter() + juce::uint32 (milliseconds);
+    while (juce::Time::getMillisecondCounter() < end)
+    {
+        pump (p, 30);
+        if (const auto kit = p.voiceKit(); kit != nullptr && juce::String (kit->name) == name)
+            return true;
+    }
+    return false;
+}
+
+juce::File writeAcapella (const juce::String& name, bool silent = false)
+{
+    const double rate = 44100.0;
+    juce::AudioBuffer<float> audio (2, int (3.0 * rate));
+    audio.clear();
+    double phase = 0.0;
+    for (int i = 0; i < audio.getNumSamples() && ! silent; ++i)
+    {
+        const double t = i / rate;
+        if (std::fmod (t, 1.0) > 0.75)
+            continue;
+        phase += 220.0 * std::exp2 (4.0 * std::floor (t) / 12.0) / rate;
+        double x = 0.0;
+        for (int h = 1; h <= 12; ++h)
+            x += std::sin (2.0 * M_PI * h * phase) / h;
+        const double edge = std::min (1.0, std::min (std::fmod (t, 1.0), 0.75 - std::fmod (t, 1.0)) * 100.0);
+        audio.setSample (0, i, float (0.2 * edge * x));
+        audio.setSample (1, i, float (0.2 * edge * x));
+    }
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile (name + ".wav");
+    file.deleteFile();
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
+    writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    return file;
+}
+
+void testSamplesModes()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    check (p.voiceKit() == nullptr && p.samplesMode() == 0, "no voice is loaded until somebody uses the Samples page");
+    check (p.voiceList().size() >= 14, "the shipped voices are listed: " + juce::String (int (p.voiceList().size())));
+    const float piano = loudness (p, 60);
+    p.chooseVoice ("Ruby");
+    check (waitForVoice (p, "Ruby") && p.samplesMode() == 1, "choosing a voice loads it and the keys play it");
+    p.setKnob ("space", 0.0f);
+    pump (p, 300);
+    const float voice = loudness (p, 69);
+    p.setKnob ("vocalLevel", -24.0f);
+    pump (p, 300);
+    const float low = loudness (p, 69);
+    check (voice > 1.0e-3f && low < 0.12f * voice, "with Samples alone the sound stays quiet");
+    p.setKnob ("vocalOn", 2.0f);
+    pump (p, 100);
+    check (loudness (p, 60) > 0.3f * piano, "with Both the sound plays again");
+    p.setKnob ("vocalLevel", 0.0f);
+    p.setKnob ("vocalOn", 1.0f);
+    juce::AudioBuffer<float> buffer (2, 256);
+    juce::MidiBuffer on;
+    on.addEvent (juce::MidiMessage::noteOn (1, 69, uint8_t (100)), 0);
+    p.processBlock (buffer, on);
+    p.setKnob ("vocalOn", 0.0f);
+    p.outputPeak();
+    pump (p, 100);
+    const float held = p.outputPeak();
+    pump (p, 2500);
+    p.outputPeak();
+    pump (p, 100);
+    check (held > 1.0e-3f && p.outputPeak() < 0.02f * held, "changing what the keys play lets held notes go");
+    p.setKnob ("vocalOn", 1.0f);
+    p.stepPreset (1);
+    check (p.samplesMode() == 0, "stepping to another sound plays that sound");
+
+    juce::AudioBuffer<float> large (2, 8192);
+    p.setKnob ("vocalOn", 1.0f);
+    juce::MidiBuffer late;
+    late.addEvent (juce::MidiMessage::noteOn (1, 69, uint8_t (100)), 6000);
+    p.processBlock (large, late);
+    check (large.getMagnitude (0, 5900) < 0.05f && large.getMagnitude (6000, 2192) > 0.01f, "a block larger than announced keeps the timing of its notes");
+    p.setQuality (Processor::Quality::studioAlways);
+    pump (p, 200);
+    check (loudness (p, 69) > 1.0e-3f, "the voice plays in studio quality");
+}
+
+double heardPitch (Processor& p, int note)
+{
+    juce::AudioBuffer<float> all (2, 24000);
+    juce::MidiBuffer on;
+    on.addEvent (juce::MidiMessage::noteOn (1, note, uint8_t (100)), 0);
+    for (int at = 0; at < all.getNumSamples(); at += 240)
+    {
+        juce::AudioBuffer<float> part (all.getArrayOfWritePointers(), 2, at, 240);
+        p.processBlock (part, on);
+        on.clear();
+    }
+    int best = 0;
+    double top = -1.0;
+    const float* x = all.getReadPointer (0);
+    for (int lag = 60; lag < 400; ++lag)
+    {
+        double cross = 0.0;
+        double a = 1.0e-12;
+        double b = 1.0e-12;
+        for (int i = 9000; i < 18000; ++i)
+        {
+            cross += double (x[i]) * double (x[i + lag]);
+            a += double (x[i]) * double (x[i]);
+            b += double (x[i + lag]) * double (x[i + lag]);
+        }
+        if (const double score = cross / std::sqrt (a * b); score > top + 0.02)
+        {
+            top = score;
+            best = lag;
+        }
+    }
+    juce::MidiBuffer off;
+    off.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+    juce::AudioBuffer<float> rest (2, 256);
+    p.processBlock (rest, off);
+    pump (p, 100);
+    return 48000.0 / best;
+}
+
+void testSamplesDetails()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 4096);
+    waitFor (p, "Soft Piano", 20000);
+    p.importVoice (writeAcapella ("Ekaterina Broken", true).getSiblingFile ("Ekaterina nothing.wav"));
+    pump (p, 500);
+    check (p.samplesMode() == 0 && p.notice().isNotEmpty(), "a refused file leaves the sound playing: " + p.notice());
+
+    p.chooseVoice ("Ivory");
+    waitForVoice (p, "Ivory");
+    p.setKnob ("space", 0.0f);
+    p.setKnob ("echo", 0.0f);
+    p.setKnob ("vocalRelease", 0.05f);
+    pump (p, 200);
+    juce::AudioBuffer<float> block (2, 4096);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 72, uint8_t (100)), 0);
+    for (int i = 0; i < 5; ++i)
+    {
+        p.processBlock (block, midi);
+        midi.clear();
+    }
+    const float held = block.getMagnitude (0, 4096);
+    midi.addEvent (juce::MidiMessage::noteOff (1, 72), 0);
+    p.processBlock (block, midi);
+    check (held > 1.0e-3f && block.getMagnitude (0, 600) > 0.4f * held && block.getMagnitude (3600, 400) < 0.05f * held, "a voice that ends inside a large block fades instead of stopping dead");
+
+    const double centre = heardPitch (p, 72);
+    p.sendBend (1.0f);
+    pump (p, 30);
+    p.setKnob ("vocalOn", 0.0f);
+    pump (p, 60);
+    p.sendBend (0.0f);
+    pump (p, 60);
+    p.setKnob ("vocalOn", 1.0f);
+    pump (p, 60);
+    const double again = heardPitch (p, 72);
+    check (std::abs (1200.0 * std::log2 (again / centre)) < 15.0, "the wheel moved while Samples is off still counts: " + juce::String (centre, 1) + " and " + juce::String (again, 1) + " Hz");
+}
+
+void testClosingWhileListening()
+{
+    const auto file = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Ekaterina Long Voice.wav");
+    file.deleteFile();
+    {
+        juce::AudioBuffer<float> audio (1, 192000 * 10);
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            audio.setSample (0, i, 0.4f * float (std::sin (2.0 * M_PI * 220.0 * i / 192000.0)));
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+        auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (192000.0).withNumChannels (1).withBitsPerSample (16));
+        for (int i = 0; i < 20; ++i)
+            writer->writeFromAudioSampleBuffer (audio, 0, audio.getNumSamples());
+    }
+    for (const int moment : { 300, 1500, 3000 })
+    {
+        auto p = std::make_unique<Processor>();
+        p->prepareToPlay (48000.0, 256);
+        waitFor (*p, "Soft Piano", 20000);
+        p->importVoice (file);
+        pump (*p, moment);
+        const auto began = juce::Time::getMillisecondCounterHiRes();
+        p.reset();
+        const double took = juce::Time::getMillisecondCounterHiRes() - began;
+        const auto left = usersounds::voicesFolder().getChildFile ("Ekaterina Long Voice");
+        check (took < 1500.0 && (! left.exists() || left.getChildFile ("map.json").existsAsFile()), "closing " + juce::String (moment) + " ms into a long recording is prompt and leaves nothing half saved, " + juce::String (took, 0) + " ms");
+        left.deleteRecursively();
+    }
+    file.deleteFile();
+}
+
+void testSamplesInProjects()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    p.chooseVoice ("Sable");
+    waitForVoice (p, "Sable");
+    pump (p, 100);
+    p.setKnob ("vocalFormant", 3.0f);
+    p.setKnob ("vocalMode", 2.0f);
+    p.setKnob ("vocalSeed", 321.0f);
+    juce::MemoryBlock saved;
+    p.getStateInformation (saved);
+    Processor q;
+    q.prepareToPlay (48000.0, 256);
+    restore (q, saved);
+    check (waitForVoice (q, "Sable") && std::abs (q.knob ("vocalFormant") - 3.0f) < 1.0e-3f && q.knob ("vocalMode") > 1.5f && std::abs (q.knob ("vocalSeed") - 321.0f) < 0.5f, "a project brings back its voice and its chop");
+
+    auto xml = juce::AudioProcessor::getXmlFromBinary (saved.getData(), int (saved.getSize()));
+    auto tree = juce::ValueTree::fromXml (*xml);
+    for (const auto& d : ekaterina::vocalDescriptions)
+        tree.removeChild (tree.getChildWithProperty ("id", d.id), nullptr);
+    tree.removeProperty ("voice", nullptr);
+    tree.setProperty ("schema", 4, nullptr);
+    juce::MemoryBlock old;
+    juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), old);
+    restore (q, old);
+    pump (q, 300);
+    bool initial = true;
+    for (const auto& d : ekaterina::vocalDescriptions)
+        initial = initial && std::abs (q.knob (d.id) - d.initial) < 1.0e-3f;
+    check (initial && q.voiceName() == Processor::defaultVoice, "a project from before the Samples page opens with it off");
+
+    p.chooseVoice ("Coral");
+    waitForVoice (p, "Coral");
+    pump (p, 100);
+    p.undo();
+    check (waitForVoice (p, "Sable"), "undo brings the previous voice back");
+    p.redo();
+    check (waitForVoice (p, "Coral"), "redo returns to the newer voice");
+}
+
+void testOwnVoice()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    p.importVoice (writeAcapella ("Ekaterina Silent", true));
+    pump (p, 600);
+    check (p.notice().contains ("silent") && p.voiceName() == Processor::defaultVoice, "a silent recording is refused with its reason: " + p.notice());
+    p.importVoice (writeAcapella ("Ekaterina Test Voice"));
+    const bool arrived = waitForVoice (p, "Ekaterina Test Voice");
+    const auto kit = p.voiceKit();
+    check (arrived && kit != nullptr && kit->slices.size() == 3, "a dropped acapella becomes a voice cut by note: " + juce::String (kit != nullptr ? int (kit->slices.size()) : -1) + " cuts, " + p.notice());
+    if (! arrived)
+        return;
+    check (std::abs (kit->slices[0].root - 57.0f) < 0.1f && std::abs (kit->slices[2].root - 65.0f) < 0.1f, "its notes are read right");
+    const auto listed = [&p] { return std::any_of (p.voiceList().begin(), p.voiceList().end(), [] (const auto& v) { return v.name == "Ekaterina Test Voice" && v.kind == "Mine"; }); };
+    pump (p, 200);
+    check (listed(), "it is listed under Mine");
+    p.cutVoice ("Ekaterina Test Voice", true);
+    pump (p, 800);
+    check (p.voiceIsCutByPhrase ("Ekaterina Test Voice") && p.voiceKit() != nullptr && p.voiceKit() != kit, "it can be cut by phrase");
+    check (! p.deleteVoice ("Ruby"), "a shipped voice cannot be deleted");
+    check (p.deleteVoice ("Ekaterina Test Voice") && ! listed() && p.voiceName() == Processor::defaultVoice, "a voice of mine can be deleted");
+}
+
+void testBounce()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    juce::String error;
+    check (p.bounceChop (error) == juce::File() && error.isNotEmpty(), "without a voice there is nothing to drag: " + error);
+    p.chooseVoice ("Ruby");
+    waitForVoice (p, "Ruby");
+    p.setKnob ("vocalMode", 2.0f);
+    for (const bool wide : { false, true })
+    {
+        p.setQuality (wide ? Processor::Quality::studioAlways : Processor::Quality::normal);
+        pump (p, 200);
+        const auto began = juce::Time::getMillisecondCounterHiRes();
+        const auto file = p.bounceChop (error);
+        const double took = juce::Time::getMillisecondCounterHiRes() - began;
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+        const int wanted = int (std::lround (8.0 * 60.0 / p.tempo() * 48000.0));
+        const bool right = reader != nullptr && reader->lengthInSamples == wanted && reader->sampleRate == 48000.0 && reader->numChannels == 2;
+        check (right, juce::String (wide ? "in studio quality " : "") + "the chop is saved as exactly two bars, in " + juce::String (took, 0) + " ms");
+        if (right)
+        {
+            juce::AudioBuffer<float> audio (2, wanted);
+            reader->read (&audio, 0, wanted, 0, true, true);
+            const float seam = std::abs (audio.getSample (0, 0) - audio.getSample (0, wanted - 1));
+            check (audio.getMagnitude (0, wanted) > 0.02f && audio.getMagnitude (0, wanted) < 0.95f && seam < 0.05f, "it sounds, does not clip and loops, seam " + juce::String (seam, 4));
+        }
+        reader.reset();
+        file.deleteFile();
+    }
+}
+
+void testSamplesPage()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    editor.show (Editor::View::samples);
+    check (waitForVoice (p, Processor::defaultVoice) && p.samplesMode() == 0, "opening the page loads the voice and changes nothing of the sound");
+    std::vector<WavePanel*> waves;
+    collect (editor, waves);
+    editor.tick (0.016f);
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const auto at = juce::Point<float> (60.0f, 120.0f);
+    waves.front()->mouseDown ({ source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, waves.front(), waves.front(), juce::Time(), at, juce::Time(), 1, false });
+    pump (p, 60);
+    check (p.samplesMode() == 1 && p.slicePlaying() == 0, "clicking a cut plays it and turns Samples on");
+    for (const float mode : { 0.0f, 1.0f, 2.0f })
+    {
+        p.setKnob ("vocalMode", mode);
+        editor.tick (0.016f);
+        check (editor.createComponentSnapshot (editor.getLocalBounds()).isValid(), "the page draws in " + p.state().getParameter ("vocalMode")->getCurrentValueAsText());
+    }
+}
+
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
     const juce::String part = argc > 1 ? argv[1] : "all";
+    if (part == "samples" || part == "all")
+    {
+        testSamplesModes();
+        testSamplesDetails();
+        testClosingWhileListening();
+        testSamplesInProjects();
+        testOwnVoice();
+        testBounce();
+        testSamplesPage();
+    }
     if (part == "studio" || part == "all")
     {
         testUndoAndSides();
@@ -799,7 +1137,7 @@ int main (int argc, char* argv[])
         testEditor();
         testComputerKeyboard();
     }
-    if (part == "new" || part == "studio" || part == "projects")
+    if (part == "new" || part == "studio" || part == "projects" || part == "samples")
     {
         std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
         return failures == 0 ? 0 : 1;

@@ -2,12 +2,15 @@
 
 #include "Decimator.h"
 #include "Engine.h"
+#include "Vocal.h"
 #include "loading/SampleLoader.h"
+#include "loading/VocalLoader.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -17,7 +20,7 @@ class Processor final : public juce::AudioProcessor,
                         private juce::AudioProcessorListener
 {
 public:
-    static constexpr int stateSchema = 4;
+    static constexpr int stateSchema = 5;
     static constexpr int mineSpace = 6;
 
     struct Preset
@@ -32,7 +35,9 @@ public:
         juce::String preset;
         juce::String partner;
         juce::String spaceFile;
+        juce::String voice;
         std::array<float, ekaterina::parameterDescriptions.size()> values {};
+        std::array<float, ekaterina::vocalCount> vocal {};
         bool operator== (const Snapshot&) const = default;
     };
 
@@ -100,6 +105,27 @@ public:
     void swapSides();
     int activeSide() const noexcept { return side; }
 
+    const std::vector<ekaterina::VocalInfo>& voiceList() const noexcept { return voices; }
+    int voiceListVersion() const noexcept { return voicesVersion; }
+    juce::String voiceName() const;
+    std::shared_ptr<const ekaterina::VocalKit> voiceKit() const;
+    juce::String voiceTrouble() const;
+    void openVoices();
+    void chooseVoice (const juce::String& name);
+    void importVoice (const juce::File& file);
+    bool deleteVoice (const juce::String& name);
+    void cutVoice (const juce::String& name, bool byPhrase);
+    bool voiceIsCutByPhrase (const juce::String& name) const;
+    void playSlice (int slice);
+    void leaveSamplesOnly();
+    int samplesMode() const noexcept { return juce::roundToInt (vocalValues[size_t (ekaterina::Vocal::on)]->load()); }
+    int slicePlaying() const noexcept { return vocal.shownSlice(); }
+    float slicePlace() const noexcept { return vocal.shownPlace(); }
+    float chopStep() const noexcept { return vocal.shownStep(); }
+    double tempo() const noexcept { return hostTempo.load(); }
+    /** Two bars of the current chop with its effects, as a WAV that loops. */
+    juce::File bounceChop (juce::String& error);
+
     void setQuality (Quality q);
     Quality quality() const noexcept { return Quality (qualityChoice.load()); }
 
@@ -118,6 +144,7 @@ public:
     float pumpGain() const noexcept { return pumpNow.load (std::memory_order_relaxed); }
 
     static inline const juce::String defaultPreset { "Soft Piano" };
+    static inline const juce::String defaultVoice { "Ruby" };
 
 private:
     class LoaderThread;
@@ -140,13 +167,17 @@ private:
     void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override;
     void renderBlock (float* left, float* right, int numSamples, std::vector<ekaterina::MidiEvent>& list);
     void renderSounds (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list);
+    void renderWhole (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list);
+    void loadVoice (const juce::String& name, const std::function<bool()>& shouldCancel);
+    void scanVoices();
+    juce::File voiceFolder (const juce::String& name) const;
     void loadPartner (const juce::String& name);
     int studioWanted() const;
     void followStudio();
     struct SpaceSlot
     {
-        std::unique_ptr<ekaterina::SpaceKernel> kernel;
-        std::vector<std::unique_ptr<ekaterina::SpaceKernel>> retired;
+        std::shared_ptr<ekaterina::SpaceKernel> kernel;
+        std::vector<std::shared_ptr<ekaterina::SpaceKernel>> retired;
         juce::String key;
         uint32_t edge = 0;
     };
@@ -171,7 +202,7 @@ private:
     std::vector<float> scratchRight = std::vector<float> (512, 0.0f);
     struct LoadedSound
     {
-        std::unique_ptr<ekaterina::Program> program;
+        std::shared_ptr<ekaterina::Program> program;
         std::shared_ptr<const ekaterina::SampleSet> samples;
         std::shared_ptr<const ekaterina::SampleSet> studio;
     };
@@ -203,6 +234,26 @@ private:
     bool partnerResting = true;
     juce::String partnerRequest;
     juce::String partnerLoaded;
+
+    std::array<std::atomic<float>*, ekaterina::vocalCount> vocalValues {};
+    ekaterina::VocalPlayer vocal;
+    std::vector<float> vocalLeft, vocalRight;
+    std::vector<ekaterina::MidiEvent> soundEvents, partEvents;
+    int samplesBefore = 0;
+    std::vector<ekaterina::VocalInfo> voices;
+    int voicesVersion = 0;
+    std::shared_ptr<const ekaterina::VocalKit> voice;
+    std::vector<std::shared_ptr<const ekaterina::VocalKit>> retiredVoices;
+    uint32_t voiceEdge = 0;
+    juce::String voiceRequest { defaultVoice };
+    juce::String voiceLoaded;
+    juce::String voiceError;
+    int voiceSerial = 0;
+    int voiceDone = 0;
+    juce::File voiceImport;
+    std::atomic<bool> voicesOpen { false };
+    std::atomic<bool> voicesChanged { false };
+    std::atomic<double> hostTempo { 124.0 };
 
     juce::CriticalSection spaceLock;
     SpaceSlot mainSpace;

@@ -3,6 +3,7 @@
 #include "Eclipse.h"
 #include "Pages.h"
 #include "Processor.h"
+#include "Samples.h"
 #include "Widgets.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -16,7 +17,7 @@ public:
     static constexpr int baseWidth = 1180;
     static constexpr int baseHeight = 790;
 
-    enum class View { play, sound, motion, effects };
+    enum class View { play, sound, motion, effects, samples };
 
     explicit Editor (Processor&);
     ~Editor() override;
@@ -65,7 +66,7 @@ private:
     NamePlate plate;
     ArrowButton previous;
     ArrowButton next;
-    std::array<std::unique_ptr<TextButton>, 4> tabs;
+    std::array<std::unique_ptr<TextButton>, 5> tabs;
     TextButton undoButton;
     TextButton redoButton;
     TextButton sideButton;
@@ -73,6 +74,8 @@ private:
     TextButton qualityButton;
     SoundPage soundPage;
     MotionPage motionPage;
+    SamplesPage samplesPage;
+    VoiceBrowser voiceBrowser;
     std::vector<std::unique_ptr<SourceChip>> chips;
     Strip bendStrip;
     Strip wheelStrip;

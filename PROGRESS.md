@@ -1,5 +1,11 @@
 # Progress
 
+## Samples page (22/12/2026)
+- New fifth page: 14 voices (175 cuts) from VocalSet, three ways to play (Keys, Slices, Chop), formant, tune, speed, double, tape pitch, your own acapella cut and tuned by itself, and a chop you can drag to the song as a two-bar WAV.
+- Measured: held notes 0.3 to 3 cents from the key (median per kit), 456 notes checked for the right octave, one voice about 0.2 % CPU, 14 MB on disk, a kit loads in 0.1 to 0.5 s and only when the page or Samples is used.
+- Enrique approved the interface on 22/12/2026. Nobody has judged the sound yet. Not tested inside FL Studio: the drag to the playlist and the chop following the song.
+- Dropped recordings are read in mono and up to 5 minutes, with at most 256 cuts.
+
 ## Second one-shot (21/12/2026), interface approved by Enrique, tag `one-shot-2`
 - No sounds added. All 30 presets render bit-identical to `one-shot-1`.
 - New: modulation by dragging, layers, filter, five modelled studio instruments, blend of two sounds, glide, mono, MPE, Human, six spaces plus dropped ones, undo, A/B, save, favourites, search, studio quality.

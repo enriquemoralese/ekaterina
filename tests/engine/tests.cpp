@@ -1,6 +1,7 @@
 #include "Denormals.h"
 #include "Engine.h"
 #include "Tuning.h"
+#include "Vocal.h"
 
 #include <algorithm>
 #include <atomic>
@@ -1375,8 +1376,620 @@ void testSpaceSwitchesWithoutClicks()
     check (rig.engine.spaceInUse() == nullptr && watchedAllocations.load() == 0, "an old space is let go and nothing is allocated");
 }
 
+/** A voice made of pulses through two resonances. The melody gives a MIDI pitch for every moment, or a negative number for silence. */
+std::vector<float> sung (double seconds, double rate, const std::function<double (double)>& melody, double formant = 800.0, double evenOnly = 0.0)
+{
+    std::vector<float> out (size_t (seconds * rate), 0.0f);
+    double phase = 0.0;
+    double level = 0.0;
+    std::array<std::array<double, 2>, 2> state {};
+    for (size_t i = 0; i < out.size(); ++i)
+    {
+        const double midi = melody (double (i) / rate);
+        const double hz = midi < 0.0 ? 0.0 : 440.0 * std::exp2 ((midi - 69.0) / 12.0);
+        level += ((midi < 0.0 ? 0.0 : 1.0) - level) * 0.004;
+        const double step = hz / rate;
+        phase += step;
+        double pulse = 0.0;
+        if (phase >= 1.0)
+        {
+            phase -= 1.0;
+            pulse = 1.0;
+        }
+        else if (evenOnly > 0.0 && phase >= 0.5 && phase - step < 0.5)
+            pulse = evenOnly;
+        double sum = 0.0;
+        for (size_t k = 0; k < 2; ++k)
+        {
+            const double centre = k == 0 ? formant : 2.6 * formant;
+            const double r = std::exp (-M_PI * (k == 0 ? 90.0 : 160.0) / rate);
+            const double y = pulse + 2.0 * r * std::cos (2.0 * M_PI * centre / rate) * state[k][0] - r * r * state[k][1];
+            state[k] = { y, state[k][0] };
+            sum += (k == 0 ? 1.0 : 0.35) * y;
+        }
+        out[i] = float (0.05 * level * sum);
+    }
+    return out;
+}
+
+double pitchOf (const std::vector<float>& x, size_t from, size_t count, double rate)
+{
+    double best = 0.0;
+    double top = -1.0;
+    const auto like = [&] (int lag)
+    {
+        double cross = 0.0;
+        double a = 1.0e-12;
+        double b = 1.0e-12;
+        for (size_t i = from; i < from + count; ++i)
+        {
+            cross += double (x[i]) * double (x[i + size_t (lag)]);
+            a += double (x[i]) * double (x[i]);
+            b += double (x[i + size_t (lag)]) * double (x[i + size_t (lag)]);
+        }
+        return cross / std::sqrt (a * b);
+    };
+    for (int lag = int (rate / 1200.0); lag < int (rate / 55.0); ++lag)
+        if (const double score = like (lag); score > top + 0.02)
+        {
+            top = score;
+            best = lag;
+        }
+    const double a = like (int (best) - 1);
+    const double b = like (int (best));
+    const double c = like (int (best) + 1);
+    return 69.0 + 12.0 * std::log2 (rate / (best + 0.5 * (a - c) / (a - 2.0 * b + c)) / 440.0);
+}
+
+double bandEnergy (const std::vector<float>& x, size_t from, size_t count, double low, double high, double rate)
+{
+    double sum = 0.0;
+    for (double hz = low; hz < high; hz += 12.0)
+    {
+        double re = 0.0;
+        double im = 0.0;
+        for (size_t i = 0; i < count; ++i)
+        {
+            const double w = 0.5 - 0.5 * std::cos (2.0 * M_PI * double (i) / double (count));
+            re += w * double (x[from + i]) * std::cos (2.0 * M_PI * hz * double (i) / rate);
+            im += w * double (x[from + i]) * std::sin (2.0 * M_PI * hz * double (i) / rate);
+        }
+        sum += re * re + im * im;
+    }
+    return sum;
+}
+
+Take playVocal (VocalPlayer& p, double seconds, const std::vector<MidiEvent>& events, int block = 128)
+{
+    Take take;
+    size_t next = 0;
+    std::vector<float> l (size_t (block), 0.0f);
+    std::vector<float> r (size_t (block), 0.0f);
+    std::vector<MidiEvent> now;
+    now.reserve (64);
+    for (int at = 0; at < int (seconds * 48000.0); at += block)
+    {
+        now.clear();
+        while (next < events.size() && events[next].sample < at + block)
+        {
+            now.push_back (events[next++]);
+            now.back().sample -= at;
+        }
+        p.process (l.data(), r.data(), block, now.data(), int (now.size()));
+        take.left.insert (take.left.end(), l.begin(), l.end());
+        take.right.insert (take.right.end(), r.begin(), r.end());
+    }
+    return take;
+}
+
+MidiEvent press (double seconds, int note) { return { int (seconds * 48000.0), 0x90, uint8_t (note), 100 }; }
+MidiEvent lift (double seconds, int note) { return { int (seconds * 48000.0), 0x80, uint8_t (note), 0 }; }
+
+void testVocalPitchAndFormant()
+{
+    for (const double rate : { 44100.0, 48000.0 })
+        for (const int root : { 48, 64 })
+        {
+            const auto kit = analyseVocal (sung (1.5, rate, [root] (double) { return double (root); }), rate, {}, "tone");
+            const bool one = kit->slices.size() == 1;
+            check (one && std::abs (kit->slices[0].root - float (root)) < 0.05f && kit->slices[0].loopEnd > kit->slices[0].loopStart, "a held note is one cut with its pitch, " + std::to_string (root) + " at " + std::to_string (int (rate)));
+            if (! one)
+                continue;
+            double worst = 0.0;
+            for (const int note : { root - 12, root - 5, root, root + 7, root + 12 })
+                for (const float formant : { -7.0f, 0.0f, 7.0f })
+                {
+                    VocalPlayer p;
+                    p.prepare (48000.0);
+                    p.setKit (kit.get());
+                    p.set (Vocal::formant, formant);
+                    const auto take = playVocal (p, 1.0, { press (0.0, note) });
+                    worst = std::max (worst, std::abs (pitchOf (take.left, 14400, 9600, 48000.0) - double (note)));
+                }
+            check (worst < 0.06, "a voice sings the key within 6 cents at every formant, worst " + std::to_string (100.0 * worst));
+        }
+    const auto kit = analyseVocal (sung (1.5, 48000.0, [] (double) { return 50.0; }), 48000.0, {}, "tone");
+    std::array<double, 3> lean {};
+    for (size_t i = 0; i < 3; ++i)
+    {
+        VocalPlayer p;
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::formant, float (i) * 7.0f - 7.0f);
+        const auto take = playVocal (p, 0.8, { press (0.0, 50) });
+        lean[i] = bandEnergy (take.left, 14400, 9600, 950.0, 1400.0, 48000.0) / bandEnergy (take.left, 14400, 9600, 400.0, 680.0, 48000.0);
+    }
+    check (lean[0] < 0.4 * lean[1] && lean[1] < 0.4 * lean[2], "the formant knob moves the colour of the voice and not its note");
+}
+
+void testVocalOctave()
+{
+    const auto kit = analyseVocal (sung (1.2, 44100.0, [] (double) { return 53.0; }, 800.0, 0.8), 44100.0, {}, "tone");
+    check (kit->slices.size() == 1 && std::abs (kit->slices[0].root - 53.0f) < 0.1f, "strong even harmonics do not raise the note an octave");
+}
+
+void testVocalCuts()
+{
+    const double rate = 44100.0;
+    const auto count = [&] (const std::function<double (double)>& melody, VocalCutting cutting = VocalCutting::notes)
+    { return analyseVocal (sung (3.0, rate, melody), rate, {}, "line", cutting)->slices; };
+    const auto rests = count ([] (double t) { return std::fmod (t, 1.0) < 0.7 ? 60.0 + 2.0 * std::floor (t) : -1.0; });
+    check (rests.size() == 3 && std::abs (rests[1].root - 62.0f) < 0.1f, "silences separate the cuts: " + std::to_string (rests.size()));
+    const auto legato = [] (double t) { return t < 1.0 ? 60.0 : t < 2.0 ? 64.0 : 62.0; };
+    const auto tied = count (legato);
+    bool apart = tied.size() == 3;
+    for (size_t i = 1; i < tied.size(); ++i)
+        apart = apart && tied[i - 1].end <= tied[i].start && std::abs (double (tied[i].start) / rate - double (i)) < 0.06;
+    check (apart, "tied notes are cut where the melody moves, without overlapping");
+    check (count ([] (double t) { return 60.0 + 0.8 * std::sin (2.0 * M_PI * 5.8 * t); }).size() == 1, "vibrato stays in one cut");
+    const auto line = count (legato, VocalCutting::phrases);
+    check (line.size() == 1 && line[0].melody && std::abs (line[0].root - 60.0f) < 0.1f, "a phrase is one cut that plays as sung on C5");
+    check (analyseVocal (std::vector<float> (44100, 0.0f), rate, {}, "")->slices.empty() && analyseVocal ({}, rate, {}, "")->slices.empty()
+               && analyseVocal (std::vector<float> (44100, std::nanf ("")), rate, {}, "")->slices.empty(),
+           "silence, nothing and damaged audio give no cuts");
+}
+
+void testVocalPlaying()
+{
+    const auto kit = analyseVocal (sung (3.0, 44100.0, [] (double t) { return std::fmod (t, 1.0) < 0.8 ? 57.0 + 3.0 * std::floor (t) : -1.0; }), 44100.0, {}, "three");
+    check (kit->slices.size() == 3, "the test voice has three cuts");
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.setKit (kit.get());
+    const auto held = playVocal (p, 5.0, { press (0.0, 60), lift (4.0, 60) });
+    double late = 0.0;
+    for (size_t i = 3 * 48000; i < 4 * 48000; ++i)
+        late = std::max (late, std::abs (double (held.left[i])));
+    check (late > 0.05 && p.isIdle(), "a held key keeps singing past the end of its cut and rests after letting go");
+    double jump = 0.0;
+    double inside = 0.0;
+    for (size_t i = 2; i < held.left.size(); ++i)
+        (i > 4 * 48000 ? jump : inside) = std::max (i > 4 * 48000 ? jump : inside, std::abs (double (held.left[i]) - 2.0 * double (held.left[i - 1]) + double (held.left[i - 2])));
+    check (jump <= inside, "letting go does not click");
+
+    p.set (Vocal::mode, 1.0f);
+    const auto second = playVocal (p, 0.8, { press (0.0, 61) });
+    check (std::abs (pitchOf (second.left, 9600, 9600, 48000.0) - 60.0) < 0.06, "in slices the second key plays the second cut at its own note");
+    p.releaseAll();
+    playVocal (p, 0.2, {});
+    p.set (Vocal::scale, 1.0f);
+    p.set (Vocal::key, 1.0f);
+    const auto keyed = playVocal (p, 0.8, { press (0.0, 60) });
+    const double moved = pitchOf (keyed.left, 9600, 9600, 48000.0);
+    check (std::abs (moved - 56.0) < 0.06 || std::abs (moved - 58.0) < 0.06, "with a key chosen a cut moves to a note of that key");
+    p.releaseAll();
+    playVocal (p, 0.2, {});
+    const auto nothing = playVocal (p, 0.2, { press (0.0, 90) }).left;
+    check (std::all_of (nothing.begin(), nothing.end(), [] (float x) { return std::abs (x) < 1.0e-4f; }), "a key without a cut is silent");
+    p.audition (2);
+    check (p.isWaiting() && std::abs (pitchOf (playVocal (p, 0.6, {}).left, 9600, 9600, 48000.0) - 63.0) < 0.06 && ! p.isWaiting(), "clicking a cut plays it as it was sung");
+}
+
+void testChopPatterns()
+{
+    const auto kit = analyseVocal (sung (6.0, 44100.0, [] (double t) { return std::fmod (t, 1.0) < 0.8 ? 57.0 + 2.0 * std::floor (t) : -1.0; }), 44100.0, {}, "six");
+    bool same = true;
+    bool inKey = true;
+    bool ordered = true;
+    int different = 0;
+    const auto alike = [] (const ChopPattern& a, const ChopPattern& b)
+    {
+        bool equal = a.count == b.count;
+        for (int i = 0; i < a.count && equal; ++i)
+            equal = a.steps[size_t (i)].start == b.steps[size_t (i)].start && a.steps[size_t (i)].slice == b.steps[size_t (i)].slice && a.steps[size_t (i)].note == b.steps[size_t (i)].note;
+        return equal;
+    };
+    ChopPattern before;
+    for (int seed = 0; seed < 200; ++seed)
+    {
+        const int key = seed % 12;
+        const int scale = seed % 2;
+        const auto made = makeChop (*kit, 0, seed, float (seed % 11) / 10.0f, key, scale);
+        same = same && alike (made, makeChop (*kit, 0, seed, float (seed % 11) / 10.0f, key, scale));
+        different += alike (made, before) ? 0 : 1;
+        before = made;
+        int last = -1;
+        for (int i = 0; i < made.count; ++i)
+        {
+            const auto& s = made.steps[size_t (i)];
+            ordered = ordered && s.start > last && s.start < chopSteps && s.length > 0.0f && float (s.start) + s.length <= float (chopSteps) && s.slice >= 0 && s.slice < int (kit->slices.size());
+            last = s.start;
+            inKey = inKey && nearestInKey (s.note, key, scale) == s.note;
+        }
+        ordered = ordered && made.count >= 4;
+    }
+    check (same && different > 195, "a chop number always gives the same chop, and another number another one");
+    check (inKey && ordered, "chops stay in key and inside their two bars");
+
+    std::array<int, 2> onset {};
+    for (size_t i = 0; i < 2; ++i)
+    {
+        VocalPlayer p;
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::mode, 2.0f);
+        p.set (Vocal::swing, 0.0f);
+        p.setTransport (120.0, i == 0 ? 0.0 : 7.9, true);
+        const auto pattern = makeChop (*kit, 0, 1, p.get (Vocal::density), 0, 2);
+        const auto take = playVocal (p, 2.0, { press (0.0, 60) });
+        const int offset = i == 0 ? 0 : 2400;
+        const int wanted = offset + pattern.steps[0].start * 6000;
+        for (int at = std::max (0, wanted - 480); at < int (take.left.size()); ++at)
+            if (std::abs (take.left[size_t (at)]) > 0.002f)
+            {
+                onset[i] = at - wanted;
+                break;
+            }
+    }
+    check (std::abs (onset[0]) < 1500 && std::abs (onset[1]) < 1500, "the chop follows the bars of the song: " + std::to_string (onset[0]) + ", " + std::to_string (onset[1]));
+}
+
+void testVocalIsSafe()
+{
+    const auto kit = analyseVocal (sung (4.0, 44100.0, [] (double t) { return std::fmod (t, 0.5) < 0.4 ? 48.0 + 5.0 * std::floor (2.0 * t) : -1.0; }), 44100.0, {}, "wide");
+    const auto other = analyseVocal (sung (0.3, 96000.0, [] (double) { return 70.0; }), 96000.0, {}, "tiny");
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.setKit (kit.get());
+    std::vector<float> l (512);
+    std::vector<float> r (512);
+    std::vector<MidiEvent> events;
+    events.reserve (16);
+    uint32_t dice = 9;
+    const auto roll = [&dice] { dice = dice * 1664525u + 1013904223u; return float (dice >> 8) / 16777216.0f; };
+    float peak = 0.0f;
+    bool finite = true;
+    watchedAllocations = 0;
+    for (int block = 0; block < 6000; ++block)
+    {
+        events.clear();
+        for (int i = 0; i < 3; ++i)
+            if (roll() < 0.3f)
+                events.push_back ({ std::min (511, i * 100 + int (90.0f * roll())), uint8_t (roll() < 0.6f ? 0x90 : roll() < 0.8f ? 0x80 : roll() < 0.5f ? 0xB0 : 0xE0), uint8_t (roll() < 0.15f ? 64 : 127.0f * roll()), uint8_t (127.0f * roll()) });
+        watchAllocations = true;
+        const auto index = size_t (roll() * float (vocalCount));
+        p.set (index, vocalDescriptions[index].minimum + roll() * (vocalDescriptions[index].maximum - vocalDescriptions[index].minimum));
+        if (block % 97 == 0)
+            p.set (size_t (roll() * float (vocalCount)), std::nanf (""));
+        if (block % 211 == 0)
+            p.setKit (block % 422 == 0 ? other.get() : block % 633 == 0 ? nullptr : kit.get());
+        if (block % 50 == 0)
+            p.setTransport (40.0 + 200.0 * double (roll()), 300.0 * double (roll()), roll() < 0.5f);
+        if (block % 31 == 0)
+            p.audition (int (300.0f * roll()));
+        p.process (l.data(), r.data(), 1 + int (511.0f * roll()), events.data(), int (events.size()));
+        watchAllocations = false;
+        for (size_t i = 0; i < l.size(); ++i)
+        {
+            finite = finite && std::isfinite (l[i]) && std::isfinite (r[i]);
+            peak = std::max (peak, std::max (std::abs (l[i]), std::abs (r[i])));
+        }
+    }
+    check (finite && peak < 40.0f, "every control moving at once stays bounded, peak " + std::to_string (peak));
+    check (watchedAllocations.load() == 0, "the voice player never allocates while it plays");
+    p.setKit (nullptr);
+    p.process (l.data(), r.data(), 512, nullptr, 0);
+    p.process (l.data(), r.data(), 512, nullptr, 0);
+    check (p.kitInUse() == nullptr && p.isIdle(), "an old voice is let go");
+}
+
+void testVocalSwapsWithoutClicks()
+{
+    const auto first = analyseVocal (sung (2.0, 48000.0, [] (double) { return 57.0; }), 48000.0, {}, "first");
+    const auto second = analyseVocal (sung (2.0, 48000.0, [] (double) { return 64.0; }), 48000.0, {}, "second");
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.setKit (first.get());
+    auto all = playVocal (p, 0.5, { press (0.0, 57) }).left;
+    double usual = 0.0;
+    const auto bend = [&all] (size_t i) { return std::abs (double (all[i]) - 2.0 * double (all[i - 1]) + double (all[i - 2])); };
+    for (size_t i = 9600; i < all.size(); ++i)
+        usual = std::max (usual, bend (i));
+    const size_t change = all.size();
+    p.setKit (second.get());
+    const auto after = playVocal (p, 0.3, {}).left;
+    all.insert (all.end(), after.begin(), after.end());
+    double worst = 0.0;
+    for (size_t i = change; i < all.size(); ++i)
+        worst = std::max (worst, bend (i));
+    check (worst <= 1.05 * usual && p.kitInUse() == second.get(), "changing the voice while it sings does not click");
+}
+
+void testVocalWholeAndAudition()
+{
+    const auto kit = analyseVocal (sung (1.0, 48000.0, [] (double) { return 57.0; }), 48000.0, {}, "one");
+    for (const bool clicked : { false, true })
+    {
+        VocalPlayer p;
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::whole, clicked ? 0.0f : 1.0f);
+        if (clicked)
+            p.audition (0);
+        float furthest = 0.0f;
+        for (int i = 0; i < 40; ++i)
+        {
+            playVocal (p, 0.05, i == 0 && ! clicked ? std::vector<MidiEvent> { press (0.0, 57), lift (0.02, 57) } : std::vector<MidiEvent> {});
+            furthest = std::max (furthest, p.shownPlace());
+        }
+        check (p.isIdle() && furthest > 0.93f * float (kit->slices[0].end), std::string (clicked ? "clicking a cut" : "play whole") + " goes once to the end of the cut and stops");
+    }
+}
+
+/** Steps of the chop that start while the song goes from beat to beat, with the transport told every block as a host does. */
+int chopStarts (VocalPlayer& p, double from, double to, double bpm = 120.0, double jitter = 0.0)
+{
+    std::array<float, 64> l {};
+    std::array<float, 64> r {};
+    int starts = 0;
+    int before = p.shownSlice();
+    float place = p.shownPlace();
+    for (double beat = from; beat < to - 1.0e-9; beat += 64.0 * bpm / 60.0 / 48000.0)
+    {
+        jitter = -jitter;
+        p.setTransport (bpm, beat + jitter, true);
+        p.process (l.data(), r.data(), 64, nullptr, 0);
+        const int slice = p.shownSlice();
+        if (slice >= 0 && (slice != before || p.shownPlace() < place))
+            ++starts;
+        before = slice;
+        place = p.shownPlace();
+    }
+    return starts;
+}
+
+void testChopFollowsHostLoops()
+{
+    const auto kit = analyseVocal (sung (6.0, 44100.0, [] (double t) { return std::fmod (t, 1.0) < 0.8 ? 57.0 + 2.0 * std::floor (t) : -1.0; }), 44100.0, {}, "six");
+    const auto pattern = makeChop (*kit, 0, 1, 1.0f, 0, 2);
+    const auto expected = [&pattern] (int from, int to)
+    {
+        int count = 0;
+        for (int i = 0; i < pattern.count; ++i)
+            for (const int place : { pattern.steps[size_t (i)].start, pattern.steps[size_t (i)].start - chopSteps })
+                count += place >= from && place < to ? 1 : 0;
+        return count;
+    };
+    const auto ready = [&kit] (VocalPlayer& p)
+    {
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::mode, 2.0f);
+        p.set (Vocal::density, 1.0f);
+        p.set (Vocal::swing, 0.0f);
+        p.setTransport (120.0, 0.0, false);
+        const auto e = press (0.0, 60);
+        float l = 0.0f;
+        float r = 0.0f;
+        p.set (Vocal::mode, 0.0f);
+        p.process (&l, &r, 1, nullptr, 0);
+        p.set (Vocal::mode, 2.0f);
+        p.setTransport (120.0, 3.99, true);
+        p.process (&l, &r, 1, &e, 1);
+    };
+    for (const double length : { 1.0, 1.75, 4.0 })
+    {
+        VocalPlayer p;
+        ready (p);
+        bool every = true;
+        for (int pass = 0; pass < 5; ++pass)
+            every = every && chopStarts (p, 0.0, length) == expected (0, int (4.0 * length));
+        check (every && expected (0, int (4.0 * length)) > 0, "a host loop of " + std::to_string (length) + " beats plays its steps on every pass");
+    }
+    VocalPlayer p;
+    ready (p);
+    const int counted = chopStarts (p, -2.0, 1.0);
+    check (counted == expected (-8, 4), "a count-in before the first bar loses no steps: " + std::to_string (counted) + " of " + std::to_string (expected (-8, 4)));
+}
+
+void testChopStepsOnce()
+{
+    const auto kit = analyseVocal (sung (6.0, 44100.0, [] (double t) { return std::fmod (t, 1.0) < 0.8 ? 57.0 + 2.0 * std::floor (t) : -1.0; }), 44100.0, {}, "six");
+    const auto pattern = makeChop (*kit, 0, 1, 1.0f, 0, 2);
+    const auto run = [&kit] (const std::function<int (VocalPlayer&)>& play)
+    {
+        VocalPlayer p;
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::density, 1.0f);
+        p.set (Vocal::swing, 0.0f);
+        const auto e = press (0.0, 60);
+        std::array<float, 64> l {};
+        std::array<float, 64> r {};
+        p.process (l.data(), r.data(), 64, nullptr, 0);
+        p.set (Vocal::mode, 2.0f);
+        p.setTransport (120.0, -0.02, true);
+        p.process (l.data(), r.data(), 64, &e, 1);
+        return play (p);
+    };
+    constexpr double end = 7.97;
+    bool once = true;
+    for (int i = 0; i < pattern.count; ++i)
+        if (const int start = pattern.steps[size_t (i)].start; start % 2 == 1)
+            for (const float late : { 0.1f, 0.3f })
+                for (const float before : { 0.0f, 0.5f })
+                    once = once && run ([&] (VocalPlayer& p)
+                    {
+                        p.set (Vocal::swing, before);
+                        const double turn = (double (start) + double (late)) / 4.0;
+                        int count = chopStarts (p, 0.0, turn);
+                        p.set (Vocal::swing, 0.5f - before);
+                        count += chopStarts (p, turn, end);
+                        return count;
+                    }) == pattern.count;
+    check (once, "moving Swing while the chop plays neither repeats nor loses a step");
+    for (const double bpm : { 10.0, 522.0 })
+        check (run ([bpm] (VocalPlayer& p) { return chopStarts (p, 0.0, end, bpm); }) == pattern.count, "every step plays once at " + std::to_string (int (bpm)) + " bpm");
+    check (run ([] (VocalPlayer& p) { return chopStarts (p, 0.0, end, 120.0, 0.012); }) == pattern.count, "an unsteady host position repeats no step");
+}
+
+void testWholeTurnedOffLater()
+{
+    const auto kit = analyseVocal (sung (1.0, 48000.0, [] (double) { return 57.0; }), 48000.0, {}, "one");
+    for (const bool atStart : { false, true })
+    {
+        VocalPlayer p;
+        p.prepare (48000.0);
+        p.setKit (kit.get());
+        p.set (Vocal::whole, atStart ? 1.0f : 0.0f);
+        playVocal (p, 0.1, { press (0.0, 57) });
+        p.set (Vocal::whole, 1.0f);
+        playVocal (p, 0.1, { lift (0.05, 57) });
+        p.set (Vocal::whole, 0.0f);
+        playVocal (p, 3.0, {});
+        check (p.isIdle(), "a key let go under Play whole ends even if Play whole is turned off");
+    }
+}
+
+void testWholeTurnedOnWhileLooping()
+{
+    const auto kit = analyseVocal (sung (1.0, 48000.0, [] (double) { return 57.0; }), 48000.0, {}, "one");
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.setKit (kit.get());
+    playVocal (p, 0.1, { press (0.0, 57) });
+    float before = p.shownPlace();
+    for (int i = 0; i < 400; ++i)
+    {
+        playVocal (p, 0.01, {});
+        if (p.shownPlace() < before)
+            break;
+        before = p.shownPlace();
+    }
+    const bool backwards = p.shownPlace() < before;
+    p.set (Vocal::whole, 1.0f);
+    playVocal (p, 0.05, { lift (0.0, 57) });
+    playVocal (p, 0.6, {});
+    check (backwards && p.isIdle(), "Play whole turned on during a loop goes on to the end instead of starting over");
+}
+
+void testImpossiblePositions()
+{
+    const auto kit = analyseVocal (sung (1.0, 48000.0, [] (double) { return 57.0; }), 48000.0, {}, "one");
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.setKit (kit.get());
+    p.set (Vocal::mode, 2.0f);
+    std::array<float, 256> l {};
+    std::array<float, 256> r {};
+    const auto e = press (0.0, 60);
+    p.process (l.data(), r.data(), 256, &e, 1);
+    bool fine = true;
+    for (const double beat : { 2.4e18, 1.0e19, 1.7e308, -1.0e300, std::nan (""), HUGE_VAL, 9.9e8, -9.9e8 })
+    {
+        p.setTransport (120.0, beat, true);
+        p.process (l.data(), r.data(), 256, nullptr, 0);
+        fine = fine && std::all_of (l.begin(), l.end(), [] (float x) { return std::isfinite (x); });
+    }
+    check (fine, "an impossible song position neither hangs nor breaks the chop");
+}
+
+void testVocalPatternIsRebuilt()
+{
+    alignas (VocalKit) std::array<std::byte, sizeof (VocalKit)> room {};
+    const auto many = analyseVocal (sung (6.0, 44100.0, [] (double t) { return std::fmod (t, 0.5) < 0.4 ? 50.0 + std::floor (2.0 * t) : -1.0; }), 44100.0, {}, "many");
+    const auto few = analyseVocal (sung (1.0, 44100.0, [] (double) { return 57.0; }), 44100.0, {}, "few");
+    auto* place = new (room.data()) VocalKit (*many);
+    VocalPlayer p;
+    p.prepare (48000.0);
+    p.set (Vocal::mode, 2.0f);
+    p.set (Vocal::density, 1.0f);
+    p.setKit (place);
+    playVocal (p, 1.0, { press (0.0, 60), lift (0.8, 60) });
+    p.setKit (few.get());
+    playVocal (p, 0.5, {});
+    place->~VocalKit();
+    place = new (room.data()) VocalKit (*few);
+    p.setKit (place);
+    playVocal (p, 0.1, {});
+    int highest = -1;
+    p.setTransport (120.0, 0.0, false);
+    for (int i = 0; i < 80; ++i)
+    {
+        playVocal (p, 0.05, i == 0 ? std::vector<MidiEvent> { press (0.0, 60) } : std::vector<MidiEvent> {});
+        highest = std::max (highest, p.shownSlice());
+    }
+    check (many->slices.size() > 4 && highest == 0, "a new voice in the same memory gets its own chop");
+    p.setKit (nullptr);
+    playVocal (p, 0.1, {});
+    place->~VocalKit();
+}
+
+void testVocalCancels()
+{
+    const auto voice = sung (3.0, 44100.0, [] (double) { return 57.0; });
+    int asked = 0;
+    const auto kit = analyseVocal (voice, 44100.0, {}, "stopped", VocalCutting::notes, [&asked] { return ++asked > 1; });
+    check (kit->slices.empty() && asked == 2, "reading a recording stops when asked");
+}
+
+void testInsertLevel()
+{
+    std::array<double, 2> level {};
+    for (size_t i = 0; i < 2; ++i)
+    {
+        Program program;
+        program.patch.master.gainDb = i == 0 ? 0.0f : -9.0f;
+        Engine engine;
+        engine.prepare (48000.0);
+        engine.publishProgram (&program);
+        std::vector<float> in (256);
+        std::vector<float> l (256);
+        std::vector<float> r (256);
+        for (int block = 0; block < 200; ++block)
+        {
+            for (size_t k = 0; k < in.size(); ++k)
+                in[k] = 0.1f * float (std::sin (2.0 * M_PI * 440.0 * double (size_t (block) * 256 + k) / 48000.0));
+            engine.setInsert (in.data(), in.data());
+            engine.process (l.data(), r.data(), 256, nullptr, 0);
+            if (block > 150)
+                for (const float x : l)
+                    level[i] += double (x) * double (x);
+        }
+        engine.process (l.data(), r.data(), 256, nullptr, 0);
+        engine.process (l.data(), r.data(), 256, nullptr, 0);
+    }
+    check (level[0] > 1.0e-3 && std::abs (10.0 * std::log10 (level[0] / level[1])) < 0.1, "the voice keeps its level whatever the preset");
+}
+
 int main()
 {
+    testVocalPitchAndFormant();
+    testVocalOctave();
+    testVocalCuts();
+    testVocalPlaying();
+    testChopPatterns();
+    testVocalIsSafe();
+    testVocalSwapsWithoutClicks();
+    testVocalWholeAndAudition();
+    testChopFollowsHostLoops();
+    testChopStepsOnce();
+    testWholeTurnedOffLater();
+    testWholeTurnedOnWhileLooping();
+    testImpossiblePositions();
+    testVocalPatternIsRebuilt();
+    testVocalCancels();
+    testInsertLevel();
     testGlideAndMono();
     testMpeBendsOneNote();
     testWheelAddsVibrato();

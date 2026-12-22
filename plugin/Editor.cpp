@@ -28,6 +28,8 @@ Editor::Editor (Processor& p)
       qualityButton ("HQ", [this] { showQualityMenu(); }),
       soundPage (p),
       motionPage (p),
+      samplesPage (p),
+      voiceBrowser (p),
       bendStrip ("Bend", true, [this] (float v) { owner.sendBend (v); }),
       wheelStrip ("Mod", false, [this] (float v) { owner.sendWheel (v); }),
       saveBox (p),
@@ -38,15 +40,15 @@ Editor::Editor (Processor& p)
 {
     styleMenus (menuLook);
     setLookAndFeel (&menuLook);
-    const juce::StringArray names { "Play", "Sound", "Motion", "Effects" };
-    for (int i = 0; i < 4; ++i)
+    const juce::StringArray names { "Play", "Sound", "Motion", "Effects", "Samples" };
+    for (int i = 0; i < int (tabs.size()); ++i)
         tabs[size_t (i)] = std::make_unique<TextButton> (names[i], [this, i] { show (View (i)); });
     addAndMakeVisible (canvas);
     canvas.addMouseListener (this, true);
     if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
         keyboard.playFromComputerKeys();
     canvas.setBounds (0, 0, baseWidth, baseHeight);
-    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(),
+    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(), tabs[4].get(),
                                                                   &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &volume, &keyboard, &bendStrip, &wheelStrip })
         canvas.addAndMakeVisible (c);
     using ekaterina::Source;
@@ -58,6 +60,8 @@ Editor::Editor (Processor& p)
     }
     canvas.addChildComponent (soundPage);
     canvas.addChildComponent (motionPage);
+    canvas.addChildComponent (samplesPage);
+    canvas.addChildComponent (voiceBrowser);
     canvas.addChildComponent (saveBox);
     canvas.addChildComponent (rootDown);
     canvas.addChildComponent (rootUp);
@@ -94,9 +98,9 @@ Editor::Editor (Processor& p)
     next.setBounds (juce::Rectangle<int> (44, 60).withCentre ({ centre.x + 330, centre.y }));
     rootDown.setBounds (stageLeft + 6, eclipse.getBottom() - 34, 92, 28);
     rootUp.setBounds (stageLeft + 104, eclipse.getBottom() - 34, 80, 28);
-    for (int i = 0; i < 4; ++i)
-        tabs[size_t (i)]->setBounds (stageLeft + i * 82, 14, 78, 32);
-    int x = stageLeft + 4 * 82 + 18;
+    for (int i = 0; i < int (tabs.size()); ++i)
+        tabs[size_t (i)]->setBounds (stageLeft + i * 80, 14, 78, 32);
+    int x = stageLeft + int (tabs.size()) * 80 + 10;
     for (const auto& [button, width] : std::initializer_list<std::pair<TextButton*, int>> { { &undoButton, 54 }, { &redoButton, 54 }, { &sideButton, 56 }, { &saveButton, 54 }, { &qualityButton, 46 } })
     {
         button->setBounds (x, 14, width, 32);
@@ -105,6 +109,8 @@ Editor::Editor (Processor& p)
     volume.setBounds (x + 14, 16, baseWidth - margin - x - 14, 28);
     soundPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     motionPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
+    samplesPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
+    voiceBrowser.setBounds (margin, headerHeight, browserWidth, stageHeight);
     saveBox.setBounds (canvas.getLocalBounds());
     const int keyboardTop = baseHeight - margin - keyboardHeight;
     const int chipsTop = keyboardTop - chipsHeight - 8;
@@ -161,6 +167,11 @@ void Editor::show (View v)
         module->setVisible (view == View::effects);
     soundPage.setVisible (view == View::sound);
     motionPage.setVisible (view == View::motion);
+    samplesPage.setVisible (view == View::samples);
+    voiceBrowser.setVisible (view == View::samples);
+    browser.setVisible (view != View::samples);
+    if (view == View::samples)
+        owner.openVoices();
     tick (0.0f);
 }
 
@@ -185,6 +196,11 @@ bool Editor::dropsSpace (int x, int y) const
 
 void Editor::fileDragMove (const juce::StringArray&, int x, int y)
 {
+    if (view == View::samples)
+    {
+        voiceBrowser.setDropping (true);
+        return;
+    }
     const bool space = dropsSpace (x, y);
     browser.setDropping (! space);
     if (space != spaceHot)
@@ -195,6 +211,7 @@ void Editor::fileDragMove (const juce::StringArray&, int x, int y)
 void Editor::fileDragExit (const juce::StringArray&)
 {
     browser.setDropping (false);
+    voiceBrowser.setDropping (false);
     spaceHot = false;
 }
 
@@ -222,7 +239,7 @@ void Editor::timerCallback()
 void Editor::tick (float seconds)
 {
     const auto* preset = currentPreset();
-    const auto target = look::accentFor (preset != nullptr ? preset->category : juce::String ("Keys"));
+    const auto target = look::accentFor (view == View::samples ? juce::String ("Samples") : preset != nullptr ? preset->category : juce::String ("Keys"));
     accent = accent.interpolatedWith (target, std::min (1.0f, 5.0f * seconds));
     if (std::abs (accent.getRed() - target.getRed()) + std::abs (accent.getGreen() - target.getGreen()) + std::abs (accent.getBlue() - target.getBlue()) < 14)
         accent = target;
@@ -257,6 +274,12 @@ void Editor::tick (float seconds)
             page->setAccent (accent);
             page->advance (seconds);
         }
+    if (view == View::samples)
+    {
+        samplesPage.tick (seconds, accent);
+        voiceBrowser.refresh();
+        voiceBrowser.setAccent (accent);
+    }
     for (auto& chip : chips)
         chip->follow (accent);
     bendStrip.setAccent (accent);
@@ -268,6 +291,7 @@ void Editor::tick (float seconds)
     volume.setLevel (peak, accent);
     for (size_t i = 0; i < tabs.size(); ++i)
         tabs[i]->setOn (view == View (i), accent);
+    tabs[4]->setLabel (owner.samplesMode() > 0 ? juce::String::fromUTF8 ("Samples \xe2\x80\xa2") : juce::String ("Samples"));
     undoButton.setAlpha (owner.canUndo() ? 1.0f : 0.35f);
     redoButton.setAlpha (owner.canRedo() ? 1.0f : 0.35f);
     sideButton.setLabel (owner.activeSide() == 0 ? "A / b" : "a / B");
@@ -283,7 +307,8 @@ void Editor::tick (float seconds)
 
     const auto name = preset != nullptr ? preset->name : owner.presetName();
     const auto description = preset != nullptr ? preset->description : juce::String();
-    const auto notice = owner.notice();
+    const auto warning = owner.notice();
+    const auto notice = warning.isEmpty() && owner.samplesMode() == 1 ? "The keys play " + owner.voiceName() + ". Choose Sound in Samples to hear this one." : warning;
     if (name != plate.name || description != plate.description || notice != plate.notice)
     {
         plate.name = name;
@@ -328,8 +353,11 @@ bool Editor::isInterestedInFileDrag (const juce::StringArray& files)
 void Editor::filesDropped (const juce::StringArray& files, int x, int y)
 {
     browser.setDropping (false);
+    voiceBrowser.setDropping (false);
     spaceHot = false;
-    if (dropsSpace (x, y))
+    if (view == View::samples)
+        owner.importVoice (juce::File (files[0]));
+    else if (dropsSpace (x, y))
         owner.importSpace (juce::File (files[0]));
     else
         owner.importSound (juce::File (files[0]));

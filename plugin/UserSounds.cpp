@@ -1,6 +1,7 @@
 #include "UserSounds.h"
 
 #include "loading/SampleLoader.h"
+#include "loading/VocalLoader.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_cryptography/juce_cryptography.h>
@@ -94,6 +95,31 @@ juce::String availableName (const juce::String& wanted)
 juce::File folder() { return ekaterina::installedDataFolder().getChildFile ("User"); }
 
 juce::File spacesFolder() { return folder().getChildFile ("Spaces"); }
+
+juce::File voicesFolder() { return folder().getChildFile ("Voices"); }
+
+juce::File chopsFolder() { return folder().getChildFile ("Chops"); }
+
+Imported importVoice (const juce::File& source, const std::function<bool()>& shouldCancel)
+{
+    juce::String error;
+    double rate = 0.0;
+    const auto mono = ekaterina::readVoice (source, rate, error, shouldCancel);
+    if (mono.empty())
+        return { {}, error };
+    if (ekaterina::analyseVocal (mono, rate, {}, "check", ekaterina::VocalCutting::notes, shouldCancel)->slices.empty())
+        return { {}, "No voice found in that recording" };
+    auto base = juce::File::createLegalFileName (source.getFileNameWithoutExtension()).trim().trimCharactersAtStart (" .~").substring (0, 28).trim();
+    if (base.isEmpty())
+        base = "Voice";
+    const auto shipped = ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("voices");
+    auto name = base;
+    for (int n = 2; voicesFolder().getChildFile (name).exists() || shipped.getChildFile (name).exists(); ++n)
+        name = base + " " + juce::String (n);
+    if (! ekaterina::saveVocal (voicesFolder().getChildFile (name), name, mono, rate, error, shouldCancel))
+        return { {}, error };
+    return { name, {} };
+}
 
 Imported importSpace (const juce::File& source)
 {

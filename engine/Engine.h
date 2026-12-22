@@ -274,6 +274,12 @@ public:
     void adoptControllers (const Engine& other) noexcept;
     int activeVoices() const noexcept;
     bool isIdle() const noexcept { return idle; }
+    /** Audio that joins this engine's effects in the next process call only. Its level does not depend on the preset. */
+    void setInsert (const float* left, const float* right) noexcept
+    {
+        insertLeft = left;
+        insertRight = right;
+    }
     void setTransport (double bpm, double beat, bool rolling) noexcept;
     float pumpGain() const noexcept { return effects.pumpGain(); }
     void setSpace (const SpaceKernel* kernel) noexcept { pendingSpace.store (kernel, std::memory_order_release); }
@@ -497,6 +503,8 @@ private:
         int channel = 0;
     };
 
+    const float* insertLeft = nullptr;
+    const float* insertRight = nullptr;
     Convolver convolver;
     std::atomic<const SpaceKernel*> pendingSpace { nullptr };
     std::atomic<const SpaceKernel*> spaceHeld { nullptr };

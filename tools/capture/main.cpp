@@ -29,6 +29,33 @@ bool save (juce::Component& c, const juce::File& file)
     juce::PNGImageFormat png;
     return out.openedOk() && png.writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 1.5f), out);
 }
+
+/** Every state of the Samples page, with one voice of each kind of play. */
+bool captureSamples (Processor& p, Editor& e, const juce::File& folder)
+{
+    bool saved = true;
+    e.show (Editor::View::samples);
+    for (const auto& [voice, mode, title] : std::initializer_list<std::tuple<const char*, float, const char*>> { { "Ruby", 0.0f, "Samples keys.png" }, { "Pearl Words", 1.0f, "Samples slices.png" }, { "Coral", 2.0f, "Samples chop.png" } })
+    {
+        p.chooseVoice (voice);
+        p.setKnob ("vocalMode", mode);
+        const auto limit = juce::Time::getMillisecondCounter() + 10000;
+        while ((p.voiceKit() == nullptr || juce::String (p.voiceKit()->name) != voice) && juce::Time::getMillisecondCounter() < limit)
+        {
+            run (p, e, 1, {});
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        }
+        run (p, e, 40, { mode < 1.0f ? 72 : 62 });
+        saved = save (e, folder.getChildFile (title)) && saved;
+        juce::AudioBuffer<float> buffer (2, 800);
+        juce::MidiBuffer off;
+        off.addEvent (juce::MidiMessage::allNotesOff (1), 0);
+        p.processBlock (buffer, off);
+    }
+    p.setKnob ("vocalOn", 0.0f);
+    e.show (Editor::View::play);
+    return saved;
+}
 }
 
 int main (int argc, char* argv[])
@@ -102,7 +129,8 @@ int main (int argc, char* argv[])
             return 1;
         std::cout << name << ": " << processor.loadStatus() << std::endl;
     }
-    editor.show (Editor::View::play);
+    if (! captureSamples (processor, editor, folder))
+        return 1;
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < 120; ++i)
         editor.tick (1.0f / 60.0f);

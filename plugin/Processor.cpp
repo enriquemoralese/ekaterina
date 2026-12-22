@@ -86,6 +86,35 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
     return juce::String (juce::roundToInt (value * 100.0f)) + " %";
 }
 
+juce::String vocalText (const ekaterina::VocalDescription& d, float value)
+{
+    const juce::String id (d.id);
+    const int whole = juce::roundToInt (value);
+    if (id == "vocalOn")
+        return juce::StringArray { "Sound", "Samples", "Both" }[whole];
+    if (id == "vocalMode")
+        return juce::StringArray { "Keys", "Slices", "Chop" }[whole];
+    if (id == "vocalKey")
+        return juce::StringArray { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }[whole];
+    if (id == "vocalScale")
+        return juce::StringArray { "Minor", "Major", "As sung" }[whole];
+    if (id == "vocalSlice")
+        return juce::String (whole + 1);
+    if (id == "vocalSeed")
+        return juce::String (whole);
+    if (id == "vocalFormant")
+        return (value > 0.05f ? "+" : "") + juce::String (value, 1) + " st";
+    if (id == "vocalLevel")
+        return (value > 0.05f ? "+" : "") + juce::String (value, 1) + " dB";
+    if (id == "vocalSpeed")
+        return juce::String (value, 2) + " x";
+    if (id == "vocalAttack" || id == "vocalRelease")
+        return value < 1.0f ? juce::String (value * 1000.0f, value < 0.01f ? 1 : 0) + " ms" : juce::String (value, 2) + " s";
+    if (d.stepped)
+        return value > 0.5f ? "On" : "Off";
+    return juce::String (juce::roundToInt (value * 100.0f)) + " %";
+}
+
 bool isOriginal (const juce::String& id)
 {
     return juce::StringArray { "volume", "tone", "attack", "release", "dynamics", "bendRange" }.contains (id);
@@ -111,6 +140,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
             juce::AudioParameterFloatAttributes {}
                 .withLabel (d.unit)
                 .withStringFromValueFunction ([d] (float value, int) { return valueText (d, value); })));
+    for (const auto& d : ekaterina::vocalDescriptions)
+    {
+        juce::NormalisableRange<float> range (d.minimum, d.maximum, d.stepped ? 1.0f : 0.0f);
+        if (d.logarithmic)
+            range.setSkewForCentre (std::sqrt (d.minimum * d.maximum));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { d.id, 4 }, d.name, range, d.initial,
+                                                                 juce::AudioParameterFloatAttributes {}.withStringFromValueFunction ([d] (float value, int) { return vocalText (d, value); })));
+    }
     return layout;
 }
 }
@@ -169,6 +206,7 @@ public:
                 acceptSpace (impulse);
             if (partnerChanged)
                 owner.loadPartner (wantedPartner);
+            followVoice();
             owner.followStudio();
             owner.buildSpace (false);
             wait (120);
@@ -176,6 +214,41 @@ public:
     }
 
 private:
+    void followVoice()
+    {
+        juce::File incoming;
+        {
+            const juce::ScopedLock lock (owner.messageLock);
+            std::swap (incoming, owner.voiceImport);
+        }
+        if (incoming != juce::File())
+        {
+            const auto result = usersounds::importVoice (incoming, [this] { return threadShouldExit(); });
+            if (threadShouldExit())
+                return;
+            owner.showNotice (result.error);
+            if (result.error.isEmpty())
+            {
+                const juce::ScopedLock lock (owner.messageLock);
+                owner.voiceRequest = result.name;
+                ++owner.voiceSerial;
+                owner.voicesChanged = true;
+            }
+            owner.triggerAsyncUpdate();
+        }
+        juce::String wanted;
+        {
+            const juce::ScopedLock lock (owner.messageLock);
+            if (owner.blockHasEnded (owner.voiceEdge) && owner.vocal.kitInUse() == owner.voice.get())
+                owner.retiredVoices.clear();
+            const bool used = owner.voicesOpen || owner.samplesMode() > 0;
+            if (used && (owner.voiceRequest != owner.voiceLoaded || owner.voiceSerial != owner.voiceDone))
+                wanted = owner.voiceRequest;
+        }
+        if (wanted.isNotEmpty())
+            owner.loadVoice (wanted, [this] { return threadShouldExit(); });
+    }
+
     void acceptSpace (const juce::File& file)
     {
         const auto result = usersounds::importSpace (file);
@@ -224,7 +297,10 @@ Processor::Processor()
 {
     for (size_t i = 0; i < ekaterina::parameterDescriptions.size(); ++i)
         rawValues[i] = parameters.getRawParameterValue (ekaterina::parameterDescriptions[i].id);
+    for (size_t i = 0; i < ekaterina::vocalCount; ++i)
+        vocalValues[i] = parameters.getRawParameterValue (ekaterina::vocalDescriptions[i].id);
     events.reserve (size_t (eventCapacity + reservedForReleases));
+    scanVoices();
     scanPresets();
     hostPrograms = int (std::count_if (presets.begin(), presets.end(), [] (const Preset& p) { return p.category != "Mine"; }));
     favorites.addLines (favoritesFile().loadFileAsString());
@@ -285,6 +361,7 @@ void Processor::choosePreset (const juce::String& name)
 
 void Processor::stepPreset (int direction)
 {
+    leaveSamplesOnly();
     const int count = int (presets.size());
     const auto* active = activePreset();
     const int index = active != nullptr ? int (active - presets.data()) : 0;
@@ -414,6 +491,14 @@ void Processor::handleAsyncUpdate()
             missing = std::exchange (missingParameters, {});
         parametersWaiting = false;
     }
+    if (voicesChanged.exchange (false))
+    {
+        scanVoices();
+        setKnob ("vocalSlice", 0.0f);
+        if (samplesMode() == 0)
+            setKnob ("vocalOn", 1.0f);
+        gestureEnded = true;
+    }
     if (added.isNotEmpty())
     {
         scanPresets();
@@ -504,10 +589,12 @@ void Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const double rate = doubled ? 2.0 * sampleRate : sampleRate;
     const auto room = size_t (hostBlock) * (doubled ? 2 : 1);
     scratchRight.assign (size_t (hostBlock), 0.0f);
-    for (auto* v : { &partnerLeft, &partnerRight, &wideLeft, &wideRight })
+    for (auto* v : { &partnerLeft, &partnerRight, &wideLeft, &wideRight, &vocalLeft, &vocalRight })
         v->assign (room, 0.0f);
     chunkEvents.reserve (size_t (eventCapacity + reservedForReleases));
     partnerEvents.reserve (size_t (eventCapacity + reservedForReleases));
+    soundEvents.reserve (size_t (eventCapacity + reservedForReleases) + 1);
+    partEvents.reserve (size_t (eventCapacity + reservedForReleases));
     for (auto& d : decimator)
         d.reset();
     monoEvents.reserve (size_t (eventCapacity + reservedForReleases));
@@ -516,6 +603,7 @@ void Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
     buildSpace (true);
     engine.prepare (rate);
     partner.prepare (rate);
+    vocal.prepare (rate);
     setLatencySamples (doubled ? ekaterina::Decimator::latency : 0);
 }
 
@@ -549,6 +637,10 @@ void Processor::followTransport()
     if (! position.hasValue())
         return;
     const auto beat = position->getPpqPosition();
+    const double bpm = position->getBpm().orFallback (hostTempo.load());
+    if (std::isfinite (bpm) && bpm >= 10.0 && bpm <= 600.0)
+        hostTempo = bpm;
+    vocal.setTransport (hostTempo, beat.orFallback (0.0), position->getIsPlaying() && beat.hasValue());
     for (auto* e : { &engine, &partner })
         e->setTransport (position->getBpm().orFallback (140.0), beat.orFallback (0.0), position->getIsPlaying() && beat.hasValue());
 }
@@ -576,7 +668,7 @@ void Processor::renderBlock (float* left, float* right, int numSamples, std::vec
 {
     if (! doubled)
     {
-        renderSounds (left, right, numSamples, list);
+        renderWhole (left, right, numSamples, list);
         return;
     }
     size_t next = 0;
@@ -596,8 +688,54 @@ void Processor::renderBlock (float* left, float* right, int numSamples, std::vec
     }
 }
 
-void Processor::renderSounds (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list)
+void Processor::renderWhole (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list)
 {
+    if (numSamples <= int (vocalLeft.size()))
+    {
+        renderSounds (left, right, numSamples, list);
+        return;
+    }
+    size_t next = 0;
+    for (int done = 0; done < numSamples;)
+    {
+        const int chunk = std::min (numSamples - done, int (vocalLeft.size()));
+        partEvents.clear();
+        while (next < list.size() && (list[next].sample < done + chunk || done + chunk >= numSamples))
+        {
+            partEvents.push_back (list[next++]);
+            partEvents.back().sample = std::max (0, partEvents.back().sample - done);
+        }
+        renderSounds (left + done, right + done, chunk, partEvents);
+        done += chunk;
+    }
+}
+
+void Processor::renderSounds (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& given)
+{
+    const int samples = samplesMode();
+    const int before = std::exchange (samplesBefore, samples);
+    const bool alone = samples == 1;
+    if (alone || before == 1)
+    {
+        soundEvents.clear();
+        if (alone && before != 1)
+            soundEvents.push_back ({ 0, 0xB0, 123, 0 });
+        for (const auto& e : given)
+            if (const int type = e.status & 0xF0; ! alone || ! (type == 0x90 && e.data2 > 0))
+                soundEvents.push_back (e);
+    }
+    const auto& list = alone || before == 1 ? soundEvents : given;
+    if (samples == 0 && before != 0)
+        vocal.releaseAll();
+    if (samples == 0)
+        for (const auto& e : given)
+            vocal.follow (e);
+    if (samples > 0 || ! vocal.isIdle() || vocal.isWaiting())
+    {
+        vocal.setBendRange (engine.parameters.bendRange.load (std::memory_order_relaxed));
+        if (vocal.process (vocalLeft.data(), vocalRight.data(), numSamples, given.data(), samples > 0 ? int (given.size()) : 0))
+            engine.setInsert (vocalLeft.data(), vocalRight.data());
+    }
     engine.process (left, right, numSamples, list.data(), int (list.size()));
     const bool on = partnerOn.load (std::memory_order_acquire);
     if (! on && partner.programInUse() == nullptr)
@@ -666,6 +804,9 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
     for (size_t i = 0; i < ekaterina::parameterDescriptions.size(); ++i)
         targets[i]->store (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load (std::memory_order_relaxed)), std::memory_order_relaxed);
 
+    for (size_t i = 0; i < ekaterina::vocalCount; ++i)
+        vocal.set (i, vocalValues[i]->load (std::memory_order_relaxed));
+
     events.clear();
     const auto read = keyboardFifo.read (keyboardFifo.getNumReady());
     for (int i = 0; i < read.blockSize1 && events.size() < eventCapacity; ++i)
@@ -732,6 +873,7 @@ void Processor::getStateInformation (juce::MemoryBlock& destData)
     saved.setProperty ("preset", currentChoice(), nullptr);
     saved.setProperty ("blend", partnerName(), nullptr);
     saved.setProperty ("spaceFile", spaceName(), nullptr);
+    saved.setProperty ("voice", voiceName(), nullptr);
     saved.setProperty ("quality", qualityChoice.load(), nullptr);
     if (auto xml = saved.createXml())
         copyXmlToBinary (*xml, destData);
@@ -749,6 +891,19 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         auto child = restored.getChildWithProperty ("id", juce::String (d.id));
         if (child.isValid() && ! std::isfinite (float (child.getProperty ("value", d.range.defaultValue))))
             child.setProperty ("value", d.range.defaultValue, nullptr);
+    }
+    for (const auto& d : ekaterina::vocalDescriptions)
+    {
+        auto child = restored.getChildWithProperty ("id", juce::String (d.id));
+        if (! child.isValid())
+        {
+            child = juce::ValueTree ("PARAM");
+            child.setProperty ("id", d.id, nullptr);
+            child.setProperty ("value", d.initial, nullptr);
+            restored.appendChild (child, nullptr);
+        }
+        else if (! std::isfinite (float (child.getProperty ("value", d.initial))))
+            child.setProperty ("value", d.initial, nullptr);
     }
     bool needsLoading = false;
     {
@@ -770,6 +925,8 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         const auto place = restored.getProperty ("spaceFile").toString();
         partnerRequest = isPlainPresetName (other) ? other : juce::String();
         spaceFile = isPlainPresetName (place) ? place : juce::String();
+        const auto singer = restored.getProperty ("voice").toString();
+        voiceRequest = isPlainPresetName (singer) ? singer : defaultVoice;
     }
     if (needsLoading)
         requestPreset (preset, false);
@@ -931,6 +1088,253 @@ void Processor::buildSpace (bool force)
     updateSpace (partnerSpace, partner, place, ekaterina::parameterList (partner.parameters)[ekaterina::indexOf ("spaceLength")]->load(), force);
 }
 
+void Processor::scanVoices()
+{
+    const juce::StringArray order { "Chops", "Oohs & Aahs", "Phrases", "Textures", "Mine" };
+    std::vector<ekaterina::VocalInfo> found;
+    for (const auto& place : { ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("voices"), usersounds::voicesFolder() })
+        for (const auto& folder : place.findChildFiles (juce::File::findDirectories, false))
+            if (auto info = ekaterina::readVocalInfo (folder); info.name.isNotEmpty())
+            {
+                info.name = folder.getFileName();
+                if (place == usersounds::voicesFolder())
+                    info.kind = "Mine";
+                found.push_back (std::move (info));
+            }
+    std::sort (found.begin(), found.end(), [&order] (const auto& a, const auto& b)
+               { return a.kind != b.kind ? order.indexOf (a.kind) < order.indexOf (b.kind) : a.name.compareNatural (b.name) < 0; });
+    {
+        const juce::ScopedLock lock (messageLock);
+        voices = std::move (found);
+    }
+    ++voicesVersion;
+}
+
+juce::File Processor::voiceFolder (const juce::String& name) const
+{
+    const auto shipped = ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("voices").getChildFile (name);
+    return shipped.isDirectory() ? shipped : usersounds::voicesFolder().getChildFile (name);
+}
+
+juce::String Processor::voiceName() const
+{
+    const juce::ScopedLock lock (messageLock);
+    return voiceRequest;
+}
+
+std::shared_ptr<const ekaterina::VocalKit> Processor::voiceKit() const
+{
+    const juce::ScopedLock lock (messageLock);
+    return voice;
+}
+
+juce::String Processor::voiceTrouble() const
+{
+    const juce::ScopedLock lock (messageLock);
+    return voiceError;
+}
+
+void Processor::openVoices()
+{
+    voicesOpen = true;
+    loaderThread->notify();
+}
+
+void Processor::loadVoice (const juce::String& name, const std::function<bool()>& shouldCancel)
+{
+    int serial = 0;
+    {
+        const juce::ScopedLock lock (messageLock);
+        serial = voiceSerial;
+    }
+    juce::String error;
+    std::shared_ptr<const ekaterina::VocalKit> fresh = ekaterina::loadVocal (voiceFolder (name), error, shouldCancel);
+    if (shouldCancel())
+        return;
+    if (fresh == nullptr)
+        showNotice (name + ": " + error);
+    const juce::ScopedLock lock (messageLock);
+    voiceDone = serial;
+    voiceError = error;
+    voiceLoaded = name;
+    if (name != voiceRequest)
+        return;
+    retiredVoices.push_back (std::move (voice));
+    voice = std::move (fresh);
+    vocal.setKit (voice.get());
+    voiceEdge = currentEdge();
+}
+
+void Processor::chooseVoice (const juce::String& name)
+{
+    {
+        const juce::ScopedLock lock (messageLock);
+        if (std::none_of (voices.begin(), voices.end(), [&name] (const auto& v) { return v.name == name; }))
+            return;
+        voiceRequest = name;
+    }
+    setKnob ("vocalSlice", 0.0f);
+    if (samplesMode() == 0)
+        setKnob ("vocalOn", 1.0f);
+    openVoices();
+    gestureEnded = true;
+    triggerAsyncUpdate();
+}
+
+void Processor::importVoice (const juce::File& file)
+{
+    {
+        const juce::ScopedLock lock (messageLock);
+        voiceImport = file;
+    }
+    showNotice ("Listening to " + file.getFileName());
+    openVoices();
+}
+
+bool Processor::deleteVoice (const juce::String& name)
+{
+    const auto folder = usersounds::voicesFolder().getChildFile (name);
+    if (! isPlainPresetName (name) || ! folder.isDirectory() || ! folder.moveToTrash())
+        return false;
+    showNotice ("Moved to the Trash: " + name);
+    scanVoices();
+    if (name == voiceName())
+        chooseVoice (defaultVoice);
+    return true;
+}
+
+bool Processor::voiceIsCutByPhrase (const juce::String& name) const
+{
+    return juce::JSON::parse (voiceFolder (name).getChildFile ("map.json").loadFileAsString())["cutting"].toString() == "phrases";
+}
+
+void Processor::cutVoice (const juce::String& name, bool byPhrase)
+{
+    const auto map = usersounds::voicesFolder().getChildFile (name).getChildFile ("map.json");
+    auto json = juce::JSON::parse (map.loadFileAsString());
+    auto* object = json.getDynamicObject();
+    if (object == nullptr || ! isPlainPresetName (name))
+        return;
+    object->setProperty ("cutting", byPhrase ? "phrases" : "notes");
+    if (! map.replaceWithText (juce::JSON::toString (json)))
+    {
+        showNotice ("Could not write to the Ekaterina folder");
+        return;
+    }
+    setKnob ("vocalSlice", 0.0f);
+    {
+        const juce::ScopedLock lock (messageLock);
+        ++voiceSerial;
+    }
+    loaderThread->notify();
+}
+
+void Processor::playSlice (int slice)
+{
+    setKnob ("vocalSlice", float (slice));
+    if (samplesMode() == 0)
+        setKnob ("vocalOn", 1.0f);
+    gestureEnded = true;
+    triggerAsyncUpdate();
+    vocal.audition (slice);
+}
+
+void Processor::leaveSamplesOnly()
+{
+    if (samplesMode() == 1)
+        setKnob ("vocalOn", 0.0f);
+}
+
+juce::File Processor::bounceChop (juce::String& error)
+{
+    std::shared_ptr<const ekaterina::VocalKit> kit;
+    LoadedSound sound;
+    {
+        const juce::ScopedLock lock (messageLock);
+        kit = voice;
+        sound = current;
+    }
+    if (kit == nullptr || sound.program == nullptr)
+    {
+        error = "The voice is still loading";
+        return {};
+    }
+    std::shared_ptr<ekaterina::SpaceKernel> place;
+    const double rate = engineRate.load();
+    {
+        const juce::ScopedLock lock (spaceLock);
+        place = mainSpace.kernel;
+    }
+    const double bpm = hostTempo.load();
+    const int step = doubled ? 2 : 1;
+    const int length = int (std::lround (8.0 * 60.0 / bpm * rate / step));
+    constexpr int block = 512;
+    auto stage = std::make_unique<ekaterina::Engine>();
+    auto singer = std::make_unique<ekaterina::VocalPlayer>();
+    const auto targets = ekaterina::parameterList (stage->parameters);
+    for (size_t i = 0; i < targets.size(); ++i)
+        targets[i]->store (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load()));
+    for (size_t i = 0; i < ekaterina::vocalCount; ++i)
+        singer->set (i, vocalValues[i]->load());
+    singer->set (ekaterina::Vocal::mode, 2.0f);
+    stage->prepare (rate);
+    stage->publishProgram (sound.program.get());
+    stage->setSpace (place.get());
+    singer->prepare (rate);
+    singer->setKit (kit.get());
+    std::array<ekaterina::Decimator, 2> thin;
+    for (auto& d : thin)
+        d.reset();
+    juce::AudioBuffer<float> voiceBuffer (2, 2 * block);
+    juce::AudioBuffer<float> wide (2, 2 * block);
+    juce::AudioBuffer<float> made (2, length);
+    juce::AudioBuffer<float> out (2, block);
+    const int late = doubled ? ekaterina::Decimator::latency : 0;
+    const ekaterina::MidiEvent press { 0, 0x90, 60, 110 };
+    for (int at = 0; at < 2 * length + late;)
+    {
+        const int count = std::min (block, 2 * length + late - at);
+        const double beat = double (at) / double (length) * 8.0;
+        stage->setTransport (bpm, beat, true);
+        singer->setTransport (bpm, beat, true);
+        singer->process (voiceBuffer.getWritePointer (0), voiceBuffer.getWritePointer (1), step * count, &press, at == 0 ? 1 : 0);
+        stage->setInsert (voiceBuffer.getReadPointer (0), voiceBuffer.getReadPointer (1));
+        stage->process (wide.getWritePointer (0), wide.getWritePointer (1), step * count, nullptr, 0);
+        for (int c = 0; c < 2; ++c)
+        {
+            if (doubled)
+                thin[size_t (c)].process (wide.getReadPointer (c), out.getWritePointer (c), count);
+            else
+                out.copyFrom (c, 0, wide, c, 0, count);
+            for (int i = 0; i < count; ++i)
+                if (const int to = at + i - length - late; to >= 0)
+                    made.setSample (c, to, out.getSample (c, i));
+        }
+        at += count;
+    }
+    if (! (made.getMagnitude (0, length) > 1.0e-5f))
+    {
+        error = "This chop is silent";
+        return {};
+    }
+    const auto folder = usersounds::chopsFolder();
+    const auto file = folder.getNonexistentChildFile (voiceName() + " chop " + juce::String (juce::roundToInt (bpm)) + " bpm " + juce::String (juce::roundToInt (knob ("vocalSeed"))), ".wav", false);
+    juce::WavAudioFormat wav;
+    if (! folder.createDirectory())
+    {
+        error = "Could not write to the Ekaterina folder";
+        return {};
+    }
+    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+    auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate / step).withNumChannels (2).withBitsPerSample (24));
+    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (made, 0, length))
+    {
+        error = "Could not write to the Ekaterina folder";
+        return {};
+    }
+    return file;
+}
+
 void Processor::setKnob (const juce::String& id, float value)
 {
     if (auto* p = parameters.getParameter (id))
@@ -994,8 +1398,11 @@ Processor::Snapshot Processor::capture() const
     s.preset = currentChoice();
     s.partner = partnerName();
     s.spaceFile = spaceName();
+    s.voice = voiceName();
     for (size_t i = 0; i < s.values.size(); ++i)
         s.values[i] = rawValues[i]->load();
+    for (size_t i = 0; i < s.vocal.size(); ++i)
+        s.vocal[i] = vocalValues[i]->load();
     return s;
 }
 
@@ -1020,8 +1427,11 @@ void Processor::apply (const Snapshot& s)
     }
     for (size_t i = 0; i < s.values.size(); ++i)
         setKnob (ekaterina::parameterDescriptions[i].id, s.values[i]);
+    for (size_t i = 0; i < s.vocal.size(); ++i)
+        setKnob (ekaterina::vocalDescriptions[i].id, s.vocal[i]);
     {
         const juce::ScopedLock lock (messageLock);
+        voiceRequest = s.voice;
         partnerRequest = s.partner;
         spaceFile = s.spaceFile;
     }
