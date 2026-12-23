@@ -1762,6 +1762,29 @@ void testProjectsCarryTheirSound()
     check (std::abs (level (packed (project)) - before) < 1.5f, "a song still plays a sound that was deleted");
 }
 
+void testLfoOpensCalm()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    const auto wheelSource = [&p] { return juce::roundToInt (p.knob ("mod1Source")); };
+    check (std::abs (p.knob ("lfo1Rate") - 1.0f) < 0.01f && wheelSource() == int (ekaterina::Source::vibratoByWheel), "LFO 1 opens at one turn a second");
+    p.setKnob ("lfo1Rate", 5.0f);
+    p.setKnob ("mod1Source", float (int (ekaterina::Source::lfo1ByWheel)));
+    pump (p, 100);
+    const auto song = projectOf (p);
+    Processor again;
+    again.prepareToPlay (48000.0, 256);
+    restore (again, packed (song));
+    waitFor (again, "Soft Piano", 20000);
+    pump (again, 200);
+    check (std::abs (again.knob ("lfo1Rate") - 5.0f) < 0.01f && juce::roundToInt (again.knob ("mod1Source")) == int (ekaterina::Source::lfo1ByWheel), "a song saved before keeps its speed and its wheel");
+    again.choosePreset ("Warm Pad");
+    waitFor (again, "Warm Pad", 20000);
+    pump (again, 200);
+    check (std::abs (again.knob ("lfo1Rate") - 1.0f) < 0.01f, "choosing a preset brings the calm speed");
+}
+
 void testRecipesAtTheEdges()
 {
     const auto fileOf = [] (const juce::String& name) { return usersounds::folder().getChildFile (name + ".json"); };
@@ -1939,6 +1962,7 @@ int main (int argc, char* argv[])
     {
         testProjectsAndSaving();
         testProjectsCarryTheirSound();
+        testLfoOpensCalm();
         testRecipesAtTheEdges();
         testExportWaitsForTheSound();
         testBlendControllers();

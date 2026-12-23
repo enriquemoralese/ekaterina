@@ -104,6 +104,8 @@ float Engine::sourceValue (Source source, const Voice& v) const noexcept
         case Source::macro4: return parameters.get (Extra::macro4);
         case Source::lfo1ByWheel: return wheel > 0.0f ? wheel * lfo (0) : 0.0f;
         case Source::lfo1ByPressure: return pressure() > 0.0f ? pressure() * lfo (0) : 0.0f;
+        case Source::vibratoByWheel: return wheel > 0.0f ? wheel * lfoValue (0, vibratoCycles, 0) : 0.0f;
+        case Source::vibratoByPressure: return pressure() > 0.0f ? pressure() * lfoValue (0, vibratoCycles, 0) : 0.0f;
         case Source::none:
         case Source::count: break;
     }
@@ -195,6 +197,7 @@ void Engine::modulateMaster (int numSamples) noexcept
             lfoCycles[size_t (i)] += seconds * rate;
     }
     songBeat += seconds * tempo / 60.0;
+    vibratoCycles += seconds * vibratoHz;
 
     const Voice* focus = nullptr;
     for (const auto& v : voices)
@@ -210,7 +213,7 @@ void Engine::modulateMaster (int numSamples) noexcept
         for (int i = 0; i < 2; ++i)
             rest.lfoCycles[size_t (i)] = lfoCycles[size_t (i)];
         for (const auto s : { Source::lfo1, Source::lfo2, Source::wheel, Source::pressure, Source::slide, Source::macro1, Source::macro2, Source::macro3, Source::macro4,
-                              Source::lfo1ByWheel, Source::lfo1ByPressure })
+                              Source::lfo1ByWheel, Source::lfo1ByPressure, Source::vibratoByWheel, Source::vibratoByPressure })
             lastSources[size_t (s)] = sourceValue (s, rest);
         lastSources[size_t (Source::env1)] = 0.0f;
         lastSources[size_t (Source::env2)] = 0.0f;

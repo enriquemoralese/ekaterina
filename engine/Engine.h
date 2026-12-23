@@ -142,7 +142,7 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "macro3", "Macro 3", { 0.0f, 1.0f, 0.0f }, "", false },
     { "macro4", "Macro 4", { 0.0f, 1.0f, 0.0f }, "", false },
     { "lfo1Shape", "LFO 1 Shape", { 0.0f, 5.0f, 0.0f }, "", false, true },
-    { "lfo1Rate", "LFO 1 Rate", { 0.02f, 20.0f, 5.0f }, "Hz", true },
+    { "lfo1Rate", "LFO 1 Rate", { 0.02f, 20.0f, 1.0f }, "Hz", true },
     { "lfo1Sync", "LFO 1 Sync", { 0.0f, 1.0f, 0.0f }, "", false, true },
     { "lfo1Beats", "LFO 1 Beats", { 0.0f, 9.0f, 4.0f }, "", false, true },
     { "lfo1Fade", "LFO 1 Fade", { 0.0f, 5.0f, 0.0f }, "s", false },
@@ -161,13 +161,13 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "env2Decay", "Env 2 Decay", { 0.01f, 20.0f, 1.0f }, "s", true },
     { "env2Sustain", "Env 2 Sustain", { 0.0f, 1.0f, 1.0f }, "", false },
     { "env2Release", "Env 2 Release", { 0.01f, 20.0f, 2.0f }, "s", true },
-    { "mod1Source", "Mod 1 Source", { 0.0f, 31.0f, 15.0f }, "", false, true },
+    { "mod1Source", "Mod 1 Source", { 0.0f, 31.0f, 17.0f }, "", false, true },
     { "mod1Target", "Mod 1 Target", { 0.0f, 63.0f, 1.0f }, "", false, true },
     { "mod1Amount", "Mod 1 Amount", { -1.0f, 1.0f, 0.02f }, "", false },
     { "mod2Source", "Mod 2 Source", { 0.0f, 31.0f, 6.0f }, "", false, true },
     { "mod2Target", "Mod 2 Target", { 0.0f, 63.0f, 6.0f }, "", false, true },
     { "mod2Amount", "Mod 2 Amount", { -1.0f, 1.0f, 0.25f }, "", false },
-    { "mod3Source", "Mod 3 Source", { 0.0f, 31.0f, 16.0f }, "", false, true },
+    { "mod3Source", "Mod 3 Source", { 0.0f, 31.0f, 18.0f }, "", false, true },
     { "mod3Target", "Mod 3 Target", { 0.0f, 63.0f, 1.0f }, "", false, true },
     { "mod3Amount", "Mod 3 Amount", { -1.0f, 1.0f, 0.02f }, "", false },
     { "mod4Source", "Mod 4 Source", { 0.0f, 31.0f, 0.0f }, "", false, true },
@@ -527,6 +527,7 @@ private:
     std::array<double, 2> lfoCycles {};
     std::array<float, parameterDescriptions.size()> globalOffset {};
     std::array<std::atomic<float>, parameterDescriptions.size()> shown {};
+    double vibratoCycles = 0.0;
     std::array<float, size_t (Source::count)> lastSources {};
     std::array<std::atomic<float>, size_t (Source::count)> shownSources {};
     std::array<std::atomic<double>, 2> lfoShown {};

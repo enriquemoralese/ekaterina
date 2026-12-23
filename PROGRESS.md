@@ -11,6 +11,9 @@
 - All 30 presets render as before (`tools/references.py`, engine tests).
 - Not checked inside FL Studio: that it reports an export as offline, which is what turns the wait on.
 
+## LFO 1 opens at 1 Hz (23/12/2026)
+- It opened at 5 Hz because the mod wheel's vibrato used it. The vibrato now has its own 5 Hz sine and sounds the same; saved songs keep what they had.
+
 ## Themes, drawn LFO and knob steps (23/12/2026), look approved by Enrique
 - New Settings button next to the name: Default, Rainbow, Neon, Psychedelic, Holo, with Brightness and Speed. Default is the original window.
 - Measured with the standalone window open and silent: 24 % of one core in Default, 27 % in Neon. Not measured inside FL Studio.

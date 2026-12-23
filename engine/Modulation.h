@@ -28,11 +28,13 @@ inline constexpr float layerOffDb = -48.0f;
 
 enum class Source : int
 {
-    none, lfo1, lfo2, env1, env2, velocity, wheel, pressure, slide, note, random, macro1, macro2, macro3, macro4, lfo1ByWheel, lfo1ByPressure, count
+    none, lfo1, lfo2, env1, env2, velocity, wheel, pressure, slide, note, random, macro1, macro2, macro3, macro4, lfo1ByWheel, lfo1ByPressure, vibratoByWheel, vibratoByPressure, count
 };
 
 inline constexpr std::array<const char*, size_t (Source::count)> sourceNames { "Off", "LFO 1", "LFO 2", "Env 1", "Env 2", "Velocity", "Wheel", "Pressure", "Slide",
-                                                                              "Note", "Random", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "LFO 1 x Wheel", "LFO 1 x Pressure" };
+                                                                              "Note", "Random", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "LFO 1 x Wheel", "LFO 1 x Pressure",
+                                                                              "Vibrato x Wheel", "Vibrato x Pressure" };
+inline constexpr double vibratoHz = 5.0;
 
 struct Target
 {

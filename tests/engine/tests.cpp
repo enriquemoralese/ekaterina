@@ -1183,6 +1183,29 @@ void testWheelAddsVibrato()
     }
     check (std::abs (cents (measuredFrequency (t.left, 48000.0, 9600, 43200), 440.0)) < 1.0, "the wheel at rest leaves the pitch alone");
     check (cents (high, low) > 20.0 && cents (high, low) < 60.0, "the wheel adds vibrato without any setup: " + std::to_string (cents (high, low)) + " cents");
+
+    const auto turnsPerSecond = [] (float lfoRate, Source source)
+    {
+        Rig r (purePatch());
+        setExtra (r.engine.parameters, Extra::lfo1Rate, lfoRate);
+        setRoute (r.engine.parameters, 0, source, targetPitch, 0.02f);
+        const auto out = play (r.engine, 144000, { { 0, 0x90, 69, 100 }, { 0, 0xB0, 1, 127 } });
+        int rises = 0;
+        bool above = true;
+        for (size_t at = 24000; at < 120000; at += 480)
+        {
+            const double offset = cents (measuredFrequency (out.left, 48000.0, at, at + 1920), 440.0);
+            if (! above && offset > 4.0)
+                ++rises;
+            above = above ? offset > -4.0 : offset > 4.0;
+        }
+        return rises / 2.0;
+    };
+    const double calm = turnsPerSecond (1.0f, Source::vibratoByWheel);
+    const double fast = turnsPerSecond (13.0f, Source::vibratoByWheel);
+    check (std::abs (calm - 5.0) <= 0.5 && std::abs (fast - 5.0) <= 0.5, "the wheel's vibrato keeps its own speed whatever LFO 1 does: " + std::to_string (calm) + " and " + std::to_string (fast));
+    const double kept = turnsPerSecond (3.0f, Source::lfo1ByWheel);
+    check (std::abs (kept - 3.0) <= 0.5, "the wheel can still open LFO 1: " + std::to_string (kept));
 }
 
 void testEveryRouteIsSafe()
