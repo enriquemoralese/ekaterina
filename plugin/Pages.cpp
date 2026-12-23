@@ -2,7 +2,9 @@
 
 #include "LfoEditor.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -19,20 +21,39 @@ public:
         for (const auto& [id, label] : all)
             addKnob (id, label);
     }
-    void resized() override { placeKnobs (getLocalBounds().reduced (12, 0).withTrimmedBottom (14).removeFromBottom (112), 104); }
+    void resized() override
+    {
+        auto row = getLocalBounds().reduced (12, 0).withTrimmedBottom (14).removeFromBottom (112);
+        const int width = std::min (206, row.getWidth() / std::max (1, int (std::count (present.begin(), present.end(), true))));
+        for (size_t i = 0; i < knobs.size(); ++i)
+        {
+            knobs[i]->setVisible (present[i]);
+            if (present[i])
+                knobs[i]->setBounds (row.removeFromLeft (width).withSizeKeepingCentre (std::min (width, 104), row.getHeight()));
+        }
+    }
     void advance (float seconds) override
     {
         Panel::advance (seconds);
-        for (size_t i = 0; i < knobs.size(); ++i)
-            knobs[i]->setDimmed (! owner.hasLayer (i));
+        std::array<bool, 7> now {};
+        for (size_t i = 0; i < now.size(); ++i)
+            now[i] = owner.hasLayer (i);
+        if (now != present)
+        {
+            present = now;
+            resized();
+        }
     }
     void paint (juce::Graphics& g) override
     {
         Panel::paint (g);
         g.setColour (look::quiet);
         g.setFont (look::font (13.0f));
-        g.drawText ("What this sound is made of. Dimmed layers are not part of it.", getLocalBounds().withTrimmedLeft (84).withTrimmedRight (16).removeFromTop (titleHeight + 5), juce::Justification::centredLeft);
+        g.drawText ("What this sound is made of.", getLocalBounds().withTrimmedLeft (84).withTrimmedRight (16).removeFromTop (titleHeight + 5), juce::Justification::centredLeft);
     }
+
+private:
+    std::array<bool, 7> present {};
 };
 
 class FilterPanel final : public Panel
@@ -127,7 +148,7 @@ public:
         g.drawFittedText (lines[which], area.withHeight (40), juce::Justification::topLeft, 2, 1.0f);
         g.setColour (look::quiet);
         g.setFont (look::font (13.0f));
-        g.drawFittedText ("Computed by our own physical model. Turn it up to swap the original for it.", area.withTrimmedTop (44).withTrimmedBottom (12), juce::Justification::topLeft, 3, 1.0f);
+        g.drawFittedText ("Turn it up to play this instead.", area.withTrimmedTop (44).withTrimmedBottom (12), juce::Justification::topLeft, 3, 1.0f);
     }
     void advance (float seconds) override
     {
@@ -222,26 +243,25 @@ public:
         addKnob ("human", "Human");
         addKnob ("glide", "Glide");
         addKnob ("dynamics", "Touch");
+        addKnob ("bendRange", "Bend");
         addSwitch ("voiceMode", "Mono");
-        addSwitch ("mpe", "MPE");
     }
     void resized() override
     {
-        switches[0]->setBounds (18, 56, 100, 32);
-        switches[1]->setBounds (18, 98, 100, 32);
-        placeKnobs (getLocalBounds().withTrimmedBottom (12).removeFromBottom (100).withTrimmedLeft (130).withTrimmedRight (8));
+        switches[0]->setBounds (getWidth() - 88, 9, 74, 26);
+        placeKnobs (getLocalBounds().withTrimmedBottom (12).removeFromBottom (100).reduced (10, 0));
     }
 };
 
 class EnvelopePanel final : public Panel
 {
 public:
-    EnvelopePanel (Processor& p, int number) : Panel (p, "Env " + juce::String (number)), prefix ("env" + juce::String (number)), source (number == 1 ? ekaterina::Source::env1 : ekaterina::Source::env2)
+    EnvelopePanel (Processor& p, int number) : Panel (p, "Envelope " + juce::String (number)), prefix ("env" + juce::String (number)), source (number == 1 ? ekaterina::Source::env1 : ekaterina::Source::env2)
     {
         for (const auto* name : { "Attack", "Decay", "Sustain", "Release" })
             addKnob (prefix + name, name).useSmallName();
     }
-    void resized() override { placeKnobs (getLocalBounds().reduced (8, 0).withTrimmedBottom (8).removeFromBottom (76), 66); }
+    void resized() override { placeKnobs (getLocalBounds().withTrimmedLeft (132).withTrimmedRight (8).withTrimmedBottom (8).removeFromBottom (92), 76); }
     void advance (float seconds) override
     {
         Panel::advance (seconds);
@@ -249,13 +269,13 @@ public:
         if (now != shown)
         {
             shown = now;
-            repaint (0, 0, getWidth(), getHeight() - 84);
+            repaint (0, 0, 134, getHeight());
         }
     }
     void paint (juce::Graphics& g) override
     {
         Panel::paint (g);
-        const auto area = getLocalBounds().toFloat().withTrimmedLeft (72.0f).withTrimmedRight (18.0f).withTrimmedTop (14.0f).withTrimmedBottom (90.0f);
+        const auto area = getLocalBounds().toFloat().withWidth (130.0f).withTrimmedLeft (18.0f).withTrimmedTop (48.0f).withTrimmedBottom (20.0f);
         const auto width = [] (float s) { return s <= ekaterina::instantAttack ? 0.0f : 0.28f * std::min (1.0f, std::sqrt (s / 5.0f)); };
         const float a = area.getX() + width (shown[0]) * area.getWidth();
         const float d = a + width (shown[1]) * area.getWidth();
@@ -280,24 +300,6 @@ private:
     juce::String prefix;
     ekaterina::Source source;
     std::array<float, 5> shown {};
-};
-
-class MacroPanel final : public Panel
-{
-public:
-    explicit MacroPanel (Processor& p) : Panel (p, "Macros")
-    {
-        for (int i = 1; i <= 4; ++i)
-            addKnob ("macro" + juce::String (i), "Macro " + juce::String (i)).useSmallName();
-    }
-    void resized() override { placeKnobs (getLocalBounds().reduced (8, 0).withTrimmedBottom (8).removeFromBottom (76), 66); }
-    void paint (juce::Graphics& g) override
-    {
-        Panel::paint (g);
-        g.setColour (look::quiet);
-        g.setFont (look::font (12.5f));
-        g.drawFittedText ("One knob, many moves. Drag a Macro chip onto anything.", getLocalBounds().withTrimmedLeft (84).withTrimmedRight (12).withTrimmedTop (10).withHeight (40), juce::Justification::topLeft, 2, 1.0f);
-    }
 };
 
 class AmountBar final : public juce::Component
@@ -343,31 +345,52 @@ private:
     juce::Colour accent { 0xffe3a869 };
 };
 
+/** Only what is connected, and one empty line to connect something else. */
 class MatrixPanel final : public Panel
 {
 public:
-    explicit MatrixPanel (Processor& p) : Panel (p, "Connections")
+    MatrixPanel (Processor& p, std::function<void()> act) : Panel (p, "Connections"), grew (std::move (act))
     {
         for (int i = 1; i <= ekaterina::routeCount; ++i)
         {
-            const auto id = "mod" + juce::String (i);
-            addChoice (id + "Source", int (ekaterina::Source::count));
-            addChoice (id + "Target", int (ekaterina::modulationTargets.size()));
+            const auto id = idOf (i - 1);
+            auto& from = addChoice (id + "Source", int (ekaterina::Source::count));
+            from.whenOff = "What moves";
+            from.listed = [this] (int source) { return isEverydaySource (owner, ekaterina::Source (source)); };
+            addChoice (id + "Target", int (ekaterina::modulationTargets.size())).whenOff = "Which knob";
             bars.push_back (std::make_unique<AmountBar> (p, id + "Amount"));
             addAndMakeVisible (*bars.back());
+            removers.push_back (std::make_unique<TextButton> (juce::String::fromUTF8 ("\xc3\x97"), [this, id]
+            {
+                for (const auto* part : { "Source", "Target", "Amount" })
+                    setWithGesture (knobParameter (owner, id + part), 0.0f);
+            }));
+            removers.back()->setTitle ("Remove this connection");
+            addAndMakeVisible (*removers.back());
         }
+        shown = lines();
     }
+    int wantedHeight() const { return titleHeight + (int (shown.size()) + 1) / 2 * rowHeight + 8; }
     void resized() override
     {
         const int column = (getWidth() - 32 - 20) / 2;
         for (int i = 0; i < ekaterina::routeCount; ++i)
         {
-            auto row = juce::Rectangle<int> (16 + (i / 6) * (column + 20), titleHeight + (i % 6) * 27, column, 25);
-            choices[size_t (2 * i)]->setBounds (row.removeFromLeft (136));
+            const auto place = std::find (shown.begin(), shown.end(), i);
+            const bool here = place != shown.end();
+            const auto k = size_t (i);
+            for (auto* c : std::initializer_list<juce::Component*> { choices[2 * k].get(), choices[2 * k + 1].get(), bars[k].get(), removers[k].get() })
+                c->setVisible (here);
+            if (! here)
+                continue;
+            const int n = int (place - shown.begin());
+            auto row = juce::Rectangle<int> (16 + (n % 2) * (column + 20), titleHeight + (n / 2) * rowHeight, column, 27);
+            choices[2 * k]->setBounds (row.removeFromLeft (132));
             row.removeFromLeft (6);
-            choices[size_t (2 * i + 1)]->setBounds (row.removeFromLeft (118));
+            choices[2 * k + 1]->setBounds (row.removeFromLeft (112));
             row.removeFromLeft (6);
-            bars[size_t (i)]->setBounds (row);
+            removers[k]->setBounds (row.removeFromRight (26));
+            bars[k]->setBounds (row);
         }
     }
     void advance (float seconds) override
@@ -375,16 +398,38 @@ public:
         Panel::advance (seconds);
         for (size_t i = 0; i < bars.size(); ++i)
         {
-            const auto id = "mod" + juce::String (int (i) + 1);
-            const bool on = owner.knob (id + "Source") > 0.5f && owner.knob (id + "Target") > 0.5f;
             bars[i]->setAccent (accent);
-            for (auto* c : std::initializer_list<juce::Component*> { choices[2 * i].get(), choices[2 * i + 1].get(), bars[i].get() })
-                c->setAlpha (on ? 1.0f : 0.45f);
+            bars[i]->setAlpha (isUsed (int (i)) ? 1.0f : 0.35f);
+            removers[i]->setAlpha (isUsed (int (i)) ? 1.0f : 0.0f);
+        }
+        if (auto now = lines(); now != shown)
+        {
+            const bool taller = now.size() != shown.size();
+            shown = std::move (now);
+            if (taller)
+                grew();
+            resized();
         }
     }
 
 private:
+    static constexpr int rowHeight = 31;
+    static juce::String idOf (int i) { return "mod" + juce::String (i + 1); }
+    bool isUsed (int i) const { return owner.knob (idOf (i) + "Source") > 0.5f || owner.knob (idOf (i) + "Target") > 0.5f; }
+    std::vector<int> lines() const
+    {
+        std::vector<int> list;
+        bool spare = false;
+        for (int i = 0; i < ekaterina::routeCount; ++i)
+            if (isUsed (i) || ! std::exchange (spare, true))
+                list.push_back (i);
+        return list;
+    }
+
+    std::function<void()> grew;
+    std::vector<int> shown;
     std::vector<std::unique_ptr<AmountBar>> bars;
+    std::vector<std::unique_ptr<TextButton>> removers;
 };
 }
 
@@ -487,20 +532,19 @@ MotionPage::MotionPage (Processor& p)
     add<LfoPanel> (p);
     add<EnvelopePanel> (p, 1);
     add<EnvelopePanel> (p, 2);
-    add<MacroPanel> (p);
-    add<MatrixPanel> (p);
+    add<MatrixPanel> (p, [this] { resized(); });
 }
 
 void MotionPage::resized()
 {
-    const int third = (getWidth() - 2 * gap) / 3;
-    const int bottom = titleHeight + 6 * 27 + 8;
-    const int middle = 142;
+    const int half = (getWidth() - gap) / 2;
+    const int bottom = static_cast<MatrixPanel&> (*panels[3]).wantedHeight();
+    const int middle = 118;
     const int top = getHeight() - bottom - middle - 2 * gap;
     panels[0]->setBounds (0, 0, getWidth(), top);
-    for (int i = 0; i < 3; ++i)
-        panels[size_t (1 + i)]->setBounds (i * (third + gap), top + gap, third, middle);
-    panels[4]->setBounds (0, getHeight() - bottom, getWidth(), bottom);
+    for (int i = 0; i < 2; ++i)
+        panels[size_t (1 + i)]->setBounds (i * (half + gap), top + gap, half, middle);
+    panels[3]->setBounds (0, getHeight() - bottom, getWidth(), bottom);
 }
 
 SaveBox::SaveBox (Processor& p) : owner (p), confirm ("Save", [this] { save(); }), cancel ("Cancel", [this] { close(); })

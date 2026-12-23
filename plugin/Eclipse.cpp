@@ -102,6 +102,7 @@ void Eclipse::resized()
     const int w = std::max (8, int (float (getWidth()) * scale));
     const int h = std::max (8, int (float (getHeight()) * scale));
     image = juce::Image (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
+    large = {};
     radius.resize (size_t (w * h));
     direction.resize (size_t (w * h));
     fade.resize (size_t (w * h));
@@ -127,10 +128,71 @@ void Eclipse::resized()
     shade();
 }
 
+void Eclipse::enlarge (int across, int down)
+{
+    const bool fresh = large.isNull() || large.getWidth() != across || large.getHeight() != down;
+    if (! fresh && ! stale)
+        return;
+    stale = false;
+    const int from = image.getWidth();
+    const int rows = image.getHeight();
+    if (fresh)
+    {
+        large = juce::Image (juce::Image::ARGB, across, down, false, juce::SoftwareImageType());
+        column.resize (size_t (across));
+        share.resize (size_t (across));
+        for (auto& line : wide)
+            line.resize (size_t (4 * across));
+        for (int x = 0; x < across; ++x)
+        {
+            const float at = juce::jlimit (0.0f, float (from) - 1.001f, (float (x) + 0.5f) * float (from) / float (across) - 0.5f);
+            column[size_t (x)] = 4 * int (at);
+            share[size_t (x)] = uint16_t (128.0f * (at - std::floor (at)));
+        }
+    }
+    const juce::Image::BitmapData source (image, juce::Image::BitmapData::readOnly);
+    juce::Image::BitmapData target (large, juce::Image::BitmapData::writeOnly);
+    const auto widen = [&] (int y, std::vector<uint16_t>& line)
+    {
+        const auto* in = source.getLinePointer (y);
+        auto* out = line.data();
+        for (size_t x = 0; x < size_t (across); ++x)
+        {
+            const auto* p = in + column[x];
+            const int t = share[x];
+            for (int c = 0; c < 4; ++c)
+                out[4 * x + size_t (c)] = uint16_t ((128 - t) * p[c] + t * p[c + 4]);
+        }
+    };
+    int held0 = -1;
+    int held1 = -1;
+    for (int y = 0; y < down; ++y)
+    {
+        const float at = juce::jlimit (0.0f, float (rows) - 1.001f, (float (y) + 0.5f) * float (rows) / float (down) - 0.5f);
+        const int top = int (at);
+        const auto t = uint32_t (128.0f * (at - float (top)));
+        if (held1 == top)
+        {
+            std::swap (wide[0], wide[1]);
+            std::swap (held0, held1);
+        }
+        if (held0 != top)
+            widen (held0 = top, wide[0]);
+        if (held1 != top + 1)
+            widen (held1 = top + 1, wide[1]);
+        const auto* a = wide[0].data();
+        const auto* b = wide[1].data();
+        auto* out = target.getLinePointer (y);
+        for (int i = 0; i < 4 * across; ++i)
+            out[i] = juce::uint8 (((128u - t) * a[i] + t * b[i] + 8192u) >> 14);
+    }
+}
+
 void Eclipse::shade()
 {
     if (image.isNull())
         return;
+    stale = true;
     const bool plain = theme::isPlain();
     const float gain = 0.35f + 0.65f * duck;
     juce::Image::BitmapData pixels (image, juce::Image::BitmapData::writeOnly);
@@ -254,8 +316,10 @@ void Eclipse::shadeRow (size_t first, size_t count, float gain)
 
 void Eclipse::paint (juce::Graphics& g)
 {
-    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-    g.drawImage (image, getLocalBounds().toFloat());
+    const float pixels = g.getInternalContext().getPhysicalPixelScaleFactor();
+    enlarge (std::max (8, juce::roundToInt (pixels * float (getWidth()))), std::max (8, juce::roundToInt (pixels * float (getHeight()))));
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+    g.drawImage (large, getLocalBounds().toFloat());
     const auto disc = juce::Rectangle<float> (2.0f * discRadius, 2.0f * discRadius).withCentre (getLocalBounds().toFloat().getCentre());
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff08060a), disc.getCentreX(), disc.getCentreY(),
                                              look::background.interpolatedWith (theme::at (*this, disc.getCentre(), colour), 0.1f), disc.getCentreX(), disc.getY(), true));

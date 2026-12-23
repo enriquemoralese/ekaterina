@@ -452,15 +452,16 @@ void LfoPanel::resized()
     for (int i = 0; i < 2; ++i)
     {
         tabs[size_t (i)]->setBounds (12 + i * 58, 8, 52, 30);
-        knobs[size_t (3 * i)]->setBounds (662, 48, 84, 108);
-        knobs[size_t (3 * i + 1)]->setBounds (662, 48, 84, 108);
-        knobs[size_t (3 * i + 2)]->setBounds (752, 48, 84, 108);
+        const int middle = 40 + (getHeight() - 46 - 108) / 2;
+        knobs[size_t (3 * i)]->setBounds (662, middle, 84, 108);
+        knobs[size_t (3 * i + 1)]->setBounds (662, middle, 84, 108);
+        knobs[size_t (3 * i + 2)]->setBounds (752, middle, 84, 108);
         switches[size_t (2 * i)]->setBounds (700, 9, 56, 26);
         switches[size_t (2 * i + 1)]->setBounds (762, 9, 72, 26);
     }
     for (int i = 0; i < int (shapes.size()); ++i)
         shapes[size_t (i)]->setBounds (372 + i * 44, 9, 38, 26);
-    graph.setBounds (10, 40, 628, 124);
+    graph.setBounds (10, 40, 628, getHeight() - 46);
 }
 
 void LfoPanel::advance (float seconds)

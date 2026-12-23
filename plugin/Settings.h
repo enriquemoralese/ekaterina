@@ -8,7 +8,7 @@
 class SettingsPanel final : public juce::Component
 {
 public:
-    explicit SettingsPanel (std::function<void()> close);
+    SettingsPanel (Processor&, std::function<void()> close);
 
     void setAccent (juce::Colour c);
     /** Follows a choice made from another open window. */
@@ -47,6 +47,9 @@ private:
     TextButton done;
     Fader brightness;
     Fader speed;
+    Segments quality;
+    Segments sides;
+    Segments mpe;
     int hovered = -1;
     juce::Colour accent { look::accentFor ("Keys") };
 };

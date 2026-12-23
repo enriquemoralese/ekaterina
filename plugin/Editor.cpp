@@ -11,6 +11,8 @@ constexpr int browserWidth = 264;
 constexpr int keyboardHeight = 108;
 constexpr int stageLeft = margin + browserWidth + 24;
 constexpr int chipsHeight = 34;
+constexpr int messageHeight = 28;
+constexpr int columnFoot = 50;
 constexpr int stripWidth = 38;
 constexpr double colourInterval = 50.0;
 constexpr double restingInterval = 32.0;
@@ -18,7 +20,8 @@ constexpr double restingColourInterval = 100.0;
 constexpr float slowColours = 0.4f;
 constexpr double soundHold = 250.0;
 constexpr float restingEclipse = 0.095f;
-constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - chipsHeight - 26;
+constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - messageHeight;
+constexpr int columnHeight = stageHeight - columnFoot;
 }
 
 Editor::Editor (Processor& p)
@@ -28,13 +31,11 @@ Editor::Editor (Processor& p)
       browser (p),
       previous (false, [this] { owner.stepPreset (-1); }),
       next (true, [this] { owner.stepPreset (1); }),
-      undoButton ("Undo", [this] { owner.undo(); }),
-      redoButton ("Redo", [this] { owner.redo(); }),
-      sideButton ("A / B", [this] { owner.swapSides(); }),
+      undoButton (false, [this] { owner.undo(); }, ArrowButton::Shape::turn),
+      redoButton (true, [this] { owner.redo(); }, ArrowButton::Shape::turn),
       saveButton ("Save", [this] { saveBox.open(); }),
-      qualityButton ("HQ", [this] { showQualityMenu(); }),
       settingsButton ("Settings", [this] { showSettings (! settingsShown()); }),
-      settings ([this] { showSettings (false); }),
+      settings (p, [this] { showSettings (false); }),
       soundPage (p),
       motionPage (p),
       samplesPage (p),
@@ -60,11 +61,10 @@ Editor::Editor (Processor& p)
         keyboard.playFromComputerKeys();
     canvas.setBounds (0, 0, baseWidth, baseHeight);
     for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(), tabs[4].get(),
-                                                                  &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &settingsButton, &volume, &keyboard, &bendStrip, &wheelStrip })
+                                                                  &undoButton, &redoButton, &saveButton, &settingsButton, &volume, &keyboard, &bendStrip, &wheelStrip })
         canvas.addAndMakeVisible (c);
     using ekaterina::Source;
-    for (const auto source : { Source::lfo1, Source::lfo2, Source::env1, Source::env2, Source::velocity, Source::wheel, Source::pressure, Source::slide, Source::note, Source::random,
-                               Source::macro1, Source::macro2, Source::macro3, Source::macro4 })
+    for (const auto source : { Source::lfo1, Source::lfo2 })
     {
         chips.push_back (std::make_unique<SourceChip> (p, source));
         canvas.addAndMakeVisible (*chips.back());
@@ -94,6 +94,7 @@ Editor::Editor (Processor& p)
         modules.push_back (std::make_unique<EffectModule> (p, kind, title, controls));
         canvas.addChildComponent (*modules.back());
     };
+    add (Kind::halfTime, "Half-Time", { { "halfTime", "Mix" } });
     add (Kind::drive, "Drive", { { "drive", "Amount" }, { "driveTone", "Tone" } });
     add (Kind::lofi, "Lo-Fi", { { "lofi", "Crush" }, { "lofiGrit", "Grit" } });
     add (Kind::tape, "Tape", { { "tape", "Wobble" }, { "tapeAge", "Age" } });
@@ -101,10 +102,10 @@ Editor::Editor (Processor& p)
     add (Kind::echo, "Echo", { { "echo", "Mix" }, { "echoTime", "Time" }, { "echoRepeats", "Repeats" } });
     add (Kind::space, "Reverb", { { "space", "Mix" }, { "spaceLength", "Length" } });
     add (Kind::pump, "Pump", { { "pump", "Depth" }, { "pumpRate", "Rate" } });
-    add (Kind::image, "Stereo", { { "air", "Air" }, { "width", "Width" }, { "bendRange", "Bend" } });
+    add (Kind::image, "Stereo", { { "air", "Air" }, { "width", "Width" } });
 
     const int stageWidth = baseWidth - stageLeft - margin;
-    browser.setBounds (margin, headerHeight, browserWidth, stageHeight);
+    browser.setBounds (margin, headerHeight, browserWidth, columnHeight);
     eclipse.setBounds (stageLeft, headerHeight - 14, stageWidth, stageHeight - 104);
     const auto centre = eclipse.getBounds().getCentre();
     plate.setBounds (juce::Rectangle<int> (212, 150).withCentre (centre));
@@ -113,27 +114,23 @@ Editor::Editor (Processor& p)
     rootDown.setBounds (stageLeft + 6, eclipse.getBottom() - 34, 92, 28);
     rootUp.setBounds (stageLeft + 104, eclipse.getBottom() - 34, 80, 28);
     for (int i = 0; i < int (tabs.size()); ++i)
-        tabs[size_t (i)]->setBounds (stageLeft + i * 80, 14, 78, 32);
-    int x = stageLeft + int (tabs.size()) * 80 + 10;
-    for (const auto& [button, width] : std::initializer_list<std::pair<TextButton*, int>> { { &undoButton, 54 }, { &redoButton, 54 }, { &sideButton, 56 }, { &saveButton, 54 }, { &qualityButton, 46 } })
-    {
-        button->setBounds (x, 14, width, 32);
-        x += width + 2;
-    }
+        tabs[size_t (i)]->setBounds (stageLeft + i * 88, 14, 86, 32);
+    volume.setBounds (baseWidth - margin - 196, 16, 196, 28);
+    saveButton.setBounds (volume.getX() - 86, 14, 64, 32);
+    redoButton.setBounds (saveButton.getX() - 40, 14, 34, 32);
+    undoButton.setBounds (redoButton.getX() - 34, 14, 34, 32);
     settingsButton.setBounds (margin + browserWidth - 78, 14, 78, 32);
     settings.setBounds (margin, headerHeight, browserWidth, stageHeight);
-    volume.setBounds (x + 14, 16, baseWidth - margin - x - 14, 28);
     soundPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     motionPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     samplesPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
-    voiceBrowser.setBounds (margin, headerHeight, browserWidth, stageHeight);
+    voiceBrowser.setBounds (margin, headerHeight, browserWidth, columnHeight);
     saveBox.setBounds (canvas.getLocalBounds());
     const int keyboardTop = baseHeight - margin - keyboardHeight;
-    const int chipsTop = keyboardTop - chipsHeight - 8;
-    message.setBounds (stageLeft, headerHeight + stageHeight, stageWidth, chipsTop - headerHeight - stageHeight);
-    const float chipWidth = float (baseWidth - 2 * margin) / float (chips.size());
+    message.setBounds (stageLeft, headerHeight + stageHeight, stageWidth, messageHeight);
+    constexpr int chipGap = 8;
     for (size_t i = 0; i < chips.size(); ++i)
-        chips[i]->setBounds (margin + juce::roundToInt (float (i) * chipWidth), chipsTop, juce::roundToInt (chipWidth), chipsHeight - 4);
+        chips[i]->setBounds (margin + 2 + int (i) * ((browserWidth - 4 + chipGap) / 2), headerHeight + columnHeight + 10, (browserWidth - 4 - chipGap) / 2, chipsHeight);
     bendStrip.setBounds (margin, keyboardTop, stripWidth, keyboardHeight);
     wheelStrip.setBounds (margin + stripWidth, keyboardTop, stripWidth, keyboardHeight);
     keyboard.setBounds (margin + 2 * stripWidth + 8, keyboardTop, baseWidth - 2 * margin - 2 * stripWidth - 8, keyboardHeight);
@@ -145,9 +142,11 @@ Editor::Editor (Processor& p)
         knobs[i]->setBounds (stageLeft + int (i) * knobWidth, headerHeight + stageHeight - 104, knobWidth, 94);
     constexpr int gap = 12;
     const int moduleWidth = (stageWidth - 3 * gap) / 4;
-    const int moduleHeight = (stageHeight - gap) / 2;
-    for (size_t i = 0; i < modules.size(); ++i)
-        modules[i]->setBounds (stageLeft + int (i % 4) * (moduleWidth + gap), headerHeight + int (i / 4) * (moduleHeight + gap), moduleWidth, moduleHeight);
+    constexpr int halfTimeHeight = 136;
+    const int moduleHeight = (stageHeight - halfTimeHeight - 2 * gap) / 2;
+    modules[0]->setBounds (stageLeft, headerHeight, stageWidth, halfTimeHeight);
+    for (size_t i = 0; i + 1 < modules.size(); ++i)
+        modules[i + 1]->setBounds (stageLeft + int (i % 4) * (moduleWidth + gap), headerHeight + halfTimeHeight + gap + int (i / 4) * (moduleHeight + gap), moduleWidth, moduleHeight);
 
     for (int n = 0; n < 128; ++n)
         seenHits[size_t (n)] = owner.noteHits (n);
@@ -200,6 +199,9 @@ void Editor::placeColumn()
 {
     voiceBrowser.setVisible (view == View::samples && ! settings.isVisible());
     browser.setVisible (view != View::samples && ! settings.isVisible());
+    for (auto& chip : chips)
+        chip->setVisible (! settings.isVisible());
+    canvas.repaint (margin, headerHeight + columnHeight, browserWidth, columnFoot + messageHeight);
 }
 
 void Editor::showSettings (bool open)
@@ -230,20 +232,6 @@ bool Editor::followTheme()
     shownLight = theme::strength();
     canvas.repaint();
     return true;
-}
-
-void Editor::showQualityMenu()
-{
-    juce::PopupMenu menu;
-    menu.addSectionHeader ("Studio quality runs the engine at twice the sample rate");
-    menu.addItem (1, "Off", true, owner.quality() == Processor::Quality::normal);
-    menu.addItem (2, "Only when exporting", true, owner.quality() == Processor::Quality::studioExport);
-    menu.addItem (3, "Always (about twice the CPU)", true, owner.quality() == Processor::Quality::studioAlways);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (qualityButton), [safe = juce::Component::SafePointer<Editor> (this)] (int choice)
-    {
-        if (safe != nullptr && choice > 0)
-            safe->owner.setQuality (Processor::Quality (choice - 1));
-    });
 }
 
 bool Editor::dropsSpace (int x, int y) const
@@ -369,8 +357,6 @@ void Editor::tick (float seconds)
     tabs[4]->setLabel (owner.samplesMode() > 0 ? juce::String::fromUTF8 ("Samples \xe2\x80\xa2") : juce::String ("Samples"));
     undoButton.setAlpha (owner.canUndo() ? 1.0f : 0.35f);
     redoButton.setAlpha (owner.canRedo() ? 1.0f : 0.35f);
-    sideButton.setLabel (owner.activeSide() == 0 ? "A / b" : "a / B");
-    qualityButton.setOn (owner.quality() != Processor::Quality::normal, accent);
     if (const auto current = preset != nullptr ? preset->name : juce::String(); current != rootChecked)
     {
         rootChecked = current;
@@ -432,6 +418,11 @@ void Editor::paintCanvas (juce::Graphics& g)
     g.setColour (look::text);
     g.setFont (look::title (23.0f));
     g.drawText ("Ekaterina", margin + 12, 12, browserWidth, 34, juce::Justification::centredLeft);
+    if (settings.isVisible())
+        return;
+    g.setColour (look::quiet.withAlpha (0.8f));
+    g.setFont (look::font (12.0f));
+    g.drawText ("Drag onto any knob to make it move", margin, headerHeight + columnHeight + 10 + chipsHeight + 3, browserWidth, 18, juce::Justification::centred);
 }
 
 void Editor::resized()

@@ -110,10 +110,33 @@ private:
     juce::Colour accent { 0xffe3a869 };
 };
 
+/** The sources offered in menus. The rest stay for the songs that already use them. */
+bool isEverydaySource (const Processor&, ekaterina::Source);
+
+/** One of several buttons in a row, tied to a stepped parameter or to any other choice. */
+class Segments final : public juce::Component
+{
+public:
+    Segments (Processor&, const juce::String& id, int count);
+    Segments (const juce::String& title, const juce::StringArray& names, std::function<int()> read, std::function<void (int)> write);
+
+    void refresh();
+    void setAccent (juce::Colour c);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    juce::StringArray names;
+    std::function<int()> read;
+    std::function<void (int)> write;
+    int chosen = -1;
+    juce::Colour accent { 0xffb79ce0 };
+};
+
 class EffectModule final : public juce::Component
 {
 public:
-    enum class Kind { drive, lofi, tape, chorus, echo, space, pump, image };
+    enum class Kind { drive, lofi, tape, chorus, echo, space, pump, image, halfTime };
 
     EffectModule (Processor&, Kind, const juce::String& title, const std::vector<std::pair<juce::String, juce::String>>& controls);
     ~EffectModule() override;
@@ -129,6 +152,8 @@ private:
     float value (size_t control) const;
     bool isOn() const;
     bool canSwitch() const { return kind != Kind::image; }
+    bool isWide() const { return kind == Kind::halfTime; }
+    juce::Rectangle<float> screen() const;
     juce::Path glyph (juce::Rectangle<float> area) const;
 
     Processor& owner;
@@ -137,6 +162,7 @@ private:
     std::vector<juce::RangedAudioParameter*> parameters;
     std::vector<std::unique_ptr<Knob>> knobs;
     std::unique_ptr<class ChoiceButton> selector;
+    float stretch = 0.0f;
     juce::Colour accent { 0xffe3a869 };
     float phase = 0.0f;
     float energy = 0.0f;
@@ -233,7 +259,8 @@ private:
 class ArrowButton final : public juce::Component
 {
 public:
-    ArrowButton (bool pointsRight, std::function<void()> action);
+    enum class Shape { step, turn };
+    ArrowButton (bool pointsRight, std::function<void()> action, Shape shape = Shape::step);
 
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override { action(); }
@@ -242,6 +269,7 @@ public:
 
 private:
     bool right;
+    Shape shape;
     std::function<void()> action;
 };
 
@@ -282,6 +310,8 @@ public:
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
 
     std::function<bool (int)> allowed;
+    std::function<bool (int)> listed;
+    juce::String whenOff;
 
 private:
     juce::RangedAudioParameter& parameter;
@@ -324,7 +354,11 @@ public:
 private:
     Processor& owner;
     ekaterina::Source source;
+    int lfo() const { return source == ekaterina::Source::lfo2 ? 1 : 0; }
     bool used = false;
+    int shape = 0;
+    ekaterina::Drawing drawn;
+    float place = 0.0f;
     float level = 0.0f;
     juce::Colour accent { 0xffe3a869 };
 };

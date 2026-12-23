@@ -73,7 +73,6 @@ private:
     void paintCanvas (juce::Graphics&);
     const Processor::Preset* currentPreset() const;
     bool dropsSpace (int x, int y) const;
-    void showQualityMenu();
     void placeColumn();
     /** True when it repainted the window in new colours. */
     bool followTheme();
@@ -87,11 +86,9 @@ private:
     ArrowButton previous;
     ArrowButton next;
     std::array<std::unique_ptr<TextButton>, 5> tabs;
-    TextButton undoButton;
-    TextButton redoButton;
-    TextButton sideButton;
+    ArrowButton undoButton;
+    ArrowButton redoButton;
     TextButton saveButton;
-    TextButton qualityButton;
     TextButton settingsButton;
     SettingsPanel settings;
     SoundPage soundPage;

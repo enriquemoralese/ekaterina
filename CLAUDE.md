@@ -60,7 +60,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Voices are folders with `voice.flac` and `map.json`; shipped ones in `Samples/voices`, the user's in `User/Voices` (a project stores the name, not the audio). A cut with several notes has C5 as its root, so that key plays it as sung. Scale "As sung" keeps each cut's note.
 - Chops: `makeChop` is a pure function of kit, bank, seed, density, key and scale, shared by the player, the drawing and `bounceChop`, which renders two bars twice offline and keeps the second pass so the WAV loops with its tails. It leaves out Blend and the sound itself: only the voice and the effects. The player walks the pattern by the host's position: it counts steps one by one, so each sounds once even if Swing or the tempo moves, and a jump of more than 0.12 steps (loop, count-in, seek) starts again there.
 - Studio layer: five sets computed by `tools/studio.py` (tine, reed, pipe, strings, voices) with two takes per note, loaded only when `studio` is first raised. Spaces: computed impulse responses, or a dropped recording, through a two-stage FFT convolver (256-sample wet delay).
-- Blend: a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export.
+- Blend: a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export. New instances open with it always on (Enrique, 23/12/2026); it doubles the CPU (Soft Piano, 8 notes: 4.5 to 9.6 % of a core). A saved song keeps the choice it was saved with.
 - Live effects (`engine/Effects.h`): drive, lo-fi, Tone, air, tape, chorus, echo, reverb, pump, width. Echo and pump follow the host tempo. The lo-fi never retunes a running filter: it crossfades to a fresh one, because moving the elliptic filter's coefficients while it ran blew up to 4e7. A peak limiter holds the output at -1 dBFS; below that it does not touch the signal.
 - FM layer (`engine/Fm.h`): three carrier and modulator pairs, each doubled for width, index capped below Nyquist. Bells use non-integer ratios. Choirs are the pad oscillators through three moving formants.
 - The Attack and Release knobs scale every synthesized layer relative to the preset's own values; attacks longer than the preset's grow with a gentle curve so pads never vanish. User sounds are not host programs, because hosts fix the program count at start.
@@ -72,6 +72,10 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Exports: when the host renders offline, `processBlock` first waits for the loader (`waitForSound`, 30 s at most). In real time it never waits.
 - Drawing costs (23/12/2026): macOS joins every changed area into one rectangle, so two small things moving far apart repaint what is between them. The eclipse is shaded by rows (`shadeRow`, vectorised), only on the Play page, and about 10 times a second in silence. JUCE's separate-areas renderer (`JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS`) was tried and cost more: 40 % of a core against 25 %. Compare versions by instructions and energy, never by CPU percentage, which moves with the clock speed.
 - The convolver takes its 10 MB when the first space arrives, not before.
+- Half-Time (23/12/2026, `engine/HalfTime.h`): the last effect before the limiter. It plays the first half of each window (1 beat to 2 bars) at half speed, an octave down, locked to the host's beat. Two parameters, `halfTime` and `halfTimeLength`, at the end of the host's list. While the engine sleeps, `rest` keeps its place in the song.
+- The window stays simple (Enrique, 23/12/2026): only LFO 1 and LFO 2 wait to be dragged. Macros are never offered (`isEverydaySource`) and no preset connects them; a song that used one still plays and shows it. Studio HQ, A/B and MPE live in Settings. Layers shows only what the sound uses and Connections only what is connected.
+- A new control copies the one that already does that job: every effect is an `EffectModule` with the same button, menu and knobs, drawn and clicked by one path. Adding a second look for the same job is the mistake Enrique has corrected twice.
+- The eclipse is enlarged by `Eclipse::enlarge` to the exact pixels of the screen. macOS took some 37 ms per frame to do it on a Retina display: 570 mW with the window open and silent, against 40 mW now.
 - Knobs show whole words, never single letters (Enrique, 23/12/2026).
 - The window says Reverb (Enrique, 23/12/2026) for what the code, the parameter IDs and the files call `space`.
 - User sounds live in `~/Library/Application Support/Ekaterina/User` and the installer never touches them.
@@ -106,6 +110,9 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Drawn LFOs edited, undone, saved and restored; every knob reaches its steps and both ends | `tests/plugin/main.cpp` (`motion` part) |
 | Text boxes are `TypingField`: nothing keeps the computer keyboard from the host | `tests/plugin/main.cpp` (`testComputerKeyboard`) |
 | A song keeps its sound when presets change; an export has its first note | `tests/plugin/main.cpp` (`projects` part) |
+| Every effect has the same button, menus and knobs; only two sources to drag; Connections shows what is used | `tests/plugin/main.cpp` (`testSimpleWindow`) |
+| Half-Time in tune, on the beat, no clicks, no allocations | `tests/engine/tests.cpp` (`testHalfTime`) |
+| The eclipse is the same picture at every screen scale | `tests/plugin/main.cpp` (`themes` part) |
 | The eclipse rests in silence and on other pages | `tests/plugin/main.cpp` (`themes` part) |
 | Lint at zero (Python) | `calidad.toml` + commit hook |
 | No comments in code (Python; C++ by convention) | commit hook (Python) / review (C++) |

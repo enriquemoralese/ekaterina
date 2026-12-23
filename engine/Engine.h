@@ -5,6 +5,7 @@
 #include "Convolver.h"
 #include "Drift.h"
 #include "Effects.h"
+#include "HalfTime.h"
 #include "Envelope.h"
 #include "Filters.h"
 #include "Fm.h"
@@ -197,6 +198,8 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "mod12Source", "Mod 12 Source", { 0.0f, 31.0f, 0.0f }, "", false, true },
     { "mod12Target", "Mod 12 Target", { 0.0f, 63.0f, 0.0f }, "", false, true },
     { "mod12Amount", "Mod 12 Amount", { -1.0f, 1.0f, 0.0f }, "", false },
+    { "halfTime", "Half-Time", { 0.0f, 1.0f, 0.0f }, "", false },
+    { "halfTimeLength", "Half-Time Length", { 0.0f, 3.0f, 2.0f }, "", false, true },
 } };
 
 inline std::array<std::atomic<float>*, parameterDescriptions.size()> parameterList (Parameters& p) noexcept
@@ -473,6 +476,7 @@ private:
 
     Reverb reverb;
     EffectsRack effects;
+    HalfTime halfTime;
     Patch::ReverbSettings liveSpace;
     Degrade degrade;
     Amp amp;

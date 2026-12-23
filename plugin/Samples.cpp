@@ -203,57 +203,6 @@ void VoiceBrowser::paint (juce::Graphics& g)
     g.drawFittedText ("It gets cut, tuned and spread over the keys", drop.withTrimmedTop (40.0f).reduced (14.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 2, 1.0f);
 }
 
-Segments::Segments (Processor& p, const juce::String& id, int n) : parameter (knobParameter (p, id)), count (n)
-{
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTitle (parameter.getName (40));
-    refresh();
-}
-
-void Segments::refresh()
-{
-    if (const int now = juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue())); now != chosen)
-    {
-        chosen = now;
-        repaint();
-    }
-}
-
-void Segments::setAccent (juce::Colour c)
-{
-    if (accent != c)
-    {
-        accent = c;
-        repaint();
-    }
-}
-
-void Segments::mouseDown (const juce::MouseEvent& e)
-{
-    setWithGesture (parameter, float (juce::jlimit (0, count - 1, e.x * count / std::max (1, getWidth()))));
-    refresh();
-}
-
-void Segments::paint (juce::Graphics& g)
-{
-    const auto area = getLocalBounds().toFloat();
-    g.setColour (juce::Colour (0xff231e28));
-    g.fillRoundedRectangle (area, 0.5f * area.getHeight());
-    const float width = area.getWidth() / float (count);
-    for (int i = 0; i < count; ++i)
-    {
-        const auto cell = area.withX (float (i) * width).withWidth (width).reduced (3.0f);
-        if (i == chosen)
-        {
-            g.setFillType (theme::ink (*this, cell, accent, 0.32f + 0.12f * theme::strength()));
-            g.fillRoundedRectangle (cell, 0.5f * cell.getHeight());
-        }
-        g.setColour (i == chosen ? look::text : look::quiet);
-        g.setFont (look::font (14.0f, i == chosen));
-        g.drawText (parameter.getText (parameter.convertTo0to1 (float (i)), 40), cell, juce::Justification::centred);
-    }
-}
-
 WavePanel::WavePanel (Processor& p)
     : Panel (p, {}),
       before (false, [this] { turnBank (-1); }),

@@ -1208,6 +1208,152 @@ void testWheelAddsVibrato()
     check (std::abs (kept - 3.0) <= 0.5, "the wheel can still open LFO 1: " + std::to_string (kept));
 }
 
+Take playSong (Engine& e, int samples, const std::vector<MidiEvent>& events, double bpm, double firstBeat = 0.0, int block = 256)
+{
+    Take whole;
+    size_t next = 0;
+    for (int at = 0; at < samples; at += block)
+    {
+        const int n = std::min (block, samples - at);
+        std::vector<MidiEvent> now;
+        while (next < events.size() && events[next].sample < at + n)
+        {
+            now.push_back (events[next++]);
+            now.back().sample -= at;
+        }
+        e.setTransport (bpm, firstBeat + double (at) / 48000.0 * bpm / 60.0, true);
+        const auto part = play (e, n, now, n);
+        whole.left.insert (whole.left.end(), part.left.begin(), part.left.end());
+        whole.right.insert (whole.right.end(), part.right.begin(), part.right.end());
+    }
+    return whole;
+}
+
+void testHalfTime()
+{
+    const auto rigFor = [] (float amount, float length)
+    {
+        auto patch = purePatch();
+        patch.reverb.mix = 0.0f;
+        auto rig = std::make_unique<Rig> (patch);
+        rig->engine.parameters.space = 0.0f;
+        setExtra (rig->engine.parameters, Extra::halfTime, amount);
+        setExtra (rig->engine.parameters, Extra::halfTimeLength, length);
+        return rig;
+    };
+    const auto rms = [] (const std::vector<float>& x, int from, int to)
+    {
+        double sum = 0.0;
+        for (int i = from; i < to; ++i)
+            sum += double (x[size_t (i)]) * double (x[size_t (i)]);
+        return std::sqrt (sum / double (to - from));
+    };
+    watchedAllocations = 0;
+    constexpr int beat = 24000;
+    {
+        auto rig = rigFor (1.0f, 2.0f);
+        const auto t = playSong (rig->engine, 4 * beat, { { 0, 0x90, 69, 100 } }, 120.0);
+        check (std::abs (cents (measuredFrequency (t.left, 48000.0, beat, 3 * beat), 220.0)) < 1.0, "half-time plays an octave down, in tune");
+    }
+    {
+        const std::vector<MidiEvent> song { { beat, 0x90, 69, 100 }, { beat + 9600, 0x80, 69, 0 }, { 3 * beat, 0x90, 81, 100 }, { 3 * beat + 9600, 0x80, 81, 0 } };
+        auto rig = rigFor (1.0f, 2.0f);
+        rig->engine.parameters.release = 0.05f;
+        const auto t = playSong (rig->engine, 4 * beat, song, 120.0);
+        const double loud = rms (t.left, 2 * beat + 1200, 2 * beat + 6000);
+        check (rms (t.left, beat, 2 * beat - 200) < 1.0e-3 * loud && loud > 0.01, "what was on beat 2 of the bar is heard on beat 3");
+        check (toneLevel (t.left, 440.0, 48000.0, 3 * beat, 4 * beat) < 1.0e-3 * toneLevel (t.left, 220.0, 48000.0, 2 * beat, 3 * beat), "the second half of the bar makes room for the first");
+        bool same = true;
+        for (const int block : { 64, 1000 })
+        {
+            auto other = rigFor (1.0f, 2.0f);
+            other->engine.parameters.release = 0.05f;
+            const auto u = playSong (other->engine, 4 * beat, song, 120.0, 0.0, block);
+            for (int i = beat; i < 4 * beat; i += 1200)
+                same = same && std::abs (rms (u.left, i, i + 1200) - rms (t.left, i, i + 1200)) < 0.02 * loud;
+        }
+        check (same, "the block size of the host does not change it");
+    }
+    {
+        auto rig = rigFor (1.0f, 2.0f);
+        rig->engine.parameters.release = 0.05f;
+        const auto quiet = playSong (rig->engine, 3 * beat, {}, 120.0);
+        const auto t = playSong (rig->engine, 2 * beat, { { 0, 0x90, 69, 100 }, { 9600, 0x80, 69, 0 } }, 120.0, 3.0);
+        check (rms (quiet.left, 0, 3 * beat) == 0.0 && rms (t.left, 0, beat) < 1.0e-5, "a late note is silent even when the engine was asleep before it");
+        const auto rest = playSong (rig->engine, 14 * beat, {}, 120.0, 5.0);
+        check (rig->engine.isIdle() && rms (rest.left, 13 * beat, 14 * beat) == 0.0, "it lets the engine sleep once everything has been heard");
+    }
+    {
+        auto rig = rigFor (1.0f, 2.0f);
+        play (rig->engine, 37000, {});
+        const auto t = play (rig->engine, 2 * beat, { { 0, 0x90, 69, 100 } });
+        check (rms (t.left, 1200, 4800) > 0.01 && std::abs (cents (measuredFrequency (t.left, 48000.0, 4800, beat), 220.0)) < 1.0, "with the song stopped it begins with the first note");
+    }
+    {
+        auto rig = rigFor (0.0f, 2.0f);
+        auto plain = rigFor (0.0f, 2.0f);
+        const auto before = playSong (rig->engine, 2 * beat, { { 0, 0x90, 45, 100 } }, 120.0);
+        const auto still = playSong (plain->engine, 2 * beat, { { 0, 0x90, 45, 100 } }, 120.0);
+        setExtra (rig->engine.parameters, Extra::halfTime, 1.0f);
+        auto turned = playSong (rig->engine, 6 * beat, {}, 120.0, 2.0);
+        setExtra (rig->engine.parameters, Extra::halfTimeLength, 0.0f);
+        const auto shorter = playSong (rig->engine, 2 * beat, {}, 120.0, 0.0);
+        setExtra (rig->engine.parameters, Extra::halfTime, 0.0f);
+        const auto after = playSong (rig->engine, beat, {}, 120.0, 2.0);
+        for (const auto* part : { &shorter, &after })
+            turned.left.insert (turned.left.end(), part->left.begin(), part->left.end());
+        const auto steepest = [] (const std::vector<float>& x)
+        {
+            float most = 0.0f;
+            for (size_t i = 1; i < x.size(); ++i)
+                most = std::max (most, std::abs (x[i] - x[i - 1]));
+            return most;
+        };
+        const std::vector<float> steady (before.left.begin() + beat, before.left.end());
+        check (before.left == still.left && steepest (turned.left) < 2.0f * steepest (steady), "turning it on, its length, a jump in the song and turning it off never click: " + std::to_string (steepest (turned.left) / steepest (steady)));
+    }
+    for (const int block : { 64, 256, 512 })
+    {
+        HalfTime tape;
+        tape.prepare (48000.0);
+        const double step = 140.0 / 60.0 / 48000.0;
+        double beatNow = 0.0;
+        float worst = 0.0f;
+        float last = 0.0f;
+        std::vector<float> l (static_cast<size_t> (block));
+        std::vector<float> r (static_cast<size_t> (block));
+        for (int at = 0; at < 48000 * 14; at += block)
+        {
+            for (int i = 0; i < block; ++i)
+                l[size_t (i)] = r[size_t (i)] = 0.5f * float (std::sin (2.0 * M_PI * 220.0 * double (at + i) / 48000.0));
+            tape.process (l.data(), r.data(), block, 1.0f, 2, beatNow, 140.0, true);
+            for (const float x : l)
+            {
+                worst = std::max (worst, std::abs (x - last));
+                last = x;
+            }
+            beatNow += block * step;
+            if (beatNow >= 8.0)
+                beatNow -= 8.0;
+        }
+        check (worst < 0.03f, "a looped song never clicks when it starts over, in blocks of " + std::to_string (block) + ": " + std::to_string (worst));
+    }
+    {
+        HalfTime tape;
+        tape.prepare (48000.0);
+        std::vector<float> l (96000);
+        for (size_t i = 0; i < l.size(); ++i)
+            l[i] = 0.5f * float (std::sin (2.0 * M_PI * 14000.0 * double (i) / 48000.0));
+        auto r = l;
+        for (int at = 0; at < 96000; at += 32)
+            tape.process (l.data() + at, r.data() + at, 32, 1.0f, 3, double (at) / 24000.0, 120.0, true);
+        const double kept = toneLevel (l, 7000.0, 48000.0, 24000, 90000);
+        const double ghost = toneLevel (l, 17000.0, 48000.0, 24000, 90000);
+        check (kept > 0.12 && ghost < 1.0e-4 * kept, "the slowed sound carries no ghost of its high notes: " + std::to_string (20.0 * std::log10 (ghost / kept)) + " dB");
+    }
+    check (watchedAllocations.load() == 0, "half-time allocates nothing while it plays");
+}
+
 void testEveryRouteIsSafe()
 {
     watchedAllocations = 0;
@@ -2085,6 +2231,7 @@ int main()
     testGlideAndMono();
     testMpeBendsOneNote();
     testWheelAddsVibrato();
+    testHalfTime();
     testEveryRouteIsSafe();
     testDrawnWave();
     testInstantAttack();

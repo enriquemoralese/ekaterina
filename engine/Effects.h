@@ -92,6 +92,8 @@ public:
 
     bool isIdle() const noexcept { return idle; }
     float pumpGain() const noexcept { return lastPump; }
+    double beatNow() const noexcept { return beats; }
+    double tempo() const noexcept { return bpm; }
 
     void color (float* l, float* r, int n, const EffectSettings& target) noexcept
     {

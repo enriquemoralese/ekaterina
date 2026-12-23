@@ -218,9 +218,10 @@ void Knob::showMenu()
     {
         juce::PopupMenu sources;
         for (int i = 1; i < int (ekaterina::Source::count); ++i)
-            sources.addItem (i, sourceName (ekaterina::Source (i)), true, owner.routeFor (target, ekaterina::Source (i)) > 0);
-        menu.addSubMenu ("Modulate with", sources);
-        menu.addItem (100, "Remove modulation", owner.routeFor (target) > 0);
+            if (const bool moving = owner.routeFor (target, ekaterina::Source (i)) > 0; moving || isEverydaySource (owner, ekaterina::Source (i)))
+                sources.addItem (i, sourceName (ekaterina::Source (i)), true, moving);
+        menu.addSubMenu ("Move with", sources);
+        menu.addItem (100, "Stop moving", owner.routeFor (target) > 0);
     }
     menu.addItem (101, "Reset");
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<Knob> (this)] (int choice)
@@ -339,6 +340,76 @@ void Knob::paint (juce::Graphics& g)
         g.endTransparencyLayer();
 }
 
+bool isEverydaySource (const Processor& p, ekaterina::Source source)
+{
+    using ekaterina::Source;
+    constexpr std::array everyday { Source::lfo1, Source::lfo2, Source::env1, Source::env2, Source::velocity, Source::wheel, Source::pressure, Source::note, Source::random, Source::vibratoByWheel, Source::vibratoByPressure, Source::none };
+    return std::find (everyday.begin(), everyday.end(), source) != everyday.end() || (source == Source::slide && p.knob ("mpe") > 0.5f);
+}
+
+Segments::Segments (Processor& p, const juce::String& id, int count)
+{
+    auto& parameter = knobParameter (p, id);
+    for (int i = 0; i < count; ++i)
+        names.add (parameter.getText (parameter.convertTo0to1 (float (i)), 40));
+    read = [&parameter] { return juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue())); };
+    write = [&parameter] (int i) { setWithGesture (parameter, float (i)); };
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTitle (parameter.getName (40));
+    refresh();
+}
+
+Segments::Segments (const juce::String& title, const juce::StringArray& all, std::function<int()> r, std::function<void (int)> w) : names (all), read (std::move (r)), write (std::move (w))
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    setTitle (title);
+    refresh();
+}
+
+void Segments::refresh()
+{
+    if (const int now = read(); now != chosen)
+    {
+        chosen = now;
+        repaint();
+    }
+}
+
+void Segments::setAccent (juce::Colour c)
+{
+    if (accent != c)
+    {
+        accent = c;
+        repaint();
+    }
+}
+
+void Segments::mouseDown (const juce::MouseEvent& e)
+{
+    write (juce::jlimit (0, names.size() - 1, e.x * names.size() / std::max (1, getWidth())));
+    refresh();
+}
+
+void Segments::paint (juce::Graphics& g)
+{
+    const auto area = getLocalBounds().toFloat();
+    g.setColour (juce::Colour (0xff231e28));
+    g.fillRoundedRectangle (area, 0.5f * area.getHeight());
+    const float width = area.getWidth() / float (names.size());
+    for (int i = 0; i < names.size(); ++i)
+    {
+        const auto cell = area.withX (float (i) * width).withWidth (width).reduced (3.0f);
+        if (i == chosen)
+        {
+            g.setFillType (theme::ink (*this, cell, accent, 0.32f + 0.12f * theme::strength()));
+            g.fillRoundedRectangle (cell, 0.5f * cell.getHeight());
+        }
+        g.setColour (i == chosen ? look::text : look::quiet);
+        g.setFont (look::font (std::min (14.0f, 0.44f * area.getHeight()), i == chosen));
+        g.drawText (names[i], cell, juce::Justification::centred);
+    }
+}
+
 EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const std::vector<std::pair<juce::String, juce::String>>& controls)
     : owner (p), kind (k), title (t)
 {
@@ -353,6 +424,12 @@ EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const s
         selector = std::make_unique<ChoiceButton> (p, "spaceType", Processor::mineSpace + 1);
         selector->allowed = [this] (int choice) { return choice != Processor::mineSpace || owner.spaceName().isNotEmpty(); };
         addAndMakeVisible (*selector);
+    }
+    if (isWide())
+    {
+        selector = std::make_unique<ChoiceButton> (p, "halfTimeLength", int (ekaterina::halfTimeBeats.size()));
+        addAndMakeVisible (*selector);
+        stretch = isOn() ? 1.0f : 0.0f;
     }
 }
 
@@ -379,7 +456,8 @@ void EffectModule::advance (float seconds, float level)
         knob->followModulation();
     if (selector != nullptr)
         selector->refresh();
-    repaint (0, 0, getWidth(), 164);
+    stretch += ((isOn() ? 1.0f : 0.0f) - stretch) * std::min (1.0f, 7.0f * seconds);
+    repaint (0, 0, getWidth(), screen().getSmallestIntegerContainer().getBottom() + 4);
 }
 
 void EffectModule::mouseMove (const juce::MouseEvent& e)
@@ -392,7 +470,7 @@ void EffectModule::mouseUp (const juce::MouseEvent& e)
     if (! canSwitch() || e.getMouseDownY() >= 38)
         return;
     auto& amount = *parameters[0];
-    const float next = isOn() ? 0.0f : (remembered > 0.01f ? remembered : 0.4f);
+    const float next = isOn() ? 0.0f : (remembered > 0.01f ? remembered : isWide() ? 1.0f : 0.4f);
     if (isOn())
         remembered = amount.getValue();
     amount.beginChangeGesture();
@@ -400,8 +478,20 @@ void EffectModule::mouseUp (const juce::MouseEvent& e)
     amount.endChangeGesture();
 }
 
+juce::Rectangle<float> EffectModule::screen() const
+{
+    const auto area = getLocalBounds().toFloat();
+    return isWide() ? area.withTrimmedLeft (16.0f).withTrimmedRight (122.0f).withTrimmedTop (42.0f).withTrimmedBottom (14.0f) : area.reduced (16.0f, 0.0f).withTrimmedTop (42.0f).withTrimmedBottom (110.0f);
+}
+
 void EffectModule::resized()
 {
+    if (isWide())
+    {
+        selector->setBounds (getWidth() - 134, 9, 96, 25);
+        knobs[0]->setBounds (getWidth() - 100, getHeight() - 98, 84, 90);
+        return;
+    }
     if (selector != nullptr)
         selector->setBounds (74, 9, getWidth() - 112, 25);
     auto area = getLocalBounds().reduced (10, 0).withTrimmedBottom (12);
@@ -415,7 +505,7 @@ juce::Path EffectModule::glyph (juce::Rectangle<float> a) const
 {
     juce::Path p;
     const float amount = value (0);
-    const float second = value (1);
+    const float second = parameters.size() > 1 ? value (1) : 0.0f;
     constexpr int points = 120;
     const float mid = a.getCentreY();
     const float tall = 0.44f * a.getHeight();
@@ -481,6 +571,20 @@ juce::Path EffectModule::glyph (juce::Rectangle<float> a) const
                 return 0.85f - 1.7f * amount * (1.0f - x * x * (3.0f - 2.0f * x));
             });
             break;
+        case Kind::halfTime:
+        {
+            const int bars = int (a.getWidth() / 5.0f);
+            for (int i = 0; i < bars; ++i)
+            {
+                const float t = float (i) / float (bars);
+                const float hits = t * (4.0f - 2.0f * stretch);
+                const float since = hits - std::floor (hits);
+                const float h = tall * std::min (1.0f, 0.25f + 12.0f * since) * std::exp (-3.2f * since) * (0.72f + 0.28f * std::sin (float ((i * 7919) % 101) + 1.2f * phase));
+                p.startNewSubPath (a.getX() + 2.5f + 5.0f * float (i), mid - std::abs (h) - 0.6f);
+                p.lineTo (a.getX() + 2.5f + 5.0f * float (i), mid + std::abs (h) + 0.6f);
+            }
+            break;
+        }
         case Kind::image:
             for (int i = 0; i < 5; ++i)
             {
@@ -519,17 +623,17 @@ void EffectModule::paint (juce::Graphics& g)
             g.drawEllipse (dot, 1.3f);
         }
     }
-    const auto screen = juce::Rectangle<float> (16.0f, 42.0f, area.getWidth() - 32.0f, 108.0f);
-    const auto shape = glyph (screen);
+    const auto place = screen();
+    const auto shape = glyph (place);
     const juce::Graphics::ScopedSaveState saved (g);
-    g.reduceClipRegion (screen.expanded (3.0f).toNearestInt());
+    g.reduceClipRegion (place.expanded (3.0f).toNearestInt());
     if (on)
     {
-        theme::glow (g, *this, shape, screen, accent, 8.0f);
-        g.setFillType (theme::ink (*this, screen, accent, 0.13f + 0.2f * std::min (1.0f, energy)));
+        theme::glow (g, *this, shape, place, accent, 8.0f);
+        g.setFillType (theme::ink (*this, place, accent, 0.13f + 0.2f * std::min (1.0f, energy)));
         g.strokePath (shape, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-    g.setFillType (on ? theme::ink (*this, screen, accent) : juce::FillType (look::line.brighter (0.25f)));
+    g.setFillType (on ? theme::ink (*this, place, accent) : juce::FillType (look::line.brighter (0.25f)));
     g.strokePath (shape, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
@@ -916,10 +1020,10 @@ void TextButton::paint (juce::Graphics& g)
     g.drawText (label, area, juce::Justification::centred);
 }
 
-ArrowButton::ArrowButton (bool pointsRight, std::function<void()> a) : right (pointsRight), action (std::move (a))
+ArrowButton::ArrowButton (bool pointsRight, std::function<void()> a, Shape s) : right (pointsRight), shape (s), action (std::move (a))
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setTitle (right ? "Next sound" : "Previous sound");
+    setTitle (shape == Shape::turn ? (right ? "Redo" : "Undo") : right ? "Next sound" : "Previous sound");
 }
 
 void ArrowButton::paint (juce::Graphics& g)
@@ -927,6 +1031,20 @@ void ArrowButton::paint (juce::Graphics& g)
     const auto c = getLocalBounds().toFloat().getCentre();
     const float d = right ? 5.0f : -5.0f;
     juce::Path p;
+    if (shape == Shape::turn)
+    {
+        p.startNewSubPath (c.x - 1.3f * d, c.y + 5.5f);
+        p.lineTo (c.x + 0.2f * d, c.y + 5.5f);
+        p.cubicTo (c.x + 1.9f * d, c.y + 5.5f, c.x + 1.9f * d, c.y - 2.5f, c.x + 0.2f * d, c.y - 2.5f);
+        p.lineTo (c.x - 1.4f * d, c.y - 2.5f);
+        p.startNewSubPath (c.x - 0.6f * d, c.y - 6.0f);
+        p.lineTo (c.x - 1.4f * d, c.y - 2.5f);
+        p.lineTo (c.x - 0.6f * d, c.y + 1.0f);
+        p.applyTransform (juce::AffineTransform::scale (-1.0f, 1.0f, c.x, c.y));
+        g.setColour (isMouseOver() ? look::text : look::quiet);
+        g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        return;
+    }
     p.startNewSubPath (c.x - 0.6f * d, c.y - 9.0f);
     p.lineTo (c.x + d, c.y);
     p.lineTo (c.x - 0.6f * d, c.y + 9.0f);
@@ -994,9 +1112,10 @@ void ChoiceButton::paint (juce::Graphics& g)
     p.addTriangle (arrow.getX() + 3.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 11.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 7.0f, arrow.getCentreY() + 3.0f);
     g.setColour (theme::at (*this, p.getBounds().getCentre(), accent));
     g.fillPath (p);
-    g.setColour (look::text);
+    const bool off = whenOff.isNotEmpty() && parameter.getValue() <= 0.0f;
+    g.setColour (off ? look::quiet : look::text);
     g.setFont (look::font (13.5f));
-    g.drawFittedText (prefix + shown, area.withTrimmedLeft (9.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    g.drawFittedText (off ? whenOff : prefix + shown, area.withTrimmedLeft (9.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 void ChoiceButton::mouseDown (const juce::MouseEvent&)
@@ -1004,7 +1123,8 @@ void ChoiceButton::mouseDown (const juce::MouseEvent&)
     juce::PopupMenu menu;
     const int current = juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue()));
     for (int i = 0; i < choices; ++i)
-        menu.addItem (i + 1, parameter.getText (parameter.convertTo0to1 (float (i)), 40), allowed == nullptr || allowed (i), i == current);
+        if (listed == nullptr || listed (i) || i == current)
+            menu.addItem (i + 1, parameter.getText (parameter.convertTo0to1 (float (i)), 40), allowed == nullptr || allowed (i), i == current);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<ChoiceButton> (this)] (int choice)
     {
         if (safe == nullptr || choice == 0)
@@ -1062,10 +1182,19 @@ void SourceChip::follow (juce::Colour c)
     bool now = false;
     for (int i = 1; i <= ekaterina::routeCount && ! now; ++i)
         now = juce::roundToInt (owner.knob ("mod" + juce::String (i) + "Source")) == int (source) && owner.knob ("mod" + juce::String (i) + "Target") > 0.5f;
-    const float next = owner.shownSource (source);
-    if (now == used && std::abs (next - level) < 0.01f && c == accent)
+    const int wave = juce::roundToInt (owner.knob ("lfo" + juce::String (lfo() + 1) + "Shape"));
+    auto drawing = owner.wave (lfo());
+    if (drawing.base != wave)
+        drawing = {};
+    const double cycles = owner.shownCycles (lfo());
+    const float at = now ? float (cycles - std::floor (cycles)) : 0.0f;
+    const float next = now ? owner.shownSource (source) : 0.0f;
+    if (now == used && wave == shape && drawing == drawn && std::abs (at - place) < 0.015f && std::abs (next - level) < 0.02f && c == accent)
         return;
     used = now;
+    shape = wave;
+    drawn = std::move (drawing);
+    place = at;
     level = next;
     accent = c;
     repaint();
@@ -1073,18 +1202,28 @@ void SourceChip::follow (juce::Colour c)
 
 void SourceChip::paint (juce::Graphics& g)
 {
-    const auto area = getLocalBounds().toFloat().reduced (1.5f);
-    g.setColour (juce::Colour (isMouseOver() ? 0xff332c39 : 0xff1d1921));
-    g.fillRoundedRectangle (area, 6.0f);
-    const auto bar = area.reduced (7.0f, 0.0f).removeFromBottom (4.0f).withTrimmedBottom (2.0f);
-    const float from = level < 0.0f ? 0.5f + 0.5f * level : source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 ? 0.5f : 0.0f;
-    const bool swings = source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 || source == ekaterina::Source::note || source == ekaterina::Source::random;
-    const float width = swings ? 0.5f * std::abs (level) : std::abs (level);
-    g.setFillType (theme::ink (*this, bar, accent, used ? 1.0f : 0.45f));
-    g.fillRect (juce::Rectangle<float> (bar.getX() + (swings && level >= 0.0f ? 0.5f : from) * bar.getWidth(), bar.getY(), width * bar.getWidth(), bar.getHeight()));
+    const auto area = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (juce::Colour (isMouseOver() ? 0xff2a2430 : 0xff18151b));
+    g.fillRoundedRectangle (area, 0.5f * area.getHeight());
+    const auto icon = area.withTrimmedLeft (15.0f).withWidth (34.0f).withSizeKeepingCentre (34.0f, 12.0f);
+    const bool random = shape == 4 || shape == 5;
+    juce::Path line;
+    for (int i = 0; i <= 60; ++i)
+    {
+        const float t = float (i) / 60.0f;
+        const juce::Point<float> at { icon.getX() + t * icon.getWidth(), icon.getCentreY() - 0.5f * icon.getHeight() * (drawn.isEmpty() ? ekaterina::lfoValue (shape, (random ? 3.0 : 0.0) + std::min (0.9999, double (t)) * (random ? 4.0 : 1.0), 77u) : drawn.valueAt (t)) };
+        i == 0 ? line.startNewSubPath (at) : line.lineTo (at);
+    }
+    g.setColour (used ? theme::at (*this, icon.getCentre(), accent) : isMouseOver() ? look::text : look::quiet);
+    g.strokePath (line, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    if (used)
+    {
+        g.setColour (look::text);
+        g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ icon.getX() + place * icon.getWidth(), icon.getCentreY() - 0.5f * icon.getHeight() * level }));
+    }
     g.setColour (used || isMouseOver() ? look::text : look::quiet);
-    g.setFont (look::font (12.5f, used));
-    g.drawText (sourceName (source), area.withTrimmedBottom (3.0f), juce::Justification::centred);
+    g.setFont (look::font (13.5f, used));
+    g.drawText (sourceName (source), area.withTrimmedLeft (58.0f), juce::Justification::centredLeft);
 }
 
 void SourceChip::mouseDrag (const juce::MouseEvent&)

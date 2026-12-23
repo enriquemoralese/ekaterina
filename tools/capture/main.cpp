@@ -141,6 +141,15 @@ int main (int argc, char* argv[])
         saved = save (editor, folder.getChildFile (name + " effects.png")) && saved;
         if (name == names[0])
         {
+            for (const auto* id : { "halfTime", "echo", "pump", "drive" })
+                processor.setKnob (id, juce::String (id) == "halfTime" ? 1.0f : 0.35f);
+            run (processor, editor, 50, { 53, 60, 64 });
+            saved = save (editor, folder.getChildFile (name + " half-time.png")) && saved;
+            for (const auto* id : { "halfTime", "echo", "pump", "drive" })
+                processor.setKnob (id, 0.0f);
+            editor.show (Editor::View::motion);
+            run (processor, editor, 20, {});
+            saved = save (editor, folder.getChildFile (name + " fresh motion.png")) && saved;
             for (const auto& [id, value] : std::initializer_list<std::pair<const char*, float>> { { "filterMode", 1.0f }, { "filterCutoff", 1400.0f }, { "filterReso", 0.45f }, { "studio", 0.4f }, { "studioSource", 3.0f }, { "lfo2Shape", 5.0f } })
                 processor.setKnob (id, value);
             processor.addRoute (ekaterina::Source::lfo1, 21);

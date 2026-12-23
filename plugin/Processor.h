@@ -301,7 +301,7 @@ private:
     juce::File spaceRequest;
     std::atomic<double> engineRate { 48000.0 };
 
-    std::atomic<int> qualityChoice { 0 };
+    std::atomic<int> qualityChoice { int (Quality::studioAlways) };
     bool doubled = false;
     double hostRate = 0.0;
     int hostBlock = 0;

@@ -67,6 +67,8 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
         return juce::StringArray { "Off", "Low", "Band", "High" }[juce::roundToInt (value)];
     if (id == "studioSource")
         return value < float (ekaterina::studioInstruments.size()) ? ekaterina::studioInstruments[size_t (juce::roundToInt (value))].name : "-";
+    if (id == "halfTimeLength")
+        return juce::StringArray { "1 beat", "2 beats", "1 bar", "2 bars" }[juce::roundToInt (value)];
     if (id == "spaceType")
         return spaceNames()[juce::roundToInt (value)];
     if (id.startsWith ("layer"))
@@ -135,15 +137,21 @@ juce::NormalisableRange<float> rangeOf (const ekaterina::ParameterDescription& d
 juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    for (const auto& d : ekaterina::parameterDescriptions)
+    constexpr auto halfTime = ekaterina::indexOf (ekaterina::Extra::halfTime);
+    const auto addKnob = [&layout] (size_t i)
+    {
+        const auto& d = ekaterina::parameterDescriptions[i];
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : &d < &ekaterina::parameterDescriptions[ekaterina::namedCount] ? 2 : 3 },
+            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : 5 },
             d.name,
             rangeOf (d),
             d.range.defaultValue,
             juce::AudioParameterFloatAttributes {}
                 .withLabel (d.unit)
                 .withStringFromValueFunction ([d] (float value, int) { return valueText (d, value); })));
+    };
+    for (size_t i = 0; i < halfTime; ++i)
+        addKnob (i);
     for (const auto& d : ekaterina::vocalDescriptions)
     {
         juce::NormalisableRange<float> range (d.minimum, d.maximum, d.stepped ? 1.0f : 0.0f);
@@ -152,6 +160,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
         layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { d.id, 4 }, d.name, range, d.initial,
                                                                  juce::AudioParameterFloatAttributes {}.withStringFromValueFunction ([d] (float value, int) { return vocalText (d, value); })));
     }
+    for (size_t i = halfTime; i < ekaterina::parameterDescriptions.size(); ++i)
+        addKnob (i);
     return layout;
 }
 }
@@ -824,7 +834,7 @@ void Processor::renderSounds (float* left, float* right, int numSamples, const s
     using ekaterina::Extra;
     for (const auto id : { &ekaterina::Parameters::volume, &ekaterina::Parameters::dynamics, &ekaterina::Parameters::bendRange })
         (partner.parameters.*id).store ((engine.parameters.*id).load (std::memory_order_relaxed), std::memory_order_relaxed);
-    for (const auto e : { Extra::glide, Extra::voiceMode, Extra::mpe, Extra::human })
+    for (const auto e : { Extra::glide, Extra::voiceMode, Extra::mpe, Extra::human, Extra::halfTime, Extra::halfTimeLength })
         partner.parameters.extra[size_t (e)].store (engine.parameters.get (e), std::memory_order_relaxed);
     const float goal = on ? engine.parameters.get (Extra::blend) : 0.0f;
     const int shift = 12 * juce::roundToInt (engine.parameters.get (Extra::blendOctave));

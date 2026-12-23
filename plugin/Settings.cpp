@@ -42,15 +42,20 @@ void SettingsPanel::Fader::paint (juce::Graphics& g)
     g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ x, bar.getCentreY() }));
 }
 
-SettingsPanel::SettingsPanel (std::function<void()> close)
+SettingsPanel::SettingsPanel (Processor& p, std::function<void()> close)
     : done ("Done", std::move (close)),
       brightness ("Brightness", theme::usualBrightness, theme::Setting::brightness, [] (float v) { theme::setBrightness (v); }),
-      speed ("Speed", theme::usualSpeed, theme::Setting::speed, [] (float v) { theme::setSpeed (v); })
+      speed ("Speed", theme::usualSpeed, theme::Setting::speed, [] (float v) { theme::setSpeed (v); }),
+      quality ("Studio quality", { "Off", "Export", "Always" }, [&p] { return int (p.quality()); }, [&p] (int i) { p.setQuality (Processor::Quality (i)); }),
+      sides ("Compare two versions", { "A", "B" }, [&p] { return p.activeSide(); }, [&p] (int i) { if (i != p.activeSide()) p.swapSides(); }),
+      mpe (p, "mpe", 2)
 {
     setTitle ("Settings");
     addAndMakeVisible (done);
     addChildComponent (brightness);
     addChildComponent (speed);
+    for (auto* choice : { &quality, &sides, &mpe })
+        addAndMakeVisible (*choice);
     refresh();
 }
 
@@ -58,7 +63,13 @@ void SettingsPanel::resized()
 {
     done.setBounds (getWidth() - 74, 10, 64, 30);
     brightness.setBounds (20, 340, getWidth() - 40, 46);
-    speed.setBounds (20, 398, getWidth() - 40, 46);
+    speed.setBounds (20, 392, getWidth() - 40, 46);
+    int y = 456;
+    for (auto* choice : { &quality, &sides, &mpe })
+    {
+        choice->setBounds (84, y, getWidth() - 100, 28);
+        y += 38;
+    }
 }
 
 void SettingsPanel::setAccent (juce::Colour c)
@@ -70,6 +81,8 @@ void SettingsPanel::setAccent (juce::Colour c)
     }
     brightness.setAccent (c);
     speed.setAccent (c);
+    for (auto* choice : { &quality, &sides, &mpe })
+        choice->setAccent (c);
 }
 
 void SettingsPanel::refresh()
@@ -83,6 +96,8 @@ void SettingsPanel::refresh()
     }
     brightness.show (theme::brightness());
     speed.show (theme::speed());
+    for (auto* choice : { &quality, &sides, &mpe })
+        choice->refresh();
 }
 
 void SettingsPanel::choose (theme::Name name)
@@ -156,6 +171,12 @@ void SettingsPanel::paint (juce::Graphics& g)
     }
     g.setColour (look::quiet);
     g.setFont (look::font (13.0f));
-    g.drawFittedText (theme::chosen() == theme::Name::original ? "Each kind of sound has its own colour. Kept for every project." : "Kept for every project.",
-                      getLocalBounds().withTrimmedTop (theme::chosen() == theme::Name::original ? 336 : 466).reduced (20, 0).withHeight (40), juce::Justification::topLeft, 2, 1.0f);
+    if (theme::chosen() == theme::Name::original)
+        g.drawFittedText ("Each kind of sound has its own colour.", getLocalBounds().withTrimmedTop (334).reduced (20, 0).withHeight (20), juce::Justification::topLeft, 1, 1.0f);
+    int y = 456;
+    for (const auto* name : { "Studio HQ", "Compare", "MPE" })
+    {
+        g.drawText (name, 20, y, 64, 28, juce::Justification::centredLeft);
+        y += 38;
+    }
 }

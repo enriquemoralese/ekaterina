@@ -56,8 +56,15 @@ private:
     static float angleOf (int note) noexcept;
     void shade();
     void shadeRow (size_t first, size_t count, float gain);
+    /** Brings the picture to the exact pixels of the screen. The system does the same some twenty times slower. */
+    void enlarge (int across, int down);
 
     juce::Image image;
+    juce::Image large;
+    bool stale = true;
+    std::vector<int> column;
+    std::vector<uint16_t> share;
+    std::array<std::vector<uint16_t>, 2> wide;
     std::vector<float> radius;
     std::vector<uint16_t> direction;
     std::vector<float> fade;

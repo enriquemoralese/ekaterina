@@ -47,24 +47,6 @@ private:
     juce::Colour accent { 0xffb79ce0 };
 };
 
-/** One of several buttons in a row, tied to a stepped parameter. */
-class Segments final : public juce::Component
-{
-public:
-    Segments (Processor&, const juce::String& id, int count);
-
-    void refresh();
-    void setAccent (juce::Colour c);
-    void paint (juce::Graphics&) override;
-    void mouseDown (const juce::MouseEvent&) override;
-
-private:
-    juce::RangedAudioParameter& parameter;
-    int count;
-    int chosen = -1;
-    juce::Colour accent { 0xffb79ce0 };
-};
-
 /** The recording with its cuts. Click one to hear it. */
 class WavePanel final : public Panel
 {

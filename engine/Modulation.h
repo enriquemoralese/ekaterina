@@ -8,6 +8,8 @@
 
 namespace ekaterina
 {
+inline constexpr int routeCount = 12;
+
 enum class Extra : size_t
 {
     glide, voiceMode, mpe, human, filterMode, filterCutoff, filterReso,
@@ -18,11 +20,12 @@ enum class Extra : size_t
     lfo2Shape, lfo2Rate, lfo2Sync, lfo2Beats, lfo2Fade, lfo2Trigger,
     env1Attack, env1Decay, env1Sustain, env1Release,
     env2Attack, env2Decay, env2Sustain, env2Release,
-    routes
+    routes,
+    halfTime = routes + 3 * routeCount, halfTimeLength,
+    count
 };
 
-inline constexpr int routeCount = 12;
-inline constexpr size_t extraCount = size_t (Extra::routes) + 3 * size_t (routeCount);
+inline constexpr size_t extraCount = size_t (Extra::count);
 inline constexpr int layerCount = 7;
 inline constexpr float layerOffDb = -48.0f;
 
@@ -33,7 +36,7 @@ enum class Source : int
 
 inline constexpr std::array<const char*, size_t (Source::count)> sourceNames { "Off", "LFO 1", "LFO 2", "Env 1", "Env 2", "Velocity", "Wheel", "Pressure", "Slide",
                                                                               "Note", "Random", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "LFO 1 x Wheel", "LFO 1 x Pressure",
-                                                                              "Vibrato x Wheel", "Vibrato x Pressure" };
+                                                                              "Wheel Vibrato", "Pressure Vibrato" };
 inline constexpr double vibratoHz = 5.0;
 
 struct Target

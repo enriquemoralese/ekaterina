@@ -377,6 +377,129 @@ Knob* firstKnob (juce::Component& parent, const juce::String& name)
     return nullptr;
 }
 
+double difference (const juce::Image& a, const juce::Image& b);
+
+template <typename T>
+void gather (juce::Component& parent, std::vector<T*>& found)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (auto* one = dynamic_cast<T*> (child))
+            found.push_back (one);
+        gather (*child, found);
+    }
+}
+
+void testSimpleWindow()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    std::vector<SourceChip*> chips;
+    gather (editor, chips);
+    check (chips.size() == 2, "only the two LFOs wait to be dragged");
+
+    editor.show (Editor::View::effects);
+    std::vector<EffectModule*> modules;
+    gather (editor, modules);
+    auto& half = *modules.front();
+    const auto press = [] (EffectModule& module, float x, float y)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        module.mouseUp ({ juce::Desktop::getInstance().getMainMouseSource(), { x, y }, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &module, &module, now, { x, y }, now, 1, false });
+    };
+    const auto corner = [] (EffectModule& module)
+    {
+        return module.createComponentSnapshot ({ module.getWidth() - 36, 2, 34, 36 }, true, 2.0f);
+    };
+    const auto alike = [] (const juce::Image& a, const juce::Image& b)
+    {
+        int worst = 0;
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+            {
+                const auto p1 = a.getPixelAt (x, y);
+                const auto p2 = b.getPixelAt (x, y);
+                worst = std::max ({ worst, std::abs (p1.getRed() - p2.getRed()), std::abs (p1.getGreen() - p2.getGreen()), std::abs (p1.getBlue() - p2.getBlue()) });
+            }
+        return worst < 24;
+    };
+    const std::array<const char*, 8> amounts { "halfTime", "drive", "lofi", "tape", "chorus", "echo", "space", "pump" };
+    for (const auto* id : amounts)
+        p.setKnob (id, 0.0f);
+    std::array<juce::Image, 2> model { corner (*modules[1]), {} };
+    press (*modules[1], float (modules[1]->getWidth()) - 21.0f, 21.0f);
+    model[1] = corner (*modules[1]);
+    check (! alike (model[0], model[1]), "the button of an effect lights up");
+    p.setKnob ("drive", 0.0f);
+    for (size_t i = 0; i < amounts.size(); ++i)
+    {
+        auto& module = *modules[i];
+        const float right = float (module.getWidth()) - 21.0f;
+        const bool off = alike (corner (module), model[0]);
+        press (module, right, 60.0f);
+        const bool still = p.knob (amounts[i]) < 0.01f;
+        press (module, right, 21.0f);
+        const bool on = p.knob (amounts[i]) > 0.01f && alike (corner (module), model[1]);
+        press (module, right, 21.0f);
+        check (off && still && on && p.knob (amounts[i]) < 0.01f, juce::String (amounts[i]) + " turns on and off with the same button as every effect");
+        for (auto* child : module.getChildren())
+            check (dynamic_cast<Knob*> (child) != nullptr || dynamic_cast<ChoiceButton*> (child) != nullptr, juce::String (amounts[i]) + " is made of the same knobs and menus as every effect");
+    }
+    p.setKnob ("halfTime", 0.0f);
+    const auto click = [&] (float x, float y) { press (half, x, y); };
+    click (130.0f, 20.0f);
+    check (p.knob ("halfTime") > 0.99f, "one click turns half-time fully on");
+    p.setKnob ("halfTime", 0.6f);
+    click (300.0f, 20.0f);
+    check (p.knob ("halfTime") < 0.01f, "another click turns it off");
+    click (130.0f, 20.0f);
+    check (std::abs (p.knob ("halfTime") - 0.6f) < 0.01f, "it comes back with the mix it had");
+    p.setKnob ("halfTime", 0.0f);
+
+    editor.show (Editor::View::motion);
+    const auto rows = [&editor]
+    {
+        editor.tick (0.016f);
+        std::vector<TextButton*> buttons;
+        gather (editor, buttons);
+        return std::count_if (buttons.begin(), buttons.end(), [] (auto* b) { return b->getTitle() == "Remove this connection" && b->isVisible(); });
+    };
+    check (rows() == 4, "Motion shows the three connections in use and an empty line: " + juce::String (int (rows())));
+    p.addRoute (ekaterina::Source::macro2, 6);
+    check (rows() == 5 && p.movedBy (6).contains ("Macro 2"), "a song that used a macro still shows it");
+    check (! isEverydaySource (p, ekaterina::Source::macro2) && isEverydaySource (p, ekaterina::Source::lfo1), "macros are no longer offered");
+    for (int i = 0; i < 12; ++i)
+        p.addRoute (ekaterina::Source::velocity, size_t (7 + i));
+    check (rows() == 12, "all twelve fit when they are in use");
+    const auto places = [&editor]
+    {
+        editor.tick (0.016f);
+        std::vector<TextButton*> buttons;
+        gather (editor, buttons);
+        std::vector<juce::Rectangle<int>> all;
+        for (auto* b : buttons)
+            if (b->getTitle() == "Remove this connection")
+                all.push_back (b->isVisible() ? b->getBounds() : juce::Rectangle<int>());
+        return all;
+    };
+    const auto full = places();
+    p.setKnob ("mod5Source", 0.0f);
+    p.setKnob ("mod5Target", 0.0f);
+    const auto emptied = places();
+    p.setKnob ("mod5Source", 1.0f);
+    check (emptied == full && places() == full, "a line stays where it is while it is emptied and filled again");
+
+    auto& chip = *chips.front();
+    const auto plain = chip.createComponentSnapshot (chip.getLocalBounds());
+    p.setWave (0, { 0, { { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.0f } } });
+    editor.tick (0.016f);
+    check (difference (plain, chip.createComponentSnapshot (chip.getLocalBounds())) > 0.0, "the LFO to drag shows the wave drawn by hand");
+}
+
 void testKnobSaysWhatMovesIt()
 {
     Processor p;
@@ -589,6 +712,8 @@ void testStudioQuality()
     p.choosePreset ("Warm Pad");
     waitFor (p, "Warm Pad", 20000);
     pump (p, 200);
+    check (p.quality() == Processor::Quality::studioAlways && p.getLatencySamples() == ekaterina::Decimator::latency, "studio quality is on from the start");
+    p.setQuality (Processor::Quality::normal);
     const float normal = loudness (p, 60, 400, 250);
     p.setQuality (Processor::Quality::studioExport);
     check (p.getLatencySamples() == 0, "studio quality on export costs nothing while playing");
@@ -637,7 +762,7 @@ void testProjectsAndSaving()
     waitFor (p, "Glass Pad", 20000);
     pump (p, 200);
     p.setKnob ("drive", 0.6f);
-    p.setQuality (Processor::Quality::studioAlways);
+    p.setQuality (Processor::Quality::normal);
     juce::MemoryBlock block;
     p.getStateInformation (block);
     Processor fresh;
@@ -647,7 +772,7 @@ void testProjectsAndSaving()
     restore (fresh, block);
     waitFor (fresh, "Glass Pad", 20000);
     pump (fresh, 200);
-    check (fresh.getLatencySamples() == ekaterina::Decimator::latency, "a project restored while running gets its studio quality");
+    check (fresh.getLatencySamples() == 0 && fresh.quality() == Processor::Quality::normal, "a project restored while running keeps the quality it was saved with");
     check (! fresh.canUndo(), "opening a project starts a new history");
     auto* tone = fresh.state().getParameter ("tone");
     tone->beginChangeGesture();
@@ -1464,7 +1589,7 @@ void testKnobSteps()
             if (knob->isShowing() || knob->getParentComponent()->isVisible())
                 names.add (knob->getChildComponent (0)->getTitle());
         bool whole = true;
-        for (const auto* name : { "Attack", "Decay", "Sustain", "Release", "Macro 1", "Macro 2", "Macro 3", "Macro 4" })
+        for (const auto* name : { "Attack", "Decay", "Sustain", "Release" })
             whole = whole && names.contains (name);
         for (const auto& name : names)
             whole = whole && name.length() > 1;
@@ -1503,8 +1628,8 @@ void testInstantAttackIsDrawn()
     {
         editor.tick (0.016f);
         const auto image = editor.createComponentSnapshot (editor.getLocalBounds());
-        const int row = 58 + 542 - 206 - 142 - 12 + 14;
-        for (int x = 370; x < 560; ++x)
+        const int row = 58 + 574 - 106 - 12 - 118 + 48;
+        for (int x = 320; x < 440; ++x)
             if (image.getPixelAt (x, row).getBrightness() > 0.5f)
                 return x;
         return -1;
@@ -1512,10 +1637,10 @@ void testInstantAttackIsDrawn()
     p.setKnob ("env1Attack", 0.001f);
     const auto* knob = p.state().getParameter ("env1Attack");
     const int instant = topOfEdge();
-    check (knob->getCurrentValueAsText() == "0 ms" && std::abs (instant - 382) <= 1, "an attack of 0 ms is a vertical line (" + juce::String (instant) + ")");
+    check (knob->getCurrentValueAsText() == "0 ms" && std::abs (instant - 328) <= 1, "an attack of 0 ms is a vertical line (" + juce::String (instant) + ")");
     p.setKnob ("env1Attack", 1.0f);
     const int slow = topOfEdge();
-    check (knob->getCurrentValueAsText() == "1.00 s" && slow > instant + 15, "a slow attack leans (" + juce::String (slow) + ")");
+    check (knob->getCurrentValueAsText() == "1.00 s" && slow > instant + 9, "a slow attack leans (" + juce::String (slow) + ")");
 }
 
 void settle (Editor& editor)
@@ -1915,6 +2040,36 @@ void testExportWaitsForTheSound()
     check (each < 1.0, "once loaded the export does not wait again (" + juce::String (each, 3) + " ms per block)");
 }
 
+void testEclipseIsSharpOnEveryScreen()
+{
+    Eclipse eclipse;
+    eclipse.setSize (848, 470);
+    eclipse.strike (60, 1.0f);
+    eclipse.advance (0.1f, 0.5f, 1.0f, juce::Colour (0xffe3a869));
+    const auto once = eclipse.createComponentSnapshot (eclipse.getLocalBounds(), true, 1.0f);
+    for (const float pixels : { 1.25f, 2.0f, 3.0f })
+    {
+        const auto shown = eclipse.createComponentSnapshot (eclipse.getLocalBounds(), true, pixels);
+        double sum = 0.0;
+        int worst = 0;
+        int count = 0;
+        for (int y = 2; y < 468; y += 5)
+            for (int x = 2; x < 846; x += 5)
+            {
+                const auto a = once.getPixelAt (x, y);
+                const auto b = shown.getPixelAt (int ((float (x) + 0.5f) * pixels), int ((float (y) + 0.5f) * pixels));
+                const float away = std::abs (std::hypot (float (x) - 423.5f, float (y) - 234.5f) - Eclipse::discRadius);
+                const int off = std::max ({ std::abs (a.getRed() - b.getRed()), std::abs (a.getGreen() - b.getGreen()), std::abs (a.getBlue() - b.getBlue()) });
+                sum += off;
+                ++count;
+                worst = std::max (worst, away > 4.0f ? off : 0);
+            }
+        check (sum / count < 1.5 && worst < 24 && shown.getPixelAt (3, 3).getAlpha() == 255, "the eclipse is the same picture at " + juce::String (pixels, 2) + "x (" + juce::String (sum / count, 2) + ", worst " + juce::String (worst) + ")");
+    }
+    eclipse.setSize (424, 235);
+    check (eclipse.createComponentSnapshot (eclipse.getLocalBounds(), true, 2.0f).getWidth() == 848, "it follows a new size");
+}
+
 void testHiddenEclipseRests()
 {
     theme::load();
@@ -1968,6 +2123,7 @@ int main (int argc, char* argv[])
     }
     if (part == "studio" || part == "all")
     {
+        testSimpleWindow();
         testKnobSaysWhatMovesIt();
         testUndoAndSides();
         testSaveBlendStudio();
@@ -2005,6 +2161,7 @@ int main (int argc, char* argv[])
     {
         testThemes();
         testColoursMove();
+        testEclipseIsSharpOnEveryScreen();
         testHiddenEclipseRests();
         testInstantAttackIsDrawn();
     }

@@ -3,6 +3,13 @@
 ## Where we are (23/12/2026)
 30 presets, five pages, on `main`. Public repo: https://github.com/enriquemoralese/ekaterina; the prepared samples are in its release `samples-1`. Bells wait until Enrique asks (`docs/BELLS.md`); flutes are on hold.
 
+## Half-Time and a simpler window (23/12/2026)
+- Half-Time in Effects: one click, 1 beat to 2 bars, a mix. Measured: an octave down within 1 cent, no clicks, no allocations.
+- Gone: the strip of 14 modulation buttons, the macro knobs, unused layers and empty connections. HQ, A/B and MPE moved to Settings.
+- HQ is on in new instances; saved songs keep their own choice. It costs twice the CPU: 3.0 to 6.5 % of a core for Warm Pad and 4.5 to 9.6 % for Soft Piano, 8 notes, M3 Pro.
+- Window open and silent on the Mac's own Retina screen: 570 to 40 mW in Default, 800 to 430 mW in Neon. The earlier figures below missed this: they do not show what macOS spent enlarging the eclipse.
+- Enrique approved it on 23/12/2026 once Half-Time had the same button as the other effects. Nobody has judged how Half-Time sounds.
+
 ## Lighter window, songs that keep their sound, safe exports (23/12/2026)
 - Window open and silent, old against new, alternated on the same Mac (M3 Pro): 966 to 264 million instructions a second and about 70 % less energy in Default; 1330 to 470 and about 70 % less in Neon. Frames taken at the same instant differ by at most 4 levels of 255, the grain.
 - About 20 MB less memory per instance without a space.
