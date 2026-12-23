@@ -110,14 +110,44 @@ void Eclipse::shade()
     if (image.isNull())
         return;
     const auto fall = [this] (float x) { return x >= 9.0f ? 0.0f : decay[size_t (std::max (0.0f, x) * (float (falloff) / 9.0f))]; };
-    const float red = colour.getFloatRed();
-    const float green = colour.getFloatGreen();
-    const float blue = colour.getFloatBlue();
+    const bool plain = theme::isPlain();
+    float red = colour.getFloatRed();
+    float green = colour.getFloatGreen();
+    float blue = colour.getFloatBlue();
+    float baseRed = look::backgroundRed;
+    float baseGreen = look::backgroundGreen;
+    float baseBlue = look::backgroundBlue;
     const float gain = 0.35f + 0.65f * duck;
     juce::Image::BitmapData pixels (image, juce::Image::BitmapData::writeOnly);
     const int w = image.getWidth();
+    constexpr int cell = 8;
+    const auto columns = size_t (w / cell + 2);
+    std::vector<std::array<float, 3>> above;
+    std::vector<std::array<float, 3>> below;
+    std::vector<std::array<float, 3>> floor;
+    const auto sample = [&] (std::vector<std::array<float, 3>>& row, int line, bool background)
+    {
+        row.resize (columns);
+        for (size_t i = 0; i < columns; ++i)
+        {
+            const juce::Point<float> place (float (i) * float (cell) / scale, background ? 0.5f * float (look::canvasHeight) - float (getY()) : float (line) / scale);
+            const auto c = background ? theme::lit (look::background, theme::at (*this, place, colour)) : theme::at (*this, place, colour);
+            row[i] = { c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() };
+        }
+    };
+    if (! plain)
+    {
+        sample (floor, 0, true);
+        sample (below, 0, false);
+    }
     for (int y = 0; y < image.getHeight(); ++y)
     {
+        if (! plain && y % cell == 0)
+        {
+            std::swap (above, below);
+            sample (below, y + cell, false);
+        }
+        const float down = float (y % cell) / float (cell);
         auto* line = pixels.getLinePointer (y);
         for (int x = 0; x < w; ++x)
         {
@@ -140,6 +170,24 @@ void Eclipse::shade()
             }
             else
                 light = 0.22f * ring[a] * fall (-r * 24.0f) + 0.035f * height[a] * fall (-r * 2.5f);
+            if (! plain)
+            {
+                const auto left = size_t (x / cell);
+                const float across = float (x % cell) / float (cell);
+                const auto blend = [&] (size_t c)
+                {
+                    const float top = above[left][c] + across * (above[left + 1][c] - above[left][c]);
+                    const float bottom = below[left][c] + across * (below[left + 1][c] - below[left][c]);
+                    return top + down * (bottom - top);
+                };
+                red = blend (0);
+                green = blend (1);
+                blue = blend (2);
+                const auto ground = [&] (size_t c) { return 255.0f * (floor[left][c] + across * (floor[left + 1][c] - floor[left][c])); };
+                baseRed = ground (0);
+                baseGreen = ground (1);
+                baseBlue = ground (2);
+            }
             light *= gain * fade[i];
             core *= gain;
             grain = grain * 1664525u + 1013904223u;
@@ -150,7 +198,7 @@ void Eclipse::shade()
                 return juce::uint8 (juce::jlimit (0.0f, 255.0f, base + 255.0f * (1.0f - fall (1.35f * v)) + noise));
             };
             auto* p = reinterpret_cast<juce::PixelRGB*> (line + x * pixels.pixelStride);
-            p->setARGB (255, tone (look::backgroundRed, red, 1.0f), tone (look::backgroundGreen, green, 0.94f), tone (look::backgroundBlue, blue, 0.86f));
+            p->setARGB (255, tone (baseRed, red, 1.0f), tone (baseGreen, green, 0.94f), tone (baseBlue, blue, 0.86f));
         }
     }
 }
@@ -161,8 +209,8 @@ void Eclipse::paint (juce::Graphics& g)
     g.drawImage (image, getLocalBounds().toFloat());
     const auto disc = juce::Rectangle<float> (2.0f * discRadius, 2.0f * discRadius).withCentre (getLocalBounds().toFloat().getCentre());
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff08060a), disc.getCentreX(), disc.getCentreY(),
-                                             look::background.interpolatedWith (colour, 0.1f), disc.getCentreX(), disc.getY(), true));
+                                             look::background.interpolatedWith (theme::at (*this, disc.getCentre(), colour), 0.1f), disc.getCentreX(), disc.getY(), true));
     g.fillEllipse (disc);
-    g.setColour (colour.interpolatedWith (juce::Colours::white, 0.55f).withAlpha (0.55f));
+    g.setFillType (theme::ink (*this, disc, colour, 0.55f, [] (juce::Colour c) { return c.interpolatedWith (juce::Colours::white, 0.55f); }));
     g.drawEllipse (disc, 1.2f);
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DrawnWave.h"
 #include "Color.h"
 #include "Convolver.h"
 #include "Drift.h"
@@ -286,9 +287,13 @@ public:
     const SpaceKernel* spaceInUse() const noexcept { return spaceHeld.load (std::memory_order_acquire); }
     float shownOffset (size_t parameter) const noexcept { return shown[parameter].load (std::memory_order_relaxed); }
     float shownSource (size_t source) const noexcept { return shownSources[source].load (std::memory_order_relaxed); }
+    /** Where the shown LFO is, in cycles, and what its random shapes start from. */
+    double shownCycles (int lfo) const noexcept { return lfoShown[size_t (lfo)].load (std::memory_order_relaxed); }
+    uint32_t shownSeed (int lfo) const noexcept { return seedShown[size_t (lfo)].load (std::memory_order_relaxed); }
     void setEffectsBypassed (bool bypassed) noexcept { effectsBypassed = bypassed; }
 
     Parameters parameters;
+    std::array<DrawnWave, 2> waves;
 
 private:
     struct Reader
@@ -518,6 +523,8 @@ private:
     std::array<std::atomic<float>, parameterDescriptions.size()> shown {};
     std::array<float, size_t (Source::count)> lastSources {};
     std::array<std::atomic<float>, size_t (Source::count)> shownSources {};
+    std::array<std::atomic<double>, 2> lfoShown {};
+    std::array<std::atomic<uint32_t>, 2> seedShown {};
     double tempo = 140.0;
     double songBeat = 0.0;
     bool rollingNow = false;

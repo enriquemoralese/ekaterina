@@ -265,6 +265,42 @@ SampleLoadResult acquireSharedSamples (const juce::File& map, SampleFormat forma
     return result;
 }
 
+juce::var drawingToVar (const Drawing& drawing)
+{
+    if (drawing.isEmpty())
+        return {};
+    juce::Array<juce::var> points;
+    for (const auto& p : drawing.points)
+        points.add (juce::Array<juce::var> { double (p.x), double (p.y), double (p.bend) });
+    auto* object = new juce::DynamicObject();
+    const juce::var made (object);
+    object->setProperty ("base", drawing.base);
+    object->setProperty ("points", points);
+    return made;
+}
+
+bool drawingFromVar (const juce::var& json, Drawing& drawing)
+{
+    drawing = {};
+    if (json.isVoid())
+        return true;
+    const auto* points = json["points"].getArray();
+    if (points == nullptr || points->size() > Drawing::largest)
+        return false;
+    Drawing read;
+    read.base = int (json["base"]);
+    for (const auto& p : *points)
+    {
+        if (p.size() != 3)
+            return false;
+        read.points.push_back ({ float (double (p[0])), float (double (p[1])), float (double (p[2])) });
+    }
+    if (! read.isValid())
+        return false;
+    drawing = std::move (read);
+    return true;
+}
+
 bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error)
 {
     if (! json.isObject())
@@ -276,6 +312,12 @@ bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error
     preset.samplesPath = json["samples"].toString();
     preset.partner = json["blend"].toString();
     preset.spaceFile = json["spaceFile"].toString();
+    for (size_t i = 0; i < preset.waves.size(); ++i)
+        if (const auto key = "lfo" + juce::String (int (i) + 1) + "Wave"; ! drawingFromVar (json[juce::Identifier (key)], preset.waves[i]))
+        {
+            error = "damaged wave in preset: " + key;
+            return false;
+        }
     const auto base = [&json] (const char* key, const ParameterRange& range)
     {
         const double value = json[key];
@@ -375,6 +417,7 @@ LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& sample
     loaded.program->samples = loaded.samples.get();
     loaded.partner = data.partner;
     loaded.spaceFile = data.spaceFile;
+    loaded.waves = data.waves;
     loaded.parameters = std::move (data.parameters);
     const auto valueOr = [&loaded] (const char* id, float fallback)
     {

@@ -33,6 +33,10 @@ constexpr int lfoStride = int (Extra::lfo2Shape) - int (Extra::lfo1Shape);
 constexpr int envelopeStride = int (Extra::env2Attack) - int (Extra::env1Attack);
 constexpr double mpeBendSemitones = 48.0;
 constexpr double spaceFadeSeconds = 0.012;
+constexpr double drawnEdgeSeconds = 0.005;
+
+uint32_t sharedSeed (int lfo) noexcept { return 0x51EDu + uint32_t (lfo); }
+uint32_t voiceSeed (uint64_t order) noexcept { return uint32_t (order) * 7919u; }
 
 double cyclesPerSecond (const Parameters& p, int lfo, double tempo) noexcept
 {
@@ -75,7 +79,10 @@ float Engine::sourceValue (Source source, const Voice& v) const noexcept
         const float fade = parameters.get (Extra::lfo1Fade, shift);
         const float arrived = fade > 0.0f ? float (std::min (1.0, v.age / fade)) : 1.0f;
         const bool own = parameters.get (Extra::lfo1Trigger, shift) > 0.5f;
-        return arrived * lfoValue (shape, own ? v.lfoCycles[size_t (i)] : lfoCycles[size_t (i)], own ? uint32_t (v.order) * 7919u : 0x51EDu + uint32_t (i));
+        const double cycles = own ? v.lfoCycles[size_t (i)] : lfoCycles[size_t (i)];
+        if (waves[size_t (i)].replaces (shape))
+            return arrived * waves[size_t (i)].read (cycles, drawnEdgeSeconds * cyclesPerSecond (parameters, i, tempo));
+        return arrived * lfoValue (shape, cycles, own ? voiceSeed (v.order) : sharedSeed (i));
     };
     const auto channel = size_t (usesChannels() ? v.channel : 0);
     const auto pressure = [&] { return std::max ({ v.pressure, channelPressure[0], channelPressure[channel] }); };
@@ -207,6 +214,13 @@ void Engine::modulateMaster (int numSamples) noexcept
             lastSources[size_t (s)] = sourceValue (s, rest);
         lastSources[size_t (Source::env1)] = 0.0f;
         lastSources[size_t (Source::env2)] = 0.0f;
+    }
+
+    for (int i = 0; i < 2; ++i)
+    {
+        const bool own = focus != nullptr && parameters.get (Extra::lfo1Trigger, i * lfoStride) > 0.5f;
+        lfoShown[size_t (i)].store (own ? focus->lfoCycles[size_t (i)] : lfoCycles[size_t (i)], std::memory_order_relaxed);
+        seedShown[size_t (i)].store (own ? voiceSeed (focus->order) : sharedSeed (i), std::memory_order_relaxed);
     }
 
     globalOffset.fill (0.0f);

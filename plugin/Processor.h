@@ -20,7 +20,7 @@ class Processor final : public juce::AudioProcessor,
                         private juce::AudioProcessorListener
 {
 public:
-    static constexpr int stateSchema = 5;
+    static constexpr int stateSchema = 6;
     static constexpr int mineSpace = 6;
 
     struct Preset
@@ -36,6 +36,7 @@ public:
         juce::String partner;
         juce::String spaceFile;
         juce::String voice;
+        std::array<ekaterina::Drawing, 2> waves;
         std::array<float, ekaterina::parameterDescriptions.size()> values {};
         std::array<float, ekaterina::vocalCount> vocal {};
         bool operator== (const Snapshot&) const = default;
@@ -131,6 +132,13 @@ public:
 
     void setKnob (const juce::String& id, float value);
     float knob (const juce::String& id) const;
+    /** The drawing of an LFO, empty when it plays its fixed shape. */
+    ekaterina::Drawing wave (int lfo) const;
+    void setWave (int lfo, const ekaterina::Drawing& drawing);
+    /** Closes an edit made with the mouse, so undo returns to before it. */
+    void finishWave();
+    double shownCycles (int lfo) const noexcept { return engine.shownCycles (lfo); }
+    uint32_t shownSeed (int lfo) const noexcept { return engine.shownSeed (lfo); }
     int routeFor (size_t target, ekaterina::Source source = ekaterina::Source::none) const;
     bool addRoute (ekaterina::Source source, size_t target);
     void clearRoutes (size_t target, ekaterina::Source source = ekaterina::Source::none);
@@ -189,6 +197,7 @@ private:
     Snapshot capture() const;
     void apply (const Snapshot& s);
     void remember();
+    bool storeWave (int lfo, const ekaterina::Drawing& drawing);
     const Preset* find (const juce::String& name) const;
 
     juce::AudioProcessorValueTreeState parameters;
@@ -289,6 +298,8 @@ private:
     std::atomic<uint32_t> blockEdges { 0 };
     std::unique_ptr<LoaderThread> loaderThread;
     mutable juce::CriticalSection messageLock;
+    std::array<ekaterina::Drawing, 2> waves;
+    std::array<ekaterina::Drawing, 2> wavesToApply;
     juce::String loadMessage { "Loading..." };
     juce::String loadedName { defaultPreset };
     juce::String requestedName { defaultPreset };

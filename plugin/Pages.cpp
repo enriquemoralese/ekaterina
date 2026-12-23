@@ -1,5 +1,7 @@
 #include "Pages.h"
 
+#include "LfoEditor.h"
+
 #include <cmath>
 
 namespace
@@ -81,14 +83,16 @@ public:
             const juce::Point<float> at { area.getX() + float (t) * area.getWidth(), area.getBottom() - y * area.getHeight() };
             i == 0 ? curve.startNewSubPath (at) : curve.lineTo (at);
         }
-        g.setColour (shownMode == 0 ? look::line.brighter (0.3f) : accent);
+        if (shownMode > 0)
+            theme::glow (g, *this, curve, area, accent, 8.0f);
+        g.setFillType (shownMode == 0 ? juce::FillType (look::line.brighter (0.3f)) : theme::ink (*this, area, accent));
         g.strokePath (curve, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved));
         if (shownMode > 0)
         {
             curve.lineTo (area.getBottomRight());
             curve.lineTo (area.getBottomLeft());
             curve.closeSubPath();
-            g.setColour (accent.withAlpha (0.12f));
+            g.setFillType (theme::ink (*this, area, accent, 0.12f + 0.08f * theme::strength()));
             g.fillPath (curve);
         }
     }
@@ -229,75 +233,6 @@ public:
     }
 };
 
-class LfoPanel final : public Panel
-{
-public:
-    LfoPanel (Processor& p, int number) : Panel (p, "LFO " + juce::String (number)), prefix ("lfo" + juce::String (number)), source (number == 1 ? ekaterina::Source::lfo1 : ekaterina::Source::lfo2)
-    {
-        addKnob (prefix + "Rate", "Rate");
-        addKnob (prefix + "Fade", "Fade in");
-        addChoice (prefix + "Shape", 6);
-        addChoice (prefix + "Beats", int (ekaterina::lfoBeats.size()));
-        addSwitch (prefix + "Sync", "Sync");
-        addSwitch (prefix + "Trigger", "Restart");
-    }
-    void resized() override
-    {
-        choices[0]->setBounds (getWidth() - 116, 9, 102, 26);
-        switches[1]->setBounds (getWidth() - 194, 9, 72, 26);
-        switches[0]->setBounds (getWidth() - 256, 9, 56, 26);
-        const auto row = getLocalBounds().withTrimmedBottom (14).removeFromBottom (108).removeFromRight (190).withTrimmedRight (8);
-        placeKnobs (row);
-        choices[1]->setBounds (row.withWidth (row.getWidth() / 2).withSizeKeepingCentre (82, 28));
-    }
-    void advance (float seconds) override
-    {
-        Panel::advance (seconds);
-        const bool sync = owner.knob (prefix + "Sync") > 0.5f;
-        knobs[0]->setVisible (! sync);
-        choices[1]->setVisible (sync);
-        const float now = owner.shownSource (source);
-        const int shape = juce::roundToInt (owner.knob (prefix + "Shape"));
-        if (shape != shownShape || std::abs (now - level) > 0.004f)
-        {
-            shownShape = shape;
-            level = now;
-            repaint (0, titleHeight, getWidth() - 200, getHeight() - titleHeight);
-        }
-    }
-    void paint (juce::Graphics& g) override
-    {
-        Panel::paint (g);
-        const auto area = getLocalBounds().toFloat().withTrimmedTop (50.0f).withTrimmedBottom (20.0f).withTrimmedLeft (18.0f).withTrimmedRight (218.0f);
-        const float middle = area.getCentreY();
-        const float tall = 0.46f * area.getHeight();
-        g.setColour (look::line);
-        g.fillRect (area.withY (middle).withHeight (1.0f));
-        juce::Path curve;
-        for (int i = 0; i <= 240; ++i)
-        {
-            const float t = float (i) / 240.0f;
-            const juce::Point<float> at { area.getX() + t * area.getWidth(), middle - tall * ekaterina::lfoValue (shownShape, 2.0 * double (t) * 0.9999 * (shownShape >= 4 ? 4.0 : 1.0), 77u) };
-            i == 0 ? curve.startNewSubPath (at) : curve.lineTo (at);
-        }
-        g.setColour (accent.withAlpha (0.16f));
-        g.strokePath (curve, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved));
-        g.setColour (accent);
-        g.strokePath (curve, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved));
-        const float y = middle - tall * level;
-        g.setColour (look::text.withAlpha (0.18f));
-        g.fillRect (area.withY (y).withHeight (1.0f));
-        g.setColour (look::text);
-        g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ area.getRight() + 5.0f, y }));
-    }
-
-private:
-    juce::String prefix;
-    ekaterina::Source source;
-    int shownShape = 0;
-    float level = 0.0f;
-};
-
 class EnvelopePanel final : public Panel
 {
 public:
@@ -323,7 +258,7 @@ public:
     {
         Panel::paint (g);
         const auto area = getLocalBounds().toFloat().withTrimmedLeft (72.0f).withTrimmedRight (18.0f).withTrimmedTop (14.0f).withTrimmedBottom (90.0f);
-        const auto width = [] (float s) { return 0.05f + 0.23f * std::min (1.0f, std::sqrt (s / 5.0f)); };
+        const auto width = [] (float s) { return s <= ekaterina::instantAttack ? 0.0f : 0.28f * std::min (1.0f, std::sqrt (s / 5.0f)); };
         const float a = area.getX() + width (shown[0]) * area.getWidth();
         const float d = a + width (shown[1]) * area.getWidth();
         const float s = area.getBottom() - shown[2] * area.getHeight();
@@ -335,10 +270,11 @@ public:
         p.lineTo (hold, s);
         const float end = hold + width (shown[3]) * area.getWidth();
         p.quadraticTo (hold + 0.25f * (end - hold), area.getBottom(), end, area.getBottom());
-        g.setColour (accent);
+        theme::glow (g, *this, p, area, accent, 7.0f);
+        g.setFillType (theme::ink (*this, area, accent));
         g.strokePath (p, juce::PathStrokeType (1.7f, juce::PathStrokeType::curved));
         p.closeSubPath();
-        g.setColour (accent.withAlpha (0.1f + 0.35f * juce::jlimit (0.0f, 1.0f, shown[4])));
+        g.setFillType (theme::ink (*this, area, accent, 0.1f + 0.35f * juce::jlimit (0.0f, 1.0f, shown[4])));
         g.fillPath (p);
     }
 
@@ -385,7 +321,7 @@ public:
         g.fillRoundedRectangle (area, 5.0f);
         const float centre = area.getCentreX();
         const float x = area.getX() + parameter.getValue() * area.getWidth();
-        g.setColour (accent.withAlpha (0.5f));
+        g.setFillType (theme::ink (*this, area, accent, 0.5f));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (x, centre), area.getY(), std::max (x, centre), area.getBottom()));
         g.setColour (look::text);
         g.setFont (look::font (12.5f));
@@ -397,6 +333,11 @@ private:
     {
         Bar() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
         void paint (juce::Graphics&) override {}
+        double snapValue (double value, DragMode mode) override
+        {
+            const double step = std::abs (value) < 0.1 ? 0.01 : 0.05;
+            return mode == notDragging || juce::ModifierKeys::currentModifiers.isShiftDown() ? value : step * std::round (value / step);
+        }
     };
     juce::RangedAudioParameter& parameter;
     Bar slider;
@@ -506,7 +447,7 @@ void Panel::advance (float)
 
 void Panel::paint (juce::Graphics& g)
 {
-    g.setColour (look::panel);
+    g.setFillType (theme::surface (*this, getLocalBounds().toFloat(), look::panel, accent));
     g.fillRoundedRectangle (getLocalBounds().toFloat(), 10.0f);
     g.setColour (look::text);
     g.setFont (look::font (15.5f, true));
@@ -545,8 +486,7 @@ void SoundPage::resized()
 
 MotionPage::MotionPage (Processor& p)
 {
-    add<LfoPanel> (p, 1);
-    add<LfoPanel> (p, 2);
+    add<LfoPanel> (p);
     add<EnvelopePanel> (p, 1);
     add<EnvelopePanel> (p, 2);
     add<MacroPanel> (p);
@@ -555,16 +495,14 @@ MotionPage::MotionPage (Processor& p)
 
 void MotionPage::resized()
 {
-    const int half = (getWidth() - gap) / 2;
     const int third = (getWidth() - 2 * gap) / 3;
     const int bottom = titleHeight + 6 * 27 + 8;
     const int middle = 142;
     const int top = getHeight() - bottom - middle - 2 * gap;
-    panels[0]->setBounds (0, 0, half, top);
-    panels[1]->setBounds (half + gap, 0, half, top);
+    panels[0]->setBounds (0, 0, getWidth(), top);
     for (int i = 0; i < 3; ++i)
-        panels[size_t (2 + i)]->setBounds (i * (third + gap), top + gap, third, middle);
-    panels[5]->setBounds (0, getHeight() - bottom, getWidth(), bottom);
+        panels[size_t (1 + i)]->setBounds (i * (third + gap), top + gap, third, middle);
+    panels[4]->setBounds (0, getHeight() - bottom, getWidth(), bottom);
 }
 
 SaveBox::SaveBox (Processor& p) : owner (p), confirm ("Save", [this] { save(); }), cancel ("Cancel", [this] { close(); })

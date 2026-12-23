@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "LfoEditor.h"
 #include "Processor.h"
 #include "UserSounds.h"
 
@@ -1180,10 +1181,489 @@ void testSamplesPage()
     }
 }
 
+juce::MouseEvent mouse (juce::Component& c, juce::Point<float> at, juce::Point<float> from, int clicks = 1, int keys = 0)
+{
+    return { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | keys), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, juce::Time(), from, juce::Time(), clicks, at != from };
+}
+
+void drag (juce::Component& c, juce::Point<float> from, juce::Point<float> to, int keys = 0)
+{
+    c.mouseDown (mouse (c, from, from, 1, keys));
+    for (int i = 1; i <= 20; ++i)
+        c.mouseDrag (mouse (c, from + (to - from) * (float (i) / 20.0f), from, 1, keys));
+    c.mouseUp (mouse (c, to, from, 1, keys));
+}
+
+void testDrawingAnLfo()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    editor.show (Editor::View::motion);
+    std::vector<WaveGraph*> graphs;
+    std::vector<LfoPanel*> panels;
+    collect (editor, graphs);
+    collect (editor, panels);
+    auto& graph = *graphs.front();
+    const auto place = [&graph] (float x, float y) { return juce::Point<float> (graph.xOf (x), graph.yOf (y)); };
+    check (p.wave (0).isEmpty(), "a fresh LFO has no drawing");
+    graph.mouseDown (mouse (graph, place (0.25f, 1.0f), place (0.25f, 1.0f)));
+    graph.mouseUp (mouse (graph, place (0.25f, 1.0f), place (0.25f, 1.0f)));
+    pump (p, 60);
+    check (p.wave (0).isEmpty() && ! p.canUndo(), "a click without moving draws nothing");
+    drag (graph, place (0.0f, 0.0f), place (0.2f, 0.0f));
+    graph.mouseDown (mouse (graph, place (0.25f, 1.0f), place (0.25f, 1.0f)));
+    graph.mouseDrag (mouse (graph, place (0.4f, 0.3f), place (0.25f, 1.0f)));
+    check (! p.wave (0).isEmpty(), "a drag draws while it moves");
+    graph.mouseDrag (mouse (graph, place (0.25f, 1.0f), place (0.25f, 1.0f)));
+    graph.mouseDrag (mouse (graph, place (0.25f, 1.0f).translated (0.0f, -3.0f), place (0.25f, 1.0f)));
+    graph.mouseUp (mouse (graph, place (0.25f, 1.0f), place (0.25f, 1.0f)));
+    pump (p, 60);
+    check (p.wave (0).isEmpty() && ! p.canUndo(), "a drag that ends where it began leaves the plain shape");
+    drag (graph, place (0.25f, 1.0f), place (0.12f, -0.52f));
+    pump (p, 60);
+    const auto drawn = p.wave (0);
+    check (drawn.points.size() == 5 && std::abs (drawn.points[1].x - 0.125f) < 1.0e-4f && std::abs (drawn.points[1].y + 0.5f) < 1.0e-4f, "a dragged point lands on the nearest lines of the grid");
+    drag (graph, place (0.75f, -1.0f), place (0.7f, -0.6f), juce::ModifierKeys::shiftModifier);
+    check (std::abs (p.wave (0).points[3].x - 0.7f) < 0.003f, "with Shift it lands anywhere");
+    pump (p, 60);
+    graph.mouseDoubleClick (mouse (graph, place (0.9f, 0.8f), place (0.9f, 0.8f), 2));
+    pump (p, 60);
+    check (p.wave (0).points.size() == 6 && p.wave (0).isValid(), "a double click adds a point");
+    juce::MemoryBlock saved;
+    p.getStateInformation (saved);
+    const auto whole = p.wave (0);
+    graph.mouseDoubleClick (mouse (graph, place (0.9f, 0.8f), place (0.9f, 0.8f), 2));
+    pump (p, 60);
+    check (p.wave (0).points.size() == 5, "another double click removes it");
+    graph.mouseDoubleClick (mouse (graph, place (0.9f, 0.8f), place (0.9f, 0.8f), 3));
+    check (p.wave (0).points.size() == 5, "a third quick click does nothing");
+    graph.mouseDoubleClick (mouse (graph, place (0.0f, 0.0f), place (0.0f, 0.0f), 2));
+    check (p.wave (0).points.size() == 5, "the ends stay");
+    p.undo();
+    check (p.wave (0) == whole, "undo brings the point back");
+    p.undo();
+    p.undo();
+    check (p.wave (0) == drawn, "and then the drawing before it");
+    p.undo();
+    check (p.wave (0).isEmpty(), "and at last the plain shape");
+    p.redo();
+    check (p.wave (0) == drawn, "redo draws it again");
+    p.swapSides();
+    p.setWave (0, {});
+    p.swapSides();
+    check (p.wave (0) == drawn, "each side of A / B keeps its own drawing");
+    {
+        Processor other;
+        other.prepareToPlay (48000.0, 256);
+        restore (other, saved);
+        waitFor (other, "Soft Piano", 20000);
+        pump (other, 200);
+        check (other.wave (0) == whole && other.wave (1).isEmpty(), "a project brings its drawings back");
+        restore (other, stateWith ("Soft Piano", "1.0"));
+        pump (other, 200);
+        check (other.wave (0).isEmpty(), "a project without drawings clears them");
+    }
+    graph.mouseDown (mouse (graph, place (0.5f, 0.0f), place (0.5f, 0.0f)));
+    graph.mouseDrag (mouse (graph, place (0.5f, 0.3f), place (0.5f, 0.0f)));
+    p.setWave (0, whole);
+    graph.mouseDrag (mouse (graph, place (0.5f, 0.6f), place (0.5f, 0.0f)));
+    graph.mouseUp (mouse (graph, place (0.5f, 0.6f), place (0.5f, 0.0f)));
+    check (p.wave (0) == whole, "a drawing that arrives during a drag is not overwritten");
+    p.setWave (0, drawn);
+    editor.tick (0.016f);
+    int refused = 0;
+    const juce::StringArray damaged { "{}", "[]", "{\"base\":0,\"points\":[]}", "{\"base\":0,\"points\":[[0,0,0]]}", "{\"base\":9,\"points\":[[0,0,0],[1,0,0]]}", "{\"base\":0,\"points\":[[0,0],[1,0]]}",
+                                      "{\"base\":0,\"points\":[[0,0,0],[0.8,0,0],[0.2,0,0],[1,0,0]]}", "{\"base\":0,\"points\":[[0,7,0],[1,0,0]]}" };
+    for (const auto& text : damaged)
+    {
+        ekaterina::Drawing read = drawn;
+        refused += ! ekaterina::drawingFromVar (juce::JSON::parse (text), read) && read.isEmpty() ? 1 : 0;
+    }
+    check (refused == damaged.size(), "damaged drawings are refused (" + juce::String (refused) + " of " + juce::String (damaged.size()) + ")");
+    const auto name = p.saveSound ("Drawn test");
+    waitFor (p, name, 20000);
+    p.choosePreset ("Warm Pad");
+    waitFor (p, "Warm Pad", 20000);
+    pump (p, 200);
+    check (p.wave (0).isEmpty(), "another sound comes without the drawing");
+    p.choosePreset (name);
+    waitFor (p, name, 20000);
+    pump (p, 200);
+    check (p.wave (0) == drawn, "a saved sound keeps its drawing");
+    const auto file = usersounds::folder().getChildFile (name + ".json");
+    const auto load = [&file] { return ekaterina::loadPreset (file, usersounds::folder(), ekaterina::SampleFormat::int16, [] { return false; }, ekaterina::installedDataFolder().getChildFile ("Samples")); };
+    const bool savedWell = load().waves[0] == drawn;
+    auto json = juce::JSON::parse (file.loadFileAsString());
+    json.getDynamicObject()->setProperty ("lfo1Wave", "scribble");
+    file.replaceWithText (juce::JSON::toString (json));
+    const auto broken = load();
+    check (savedWell && broken.program == nullptr && broken.error.contains ("lfo1Wave"), "a saved sound with a damaged drawing says so: " + broken.error);
+    file.deleteFile();
+    panels.front()->show (1);
+    editor.tick (0.016f);
+    drag (graph, place (0.5f, 0.0f), place (0.5f, 0.5f));
+    check (p.wave (1).isEmpty(), "a random shape cannot be drawn");
+    p.setKnob ("lfo2Shape", 1.0f);
+    editor.tick (0.016f);
+    drag (graph, place (0.25f, 1.0f), place (0.25f, 0.25f));
+    check (p.wave (1).base == 1 && std::abs (p.wave (1).points[1].y - 0.25f) < 1.0e-4f && p.wave (0) == drawn, "each LFO keeps its own drawing");
+}
+
+ekaterina::Drawing flat (float height) { return { 0, { { 0.0f, height, 0.0f }, { 1.0f, height, 0.0f } } }; }
+
+void testDrawingsInBlendAndChop()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    p.choosePreset ("Warm Pad");
+    waitFor (p, "Warm Pad", 20000);
+    pump (p, 200);
+    p.addRoute (ekaterina::Source::lfo1, ekaterina::targetLevel);
+    p.setKnob ("mod" + juce::String (p.routeFor (ekaterina::targetLevel, ekaterina::Source::lfo1)) + "Amount", 0.8f);
+    std::array<juce::String, 2> names;
+    for (int i = 0; i < 2; ++i)
+    {
+        p.setWave (0, flat (i == 0 ? 1.0f : -1.0f));
+        names[size_t (i)] = p.saveSound (i == 0 ? "Drawn high" : "Drawn low");
+        waitFor (p, names[size_t (i)], 20000);
+        pump (p, 100);
+    }
+    std::array<float, 2> level {};
+    {
+        Processor main;
+        main.prepareToPlay (48000.0, 256);
+        waitFor (main, "Soft Piano", 20000);
+        main.setKnob ("blend", 1.0f);
+        for (int i = 0; i < 2; ++i)
+        {
+            main.choosePartner (names[size_t (i)]);
+            pump (main, 1000);
+            level[size_t (i)] = loudness (main, 60, 900, 300);
+        }
+    }
+    for (const auto& name : names)
+        usersounds::folder().getChildFile (name + ".json").deleteFile();
+    check (level[0] > 1.3f * level[1], "a blended sound plays its own drawing: " + juce::String (level[0], 4) + " against " + juce::String (level[1], 4));
+
+    Processor singer;
+    singer.prepareToPlay (48000.0, 256);
+    waitFor (singer, "Soft Piano", 20000);
+    singer.chooseVoice ("Ruby");
+    waitForVoice (singer, "Ruby");
+    singer.setKnob ("vocalMode", 2.0f);
+    singer.addRoute (ekaterina::Source::lfo1, 5);
+    singer.setKnob ("mod" + juce::String (singer.routeFor (5, ekaterina::Source::lfo1)) + "Amount", 0.8f);
+    singer.setKnob ("tone", 1000.0f);
+    std::array<float, 2> bounced {};
+    for (int i = 0; i < 2; ++i)
+    {
+        singer.setWave (0, flat (i == 0 ? 1.0f : -1.0f));
+        juce::String error;
+        const auto file = singer.bounceChop (error);
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        if (const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file)); reader != nullptr)
+        {
+            juce::AudioBuffer<float> audio (2, int (reader->lengthInSamples));
+            reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
+            bounced[size_t (i)] = audio.getRMSLevel (0, 0, audio.getNumSamples());
+        }
+        file.deleteFile();
+    }
+    check (bounced[1] > 0.0f && bounced[0] > 1.2f * bounced[1], "the exported chop follows the drawing: " + juce::String (bounced[0], 4) + " against " + juce::String (bounced[1], 4));
+}
+
+struct Gestures final : juce::AudioProcessorListener
+{
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override { outside += open == 1 ? 0 : 1; }
+    void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+    void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override { wrong += open++ == 0 ? 0 : 1; }
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int) override { wrong += --open == 0 ? 0 : 1; }
+    int open = 0;
+    int outside = 0;
+    int wrong = 0;
+};
+
+void testKnobSteps()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    juce::StringArray wrong;
+    for (auto* raw : p.getParameters())
+    {
+        auto* parameter = dynamic_cast<juce::RangedAudioParameter*> (raw);
+        if (parameter == nullptr || parameter->paramID.startsWith ("mod") || parameter->paramID == "vocalSeed" || parameter->paramID == "vocalSlice")
+            continue;
+        const auto& range = parameter->getNormalisableRange();
+        const auto steps = Steps::of (*parameter);
+        bool good = steps.values.size() >= 2 && steps.values.size() < 40 && steps.marks.size() >= 2 && juce::exactlyEqual (steps.values.front(), range.start) && juce::exactlyEqual (steps.values.back(), range.end);
+        for (size_t i = 1; i < steps.values.size(); ++i)
+            good = good && steps.values[i] > steps.values[i - 1] && std::abs (Steps::placeOf (steps, *parameter, steps.values[i]) - double (i)) < 1.0e-3;
+        for (const float m : steps.marks)
+            good = good && std::any_of (steps.values.begin(), steps.values.end(), [m, &range] (float v) { return std::abs (v - m) < 1.0e-3f * (range.end - range.start); });
+        if (! good)
+            wrong.add (parameter->paramID);
+    }
+    check (wrong.isEmpty(), "every knob stops at steps from end to end and every tick is one of them " + wrong.joinIntoString (", "));
+
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    editor.show (Editor::View::play);
+    auto& dial = *firstKnob (editor, "Echo")->getChildComponent (0);
+    p.setKnob ("echo", 0.337f);
+    const juce::Point<float> from (40.0f, 40.0f);
+    dial.mouseDown (mouse (dial, from, from));
+    dial.mouseUp (mouse (dial, from, from));
+    check (std::abs (p.knob ("echo") - 0.337f) < 1.0e-5f, "touching a knob leaves a value between steps alone");
+    drag (dial, from, from.translated (0.0f, -40.0f));
+    const float stepped = p.knob ("echo");
+    check (stepped > 0.4f && std::abs (20.0f * stepped - std::round (20.0f * stepped)) < 1.0e-3f, "turning it stops every 5 % (" + juce::String (stepped, 4) + ")");
+    drag (dial, from, from.translated (0.0f, 7.0f), juce::ModifierKeys::shiftModifier);
+    check (std::abs (p.knob ("echo") - (stepped - 7.0f / 900.0f)) < 1.0e-3f, "with Shift it moves freely");
+    drag (dial, from, from.translated (0.0f, 2000.0f));
+    check (p.knob ("echo") < 1.0e-6f, "it reaches the bottom");
+    drag (dial, from, from.translated (0.0f, -2000.0f));
+    check (std::abs (p.knob ("echo") - 1.0f) < 1.0e-6f, "and the top");
+    p.setKnob ("echo", 0.337f);
+    drag (dial, from, from.translated (0.0f, 2.0f));
+    check (std::abs (p.knob ("echo") - 0.337f) < 1.0e-5f, "a tremble of the hand leaves it alone");
+    Gestures gestures;
+    p.addListener (&gestures);
+    const auto wheel = [&] (float amount, int buttons)
+    {
+        const juce::MouseEvent at (juce::Desktop::getInstance().getMainMouseSource(), from, juce::ModifierKeys (buttons), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &dial, &dial, juce::Time(), from, juce::Time(), 1, false);
+        dial.mouseWheelMove (at, { 0.0f, amount, false, false, false });
+    };
+    wheel (0.1f, 0);
+    check (std::abs (p.knob ("echo") - 0.35f) < 1.0e-4f, "the wheel goes to the next step");
+    wheel (-0.1f, 0);
+    check (std::abs (p.knob ("echo") - 0.3f) < 1.0e-4f, "and back to the one before");
+    dial.mouseDown (mouse (dial, from, from));
+    dial.mouseDrag (mouse (dial, from.translated (0.0f, -30.0f), from));
+    wheel (0.1f, juce::ModifierKeys::leftButtonModifier);
+    dial.mouseDrag (mouse (dial, from.translated (0.0f, -60.0f), from));
+    dial.mouseUp (mouse (dial, from, from));
+    drag (dial, from, from.translated (0.0f, -40.0f), juce::ModifierKeys::altModifier);
+    auto* echo = p.state().getParameter ("echo");
+    check (std::abs (echo->getValue() - echo->getDefaultValue()) < 1.0e-5f, "Alt and click returns to the default and stays there");
+    p.removeListener (&gestures);
+    check (gestures.wrong == 0 && gestures.open == 0 && gestures.outside == 0, "every turn begins and ends once for the host, with nothing outside");
+    editor.show (Editor::View::motion);
+    p.setKnob ("lfo1Sync", 1.0f);
+    auto* beats = [&]() -> juce::Component*
+    {
+        std::vector<Knob*> knobs;
+        collect (editor, knobs);
+        for (auto* knob : knobs)
+        {
+            const float before = p.knob ("lfo1Beats");
+            auto& d = *knob->getChildComponent (0);
+            if (d.getTitle() != "Rate")
+                continue;
+            drag (d, from, from.translated (0.0f, -40.0f));
+            if (p.knob ("lfo1Beats") < before)
+                return &d;
+        }
+        return nullptr;
+    }();
+    check (beats != nullptr, "in Sync, turning Rate to the right goes to shorter notes");
+}
+
+void testInstantAttackIsDrawn()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    editor.show (Editor::View::motion);
+    p.setKnob ("env1Sustain", 1.0f);
+    const auto topOfEdge = [&]
+    {
+        editor.tick (0.016f);
+        const auto image = editor.createComponentSnapshot (editor.getLocalBounds());
+        const int row = 58 + 542 - 206 - 142 - 12 + 14;
+        for (int x = 370; x < 560; ++x)
+            if (image.getPixelAt (x, row).getBrightness() > 0.5f)
+                return x;
+        return -1;
+    };
+    p.setKnob ("env1Attack", 0.001f);
+    const auto* knob = p.state().getParameter ("env1Attack");
+    const int instant = topOfEdge();
+    check (knob->getCurrentValueAsText() == "0 ms" && std::abs (instant - 382) <= 1, "an attack of 0 ms is a vertical line (" + juce::String (instant) + ")");
+    p.setKnob ("env1Attack", 1.0f);
+    const int slow = topOfEdge();
+    check (knob->getCurrentValueAsText() == "1.00 s" && slow > instant + 15, "a slow attack leans (" + juce::String (slow) + ")");
+}
+
+void settle (Editor& editor)
+{
+    for (int i = 0; i < 14; ++i)
+    {
+        juce::Thread::sleep (45);
+        editor.tick (0.016f);
+    }
+}
+
+double difference (const juce::Image& a, const juce::Image& b)
+{
+    double sum = 0.0;
+    for (int y = 0; y < a.getHeight(); y += 3)
+        for (int x = 0; x < a.getWidth(); x += 3)
+        {
+            const auto p = a.getPixelAt (x, y);
+            const auto q = b.getPixelAt (x, y);
+            sum += std::abs (p.getRed() - q.getRed()) + std::abs (p.getGreen() - q.getGreen()) + std::abs (p.getBlue() - q.getBlue());
+        }
+    return 9.0 * sum / double (a.getWidth() * a.getHeight());
+}
+
+void testThemes()
+{
+    const auto file = theme::file();
+    file.deleteFile();
+    theme::load();
+    check (theme::chosen() == theme::Name::original && theme::isPlain() && ! theme::isMoving() && juce::approximatelyEqual (theme::brightness(), 0.8f) && juce::approximatelyEqual (theme::speed(), 0.18f),
+           "without a saved choice the window keeps its original colours, brightness 80 % and speed 18 %");
+    file.replaceWithText ("{\"theme\": \"Neon\", \"brightness\": 9, \"speed\": \"fast\"}");
+    theme::load();
+    check (theme::chosen() == theme::Name::neon && theme::brightness() <= 1.0f && juce::approximatelyEqual (theme::speed(), 0.18f), "settings out of range are brought back inside");
+    file.replaceWithText ("not json");
+    theme::load();
+    check (theme::chosen() == theme::Name::original, "a damaged settings file opens the original look");
+    file.deleteFile();
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        waitFor (p, "Soft Piano", 20000);
+        std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+        auto& editor = dynamic_cast<Editor&> (*made);
+        editor.show (Editor::View::sound);
+        const auto before = editor.createComponentSnapshot (editor.getLocalBounds());
+        editor.showSettings (true);
+        std::vector<SettingsPanel*> panels;
+        std::vector<Browser*> browsers;
+        collect (editor, panels);
+        collect (editor, browsers);
+        check (editor.settingsShown() && ! browsers.front()->isVisible() && editor.createKeyboardFocusTraverser()->getDefaultComponent (&editor) == nullptr, "the settings take the place of the sound list and leave the keyboard to the host");
+        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+        for (int i = 1; i < theme::count; ++i)
+        {
+            const auto at = juce::Point<float> (60.0f, 100.0f + 48.0f * float (i));
+            panels.front()->mouseDown ({ source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, panels.front(), panels.front(), juce::Time(), at, juce::Time(), 1, false });
+            check (theme::chosen() == theme::Name (i) && juce::JSON::parse (file.loadFileAsString())["theme"].toString() == theme::names[size_t (i)], "a click chooses and keeps " + juce::String (theme::names[size_t (i)]));
+            editor.showSettings (false);
+            settle (editor);
+            const double changed = difference (before, editor.createComponentSnapshot (editor.getLocalBounds()));
+            check (changed > 1.0, "it changes the window (" + juce::String (changed, 2) + ")");
+            editor.show (Editor::View::play);
+            theme::setBrightness (1.0f);
+            editor.tick (0.016f);
+            const auto play = editor.createComponentSnapshot (editor.getLocalBounds());
+            int seam = 0;
+            for (int y = 60; y < 480; y += 20)
+                for (const int x : { 310, 1158 })
+                {
+                    const auto in = play.getPixelAt (x == 310 ? x + 2 : x - 3, y);
+                    const auto out = play.getPixelAt (x == 310 ? x - 3 : x + 2, y);
+                    seam = std::max ({ seam, std::abs (in.getRed() - out.getRed()), std::abs (in.getGreen() - out.getGreen()), std::abs (in.getBlue() - out.getBlue()) });
+                }
+            check (seam <= 2, "the eclipse meets the background without an edge (" + juce::String (seam) + ")");
+            theme::setBrightness (theme::usualBrightness);
+            editor.show (Editor::View::sound);
+            editor.showSettings (true);
+        }
+        theme::setSpeed (0.0f);
+        settle (editor);
+        const auto still = theme::shade (theme::Name::holo, { 300.0f, 300.0f }, juce::Colours::white);
+        settle (editor);
+        check (! theme::isMoving() && theme::shade (theme::Name::holo, { 300.0f, 300.0f }, juce::Colours::white) == still, "at speed 0 the colours stand still");
+        theme::load();
+        check (theme::chosen() == theme::Name::holo && juce::approximatelyEqual (theme::speed(), 0.18f), "the next window opens with the kept theme");
+        panels.front()->choose (theme::Name::original);
+        editor.showSettings (false);
+        settle (editor);
+        const double left = difference (before, editor.createComponentSnapshot (editor.getLocalBounds()));
+        check (theme::isPlain() && left < 0.05, "Default brings back the original window (" + juce::String (left, 4) + ")");
+    }
+    file.deleteFile();
+    theme::load();
+}
+
+struct RepaintCount final : juce::CachedComponentImage
+{
+    explicit RepaintCount (int& n) : whole (n) {}
+    void paint (juce::Graphics&) override {}
+    bool invalidateAll() override { ++whole; return true; }
+    bool invalidate (const juce::Rectangle<int>&) override { return true; }
+    void releaseResources() override {}
+    int& whole;
+};
+
+void testColoursMove()
+{
+    const auto file = theme::file();
+    file.replaceWithText ("{\"theme\": \"Holo\", \"brightness\": 0.4, \"speed\": 0.5}");
+    theme::load();
+    theme::choose (theme::Name::neon);
+    theme::setSpeed (0.9f);
+    file.replaceWithText ("{\"theme\": \"Holo\", \"brightness\": 0.3, \"speed\": 0.5}");
+    theme::save (theme::Setting::theme);
+    const auto json = juce::JSON::parse (file.loadFileAsString());
+    check (json["theme"].toString() == "Neon" && std::abs (double (json["brightness"]) - 0.3) < 1.0e-6 && std::abs (double (json["speed"]) - 0.5) < 1.0e-6, "keeping one setting leaves what another program wrote in the others");
+    file.deleteFile();
+    theme::load();
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    auto* canvas = editor.findChildWithID (theme::canvasId);
+    int whole = 0;
+    canvas->setCachedComponentImage (new RepaintCount (whole));
+    const auto repaints = [&]
+    {
+        whole = 0;
+        const auto start = juce::Time::getMillisecondCounterHiRes();
+        while (juce::Time::getMillisecondCounterHiRes() - start < 1000.0)
+        {
+            juce::Thread::sleep (12);
+            editor.tick (0.012f);
+        }
+        return whole;
+    };
+    check (repaints() == 0, "Default never repaints the whole window");
+    theme::choose (theme::Name::holo);
+    settle (editor);
+    const auto place = juce::Point<float> (300.0f, 300.0f);
+    const auto before = theme::shade (theme::Name::holo, place, juce::Colours::white);
+    const int moving = repaints();
+    check (moving >= 8 && moving <= 21 && theme::shade (theme::Name::holo, place, juce::Colours::white) != before, "moving colours repaint the window at most 20 times a second (" + juce::String (moving) + ")");
+    theme::setSpeed (0.0f);
+    settle (editor);
+    check (repaints() == 0, "at speed 0 the window rests");
+    theme::setBrightness (0.2f);
+    check (repaints() == 1, "a new brightness repaints it once");
+    theme::choose (theme::Name::original);
+    settle (editor);
+    check (theme::isPlain() && repaints() == 0, "back in Default it rests again");
+    canvas->setCachedComponentImage (nullptr);
+    theme::load();
+}
+
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
     const juce::String part = argc > 1 ? argv[1] : "all";
+    const juce::TemporaryFile settings (".json");
+    theme::keepIn (settings.getFile());
     if (part == "samples" || part == "all")
     {
         testSamplesModes();
@@ -1219,7 +1699,19 @@ int main (int argc, char* argv[])
         testEditor();
         testComputerKeyboard();
     }
-    if (part == "new" || part == "studio" || part == "projects" || part == "samples")
+    if (part == "motion" || part == "all")
+    {
+        testDrawingAnLfo();
+        testDrawingsInBlendAndChop();
+        testKnobSteps();
+    }
+    if (part == "themes" || part == "all")
+    {
+        testThemes();
+        testColoursMove();
+        testInstantAttackIsDrawn();
+    }
+    if (part == "new" || part == "studio" || part == "projects" || part == "samples" || part == "themes" || part == "motion")
     {
         std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
         return failures == 0 ? 0 : 1;

@@ -4,6 +4,7 @@
 #include "Pages.h"
 #include "Processor.h"
 #include "Samples.h"
+#include "Settings.h"
 #include "Widgets.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -29,6 +30,8 @@ public:
     void search (const juce::String& text) { browser.setQuery (text); }
     void askForName() { saveBox.open(); }
     void closeNameBox() { saveBox.close(); }
+    void showSettings (bool open);
+    bool settingsShown() const { return settings.isVisible(); }
     void tick (float seconds);
     /** What the open page tells the user right now, empty when nothing is shown. */
     juce::String shownMessage() const;
@@ -66,6 +69,8 @@ private:
     const Processor::Preset* currentPreset() const;
     bool dropsSpace (int x, int y) const;
     void showQualityMenu();
+    void placeColumn();
+    void followTheme();
 
     Processor& owner;
     Canvas canvas;
@@ -81,6 +86,8 @@ private:
     TextButton sideButton;
     TextButton saveButton;
     TextButton qualityButton;
+    TextButton settingsButton;
+    SettingsPanel settings;
     SoundPage soundPage;
     MotionPage motionPage;
     SamplesPage samplesPage;
@@ -103,4 +110,7 @@ private:
     juce::String rootChecked;
     bool rootKnown = false;
     double lastTick = 0.0;
+    double lastColours = 0.0;
+    float shownLight = 0.0f;
+    bool coloursMoved = false;
 };

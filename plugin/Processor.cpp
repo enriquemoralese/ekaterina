@@ -79,12 +79,16 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
         return juce::StringArray { "1/16", "1/8 T", "1/8", "1/4 T", "1/4", "1/4 D", "1/2", "1 bar", "2 bars", "4 bars" }[juce::roundToInt (value)];
     if (juce::String (d.unit) == "Hz")
         return value >= 1000.0f ? juce::String (value / 1000.0f, 1) + " kHz" : juce::String (value, value < 10.0f ? 2 : 0) + " Hz";
+    if (id.startsWith ("env") && id.endsWith ("Attack") && value <= ekaterina::instantAttack)
+        return "0 ms";
     if (juce::String (d.unit) == "s")
         return value < 1.0f ? juce::String (juce::roundToInt (value * 1000.0f)) + " ms" : juce::String (value, 2) + " s";
     if (id == "air")
         return (value > 0.05f ? "+" : "") + juce::String (value, 1) + " dB";
     return juce::String (juce::roundToInt (value * 100.0f)) + " %";
 }
+
+juce::String drawingText (const ekaterina::Drawing& drawing) { return drawing.isEmpty() ? juce::String() : juce::JSON::toString (ekaterina::drawingToVar (drawing), true); }
 
 juce::String vocalText (const ekaterina::VocalDescription& d, float value)
 {
@@ -423,6 +427,7 @@ void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::Stri
         if (requestedApplyParameters)
         {
             parametersToApply = loaded.parameters;
+            wavesToApply = loaded.waves;
             parametersWaiting = true;
             if (loaded.spaceFile.isNotEmpty())
                 spaceFile = loaded.spaceFile;
@@ -479,6 +484,7 @@ int Processor::retiredPrograms() const
 void Processor::handleAsyncUpdate()
 {
     std::vector<std::pair<juce::String, float>> values;
+    std::array<ekaterina::Drawing, 2> drawn;
     bool apply = false;
     juce::String added;
     juce::StringArray missing;
@@ -486,6 +492,8 @@ void Processor::handleAsyncUpdate()
         const juce::ScopedLock lock (messageLock);
         values.swap (parametersToApply);
         apply = parametersWaiting;
+        if (apply)
+            drawn = std::exchange (wavesToApply, {});
         added = std::exchange (importedName, {});
         if (! values.empty())
             missing = std::exchange (missingParameters, {});
@@ -522,6 +530,9 @@ void Processor::handleAsyncUpdate()
                 p->setValueNotifyingHost (p->convertTo0to1 (value));
         }
     }
+    if (apply)
+        for (int i = 0; i < 2; ++i)
+            setWave (i, drawn[size_t (i)]);
     if (spaceArrived.exchange (false))
     {
         setKnob ("spaceType", float (mineSpace));
@@ -874,6 +885,8 @@ void Processor::getStateInformation (juce::MemoryBlock& destData)
     saved.setProperty ("blend", partnerName(), nullptr);
     saved.setProperty ("spaceFile", spaceName(), nullptr);
     saved.setProperty ("voice", voiceName(), nullptr);
+    for (int i = 0; i < 2; ++i)
+        saved.setProperty ("lfo" + juce::String (i + 1) + "Wave", drawingText (wave (i)), nullptr);
     saved.setProperty ("quality", qualityChoice.load(), nullptr);
     if (auto xml = saved.createXml())
         copyXmlToBinary (*xml, destData);
@@ -918,6 +931,14 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         needsLoading = isPlainPresetName (preset) && (preset != requestedName || ! missingParameters.isEmpty());
     }
     parameters.replaceState (restored);
+    for (int i = 0; i < 2; ++i)
+    {
+        ekaterina::Drawing drawing;
+        const auto text = restored.getProperty ("lfo" + juce::String (i + 1) + "Wave").toString();
+        if (text.isNotEmpty())
+            ekaterina::drawingFromVar (juce::JSON::parse (text), drawing);
+        storeWave (i, drawing);
+    }
     setQuality (Quality (juce::jlimit (0, 2, int (restored.getProperty ("quality", 0)))));
     {
         const juce::ScopedLock lock (messageLock);
@@ -1007,6 +1028,8 @@ void Processor::loadPartner (const juce::String& name)
                     value = v;
             targets[i]->store (safeValue (d, value));
         }
+        for (size_t i = 0; i < partner.waves.size(); ++i)
+            partner.waves[i].set (loaded.waves[i]);
         partnerSpaceFile = isPlainPresetName (loaded.spaceFile) ? loaded.spaceFile : juce::String();
         partnerOn = true;
     }
@@ -1274,6 +1297,8 @@ juce::File Processor::bounceChop (juce::String& error)
     const auto targets = ekaterina::parameterList (stage->parameters);
     for (size_t i = 0; i < targets.size(); ++i)
         targets[i]->store (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load()));
+    for (size_t i = 0; i < stage->waves.size(); ++i)
+        stage->waves[i].set (wave (int (i)));
     for (size_t i = 0; i < ekaterina::vocalCount; ++i)
         singer->set (i, vocalValues[i]->load());
     singer->set (ekaterina::Vocal::mode, 2.0f);
@@ -1343,6 +1368,35 @@ void Processor::setKnob (const juce::String& id, float value)
         if (next != p->getValue())
             p->setValueNotifyingHost (next);
     }
+}
+
+bool Processor::storeWave (int lfo, const ekaterina::Drawing& drawing)
+{
+    const juce::ScopedLock lock (messageLock);
+    auto& now = waves[size_t (lfo)];
+    if (now == drawing)
+        return false;
+    now = drawing;
+    engine.waves[size_t (lfo)].set (drawing);
+    return true;
+}
+
+void Processor::setWave (int lfo, const ekaterina::Drawing& drawing)
+{
+    if (storeWave (lfo, drawing))
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
+ekaterina::Drawing Processor::wave (int lfo) const
+{
+    const juce::ScopedLock lock (messageLock);
+    return waves[size_t (lfo)];
+}
+
+void Processor::finishWave()
+{
+    gestureEnded = true;
+    triggerAsyncUpdate();
 }
 
 float Processor::knob (const juce::String& id) const { return parameters.getRawParameterValue (id)->load(); }
@@ -1421,6 +1475,7 @@ Processor::Snapshot Processor::capture() const
     s.partner = partnerName();
     s.spaceFile = spaceName();
     s.voice = voiceName();
+    s.waves = { wave (0), wave (1) };
     for (size_t i = 0; i < s.values.size(); ++i)
         s.values[i] = rawValues[i]->load();
     for (size_t i = 0; i < s.vocal.size(); ++i)
@@ -1451,6 +1506,8 @@ void Processor::apply (const Snapshot& s)
         setKnob (ekaterina::parameterDescriptions[i].id, s.values[i]);
     for (size_t i = 0; i < s.vocal.size(); ++i)
         setKnob (ekaterina::vocalDescriptions[i].id, s.vocal[i]);
+    for (int i = 0; i < 2; ++i)
+        setWave (i, s.waves[size_t (i)]);
     {
         const juce::ScopedLock lock (messageLock);
         voiceRequest = s.voice;
@@ -1548,6 +1605,15 @@ juce::String Processor::saveSound (const juce::String& wantedName)
     object->setProperty ("parameters", juce::var (values.release()));
     object->setProperty ("blend", partnerName());
     object->setProperty ("spaceFile", spaceName());
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto drawing = wave (i);
+        const juce::Identifier key ("lfo" + juce::String (i + 1) + "Wave");
+        if (drawing.isEmpty())
+            object->removeProperty (key);
+        else
+            object->setProperty (key, ekaterina::drawingToVar (drawing));
+    }
     if (const auto samples = object->getProperty ("samples").toString(); samples.isNotEmpty() && ! isMine)
         object->setProperty ("samples", "../Samples/" + samples);
     if (! usersounds::folder().getChildFile (name + ".json").replaceWithText (juce::JSON::toString (json)))

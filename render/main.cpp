@@ -263,6 +263,8 @@ int main (int argc, char* argv[])
         ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
     for (const auto& [id, value] : o.settings)
         ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
+    for (size_t i = 0; i < engine.waves.size(); ++i)
+        engine.waves[i].set (loaded.waves[i]);
     std::unique_ptr<ekaterina::SpaceKernel> space;
     if (o.space != juce::File())
     {

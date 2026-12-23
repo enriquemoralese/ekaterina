@@ -162,7 +162,7 @@ void VoiceBrowser::paint (juce::Graphics& g)
             const auto area = juce::Rectangle<float> (0.0f, float (rows[i].top) - scroll, float (getWidth()), float (rows[i].height));
             if (rows[i].heading)
             {
-                g.setColour (accent);
+                g.setColour (theme::at (*this, area.getBottomLeft().translated (40.0f, 0.0f), accent));
                 g.setFont (look::font (13.0f, true));
                 g.drawText (rows[i].text, area.withTrimmedLeft (14.0f).withTrimmedBottom (5.0f), juce::Justification::bottomLeft);
                 continue;
@@ -170,7 +170,7 @@ void VoiceBrowser::paint (juce::Graphics& g)
             const bool chosen = rows[i].text == shown;
             if (chosen || int (i) == hovered)
             {
-                g.setColour (chosen ? accent.withAlpha (0.15f) : look::panel);
+                g.setFillType (chosen ? theme::ink (*this, area, accent, 0.15f + 0.08f * theme::strength()) : juce::FillType (look::panel));
                 g.fillRoundedRectangle (area.reduced (2.0f), 8.0f);
             }
             auto text = area.withTrimmedLeft (16.0f).withTrimmedRight (10.0f).reduced (0.0f, 5.0f);
@@ -187,13 +187,13 @@ void VoiceBrowser::paint (juce::Graphics& g)
     outline.addRoundedRectangle (drop, 10.0f);
     if (dropping)
     {
-        g.setColour (accent.withAlpha (0.18f));
+        g.setFillType (theme::ink (*this, drop, accent, 0.18f));
         g.fillPath (outline);
     }
     juce::Path dashed;
     const float dashes[] { 5.0f, 5.0f };
     juce::PathStrokeType (1.3f).createDashedStroke (dashed, outline, dashes, 2);
-    g.setColour (dropping ? accent : look::quiet.withAlpha (0.7f));
+    g.setFillType (dropping ? theme::ink (*this, drop, accent) : juce::FillType (look::quiet.withAlpha (0.7f)));
     g.fillPath (dashed);
     g.setColour (look::text);
     g.setFont (look::font (14.5f, true));
@@ -245,7 +245,7 @@ void Segments::paint (juce::Graphics& g)
         const auto cell = area.withX (float (i) * width).withWidth (width).reduced (3.0f);
         if (i == chosen)
         {
-            g.setColour (accent.withAlpha (0.32f));
+            g.setFillType (theme::ink (*this, cell, accent, 0.32f + 0.12f * theme::strength()));
             g.fillRoundedRectangle (cell, 0.5f * cell.getHeight());
         }
         g.setColour (i == chosen ? look::text : look::quiet);
@@ -427,15 +427,15 @@ void WavePanel::paint (juce::Graphics& g)
         const auto& tile = tiles[i];
         const bool on = tile.slice == chosen;
         const bool sounds = tile.slice == playing;
-        g.setColour (on ? accent.withAlpha (0.2f) : juce::Colour (int (i) == hovered ? 0xff2a2430 : 0xff1e1a22));
+        g.setFillType (on ? theme::ink (*this, tile.area, accent, 0.2f + 0.1f * theme::strength()) : juce::FillType (juce::Colour (int (i) == hovered ? 0xff2a2430 : 0xff1e1a22)));
         g.fillRoundedRectangle (tile.area, 7.0f);
-        g.setColour (sounds ? look::text : accent.withAlpha (on ? 1.0f : 0.62f));
+        g.setFillType (sounds ? juce::FillType (look::text) : theme::ink (*this, tile.area, accent, on ? 1.0f : 0.62f));
         g.fillPath (tile.wave);
         if (sounds && kit != nullptr)
         {
             const auto& s = kit->slices[size_t (tile.slice)];
             const float along = juce::jlimit (0.0f, 1.0f, (place - float (s.start)) / float (std::max (1, s.end - s.start)));
-            g.setColour (accent);
+            g.setColour (theme::at (*this, tile.area.getCentre(), accent));
             g.fillRect (tile.area.getX() + 4.0f + along * (tile.area.getWidth() - 8.0f), tile.area.getY() + 24.0f, 1.6f, tile.area.getHeight() - 48.0f);
         }
         g.setColour (on || sounds ? look::text : look::quiet);
@@ -448,7 +448,8 @@ void WavePanel::paint (juce::Graphics& g)
 void ModePanel::Roll::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (accent.withMultipliedBrightness (isMouseButtonDown() ? 0.85f : isMouseOver() ? 1.08f : 1.0f));
+    const float press = isMouseButtonDown() ? 0.85f : isMouseOver() ? 1.08f : 1.0f;
+    g.setFillType (theme::ink (*this, area, accent, 1.0f, [press] (juce::Colour c) { return c.withMultipliedBrightness (press); }));
     g.fillRoundedRectangle (area, 0.5f * area.getHeight());
     g.setColour (look::background);
     g.setFont (look::font (16.0f, true));
@@ -467,7 +468,7 @@ void ModePanel::Handle::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
     g.setColour (juce::Colour (isMouseOver() ? 0xff332c3a : 0xff231e28));
     g.fillRoundedRectangle (area, 0.5f * area.getHeight());
-    g.setColour (accent.withAlpha (0.8f));
+    g.setFillType (theme::ink (*this, area, accent, 0.8f));
     g.drawRoundedRectangle (area, 0.5f * area.getHeight(), 1.2f);
     g.setColour (look::text);
     g.setFont (look::font (14.0f));
@@ -617,7 +618,7 @@ void ModePanel::paint (juce::Graphics& g)
         const float up = (s.note - 0.5f * (low + high)) / span + 0.5f;
         const auto cell = juce::Rectangle<float> (area.getX() + float (s.start) * width, area.getY() + (1.0f - up) * (area.getHeight() - 12.0f), std::max (width * 0.6f, float (s.length) * width - 1.5f), 12.0f);
         const bool sounds = step >= float (s.start) && step < float (s.start) + s.length;
-        g.setColour (sounds ? look::text : accent.withAlpha (0.45f + 0.5f * s.level));
+        g.setColour (sounds ? look::text : theme::at (*this, cell.getCentre(), accent).withAlpha (0.45f + 0.5f * s.level));
         g.fillRoundedRectangle (cell, 3.0f);
     }
     if (step >= 0.0f)

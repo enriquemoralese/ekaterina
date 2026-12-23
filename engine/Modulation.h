@@ -101,6 +101,9 @@ inline float lfoValue (int shape, double cycles, uint32_t seed) noexcept
     }
 }
 
+/** An attack at the bottom of its range starts at full level. */
+inline constexpr float instantAttack = 0.00101f;
+
 class ModEnvelope
 {
 public:
@@ -121,7 +124,7 @@ public:
         switch (stage)
         {
             case Stage::attack:
-                level += float (seconds / std::max (0.0005, double (attack)));
+                level = attack <= instantAttack ? 1.0f : level + float (seconds / double (attack));
                 if (level >= 1.0f)
                 {
                     level = 1.0f;

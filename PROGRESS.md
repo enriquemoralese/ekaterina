@@ -1,5 +1,13 @@
 # Progress
 
+## Themes, drawn LFO and knob steps (23/12/2026), look approved by Enrique
+- New Settings button next to the name: Default, Rainbow, Neon, Psychedelic, Holo, with Brightness and Speed. Default is the original window.
+- Measured with the standalone window open and silent: 24 % of one core in Default, 27 % in Neon. Not measured inside FL Studio.
+- Env 1 and Env 2 reach a true 0 ms attack, drawn as a vertical line.
+- LFO 1 and LFO 2 share one large graph: points to drag, bends, a dot that follows the engine's own phase. What is drawn is what plays, and it is kept in projects, saved sounds, undo and A / B.
+- Every knob stops at useful values and shows them as ticks; Shift moves freely. Nothing changes until a knob is turned: the 30 presets render bit-identical.
+- Not tried inside FL Studio yet, and nobody has judged how a drawn LFO sounds.
+
 ## Knobs say what moves them (22/12/2026)
 - Source named above the knob's label, a message on drop, and one source can be removed from the right-click menu. Approved by Enrique. The blend test measured the slow choir too early and failed now and then, also before this change; it now listens for longer.
 

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Processor.h"
+#include "Steps.h"
+#include "Theme.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -10,6 +12,7 @@
 
 namespace look
 {
+inline constexpr int canvasHeight = 790;
 inline constexpr float backgroundRed = 12.0f;
 inline constexpr float backgroundGreen = 10.0f;
 inline constexpr float backgroundBlue = 13.0f;
@@ -41,6 +44,8 @@ public:
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void followModulation();
     void setDimmed (bool shouldDim);
+    /** Turns the other way round, with its value always under it: for speeds counted in beats. */
+    void countInBeats();
 
     bool isInterestedInDragSource (const SourceDetails&) override { return target > 0; }
     void itemDragEnter (const SourceDetails&) override;
@@ -52,22 +57,35 @@ public:
 private:
     struct Dial final : juce::Slider
     {
-        Dial() : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox) {}
+        explicit Dial (juce::RangedAudioParameter& p) : juce::Slider (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox), parameter (p), steps (Steps::of (p)) {}
         void paint (juce::Graphics&) override {}
-        void mouseDown (const juce::MouseEvent& e) override { e.mods.isPopupMenu() ? menu() : juce::Slider::mouseDown (e); }
-        void mouseDrag (const juce::MouseEvent& e) override
-        {
-            if (! e.mods.isPopupMenu())
-                juce::Slider::mouseDrag (e);
-        }
+        void mouseDown (const juce::MouseEvent&) override;
+        /** Stops at the steps. Shift moves freely between them. */
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
         void mouseUp (const juce::MouseEvent& e) override
         {
             if (! e.mods.isPopupMenu())
                 juce::Slider::mouseUp (e);
         }
+        void startedDragging() override { turning = true; }
+        void stoppedDragging() override { turning = false; }
+        void goTo (double step) { setValue (double (steps.values[size_t (juce::jlimit (0, int (steps.values.size()) - 1, juce::roundToInt (step)))]), juce::sendNotificationSync); }
+
+        juce::RangedAudioParameter& parameter;
+        Steps steps;
         std::function<void()> menu;
+        bool reversed = false;
+        juce::Point<float> last;
+        double place = 0.0;
+        double anchor = 0.0;
+        bool turning = false;
+        bool leftAnchor = false;
+        double free = 0.0;
+        double wheel = 0.0;
     };
 
+    float shownPlace (float value) const { return dial.reversed ? 1.0f - parameter.convertTo0to1 (value) : parameter.convertTo0to1 (value); }
     void showMenu();
     void setHot (bool on);
 
@@ -81,6 +99,7 @@ private:
     juce::String movers;
     juce::String offered;
 
+    bool alwaysValue = false;
     juce::RangedAudioParameter& parameter;
     juce::String name;
     Dial dial;
@@ -237,6 +256,7 @@ private:
     {
         Bar() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
         void paint (juce::Graphics&) override {}
+        double snapValue (double value, DragMode mode) override { return mode == notDragging || juce::ModifierKeys::currentModifiers.isShiftDown() ? value : std::round (value); }
     };
 
     juce::RangedAudioParameter& parameter;

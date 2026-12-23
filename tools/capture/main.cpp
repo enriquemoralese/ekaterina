@@ -56,6 +56,47 @@ bool captureSamples (Processor& p, Editor& e, const juce::File& folder)
     e.show (Editor::View::play);
     return saved;
 }
+
+void wear (Processor& p, Editor& e, theme::Name name)
+{
+    if (theme::isPlain() && name == theme::Name::original)
+        return;
+    theme::choose (name);
+    for (int i = 0; i < 14; ++i)
+    {
+        run (p, e, 1, {});
+        juce::Thread::sleep (45);
+    }
+}
+
+/** Every theme with the settings open, and two of the busiest pages in it. */
+bool captureThemes (Processor& p, Editor& e, const juce::File& folder)
+{
+    bool saved = true;
+    for (int i = 0; i < theme::count; ++i)
+    {
+        const juce::String title ("Theme " + juce::String (theme::names[size_t (i)]));
+        e.show (Editor::View::play);
+        e.showSettings (true);
+        run (p, e, 1, { 53, 60, 64, 67, 79 });
+        wear (p, e, theme::Name (i));
+        saved = save (e, folder.getChildFile (title + " play.png")) && saved;
+        const auto start = std::chrono::steady_clock::now();
+        for (int k = 0; k < 60; ++k)
+            e.tick (1.0f / 60.0f);
+        std::cout << title << ": " << std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count() / 60.0 << " ms per frame" << std::endl;
+        e.showSettings (false);
+        for (const auto& [view, name] : std::initializer_list<std::pair<Editor::View, const char*>> { { Editor::View::sound, " sound.png" }, { Editor::View::samples, " samples.png" }, { Editor::View::effects, " effects.png" }, { Editor::View::motion, " motion.png" } })
+        {
+            e.show (view);
+            run (p, e, 4, {});
+            saved = save (e, folder.getChildFile (title + name)) && saved;
+        }
+    }
+    e.show (Editor::View::play);
+    wear (p, e, theme::Name::original);
+    return saved;
+}
 }
 
 int main (int argc, char* argv[])
@@ -78,6 +119,7 @@ int main (int argc, char* argv[])
     processor.prepareToPlay (48000.0, 800);
     std::unique_ptr<juce::AudioProcessorEditor> made (processor.createEditor());
     auto& editor = dynamic_cast<Editor&> (*made);
+    wear (processor, editor, theme::Name::original);
     for (const auto& name : names)
     {
         processor.choosePreset (name);
@@ -115,6 +157,13 @@ int main (int argc, char* argv[])
                 run (processor, editor, 70, { 53, 60, 64 });
                 saved = save (editor, folder.getChildFile (name + title)) && saved;
             }
+            processor.setKnob ("lfo1Sync", 1.0f);
+            processor.setKnob ("lfo1Fade", 1.0f);
+            processor.setWave (0, { 0, { { 0.0f, -1.0f, 0.4f }, { 0.25f, 1.0f, -0.5f }, { 0.25f, -0.5f, 0.0f }, { 0.5f, 0.5f, 0.0f }, { 0.75f, 0.5f, 0.6f }, { 1.0f, -1.0f, 0.0f } } });
+            editor.show (Editor::View::motion);
+            run (processor, editor, 20, {});
+            saved = save (editor, folder.getChildFile (name + " drawn.png")) && saved;
+            processor.setWave (0, {});
             editor.search ("dark");
             editor.show (Editor::View::play);
             run (processor, editor, 20, {});
@@ -133,7 +182,7 @@ int main (int argc, char* argv[])
             return 1;
         std::cout << name << ": " << processor.loadStatus() << std::endl;
     }
-    if (! captureSamples (processor, editor, folder))
+    if (! captureSamples (processor, editor, folder) || ! captureThemes (processor, editor, folder))
         return 1;
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < 120; ++i)

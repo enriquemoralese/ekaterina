@@ -75,18 +75,76 @@ void styleMenus (juce::LookAndFeel& l)
 }
 
 Knob::Knob (Processor& p, const juce::String& id, const juce::String& label)
-    : owner (p), index (ekaterina::indexOf (std::string_view (id.toRawUTF8()))), parameter (find (p, id)), name (label), attachment (parameter, dial)
+    : owner (p), index (ekaterina::indexOf (std::string_view (id.toRawUTF8()))), parameter (find (p, id)), name (label), dial (parameter), attachment (parameter, dial)
 {
     for (size_t i = ekaterina::firstKnobTarget; i < ekaterina::modulationTargets.size(); ++i)
         if (id == ekaterina::modulationTargets[i].id)
             target = i;
     dial.menu = [this] { showMenu(); };
-    dial.setMouseDragSensitivity (180);
     dial.setDoubleClickReturnValue (true, parameter.convertFrom0to1 (parameter.getDefaultValue()));
     dial.setTitle (label);
     dial.onValueChange = [this] { repaint(); };
     dial.addMouseListener (this, false);
     addAndMakeVisible (dial);
+}
+
+void Knob::Dial::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+    {
+        menu();
+        return;
+    }
+    juce::Slider::mouseDown (e);
+    last = e.position;
+    place = anchor = Steps::placeOf (steps, parameter, float (getValue()));
+    leftAnchor = false;
+    free = double (parameter.convertTo0to1 (float (getValue())));
+}
+
+void Knob::Dial::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! turning)
+        return;
+    const double moved = double ((e.position.x - last.x) - (e.position.y - last.y)) * (reversed ? -1.0 : 1.0);
+    last = e.position;
+    if (juce::exactlyEqual (moved, 0.0))
+        return;
+    const auto count = double (steps.values.size());
+    if (e.mods.isShiftDown())
+    {
+        free = juce::jlimit (0.0, 1.0, free + moved / 900.0);
+        setValue (double (parameter.convertFrom0to1 (float (free))), juce::sendNotificationSync);
+        place = anchor = Steps::placeOf (steps, parameter, float (getValue()));
+        leftAnchor = false;
+        return;
+    }
+    place = juce::jlimit (0.0, count - 1.0, place + moved / juce::jlimit (7.5, 16.0, 170.0 / count));
+    leftAnchor = leftAnchor || std::abs (place - anchor) >= 0.5 || place <= 0.0 || place >= count - 1.0;
+    if (! leftAnchor)
+        return;
+    goTo (place);
+    free = double (parameter.convertTo0to1 (float (getValue())));
+}
+
+void Knob::Dial::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (w.isInertial || e.mods.isAnyMouseButtonDown())
+        return;
+    wheel += double (std::abs (w.deltaX) > std::abs (w.deltaY) ? -w.deltaX : w.deltaY) * (w.isReversed ? -1.0 : 1.0) * (reversed ? -1.0 : 1.0);
+    if (std::abs (wheel) < (w.isSmooth ? 0.08 : 0.03))
+        return;
+    const double from = Steps::placeOf (steps, parameter, float (getValue()));
+    const double to = wheel > 0.0 ? std::floor (from + 1.001) : std::ceil (from - 1.001);
+    wheel = 0.0;
+    const juce::Slider::ScopedDragNotification drag (*this);
+    goTo (to);
+}
+
+void Knob::countInBeats()
+{
+    dial.reversed = true;
+    alwaysValue = true;
 }
 
 void Knob::setAccent (juce::Colour c)
@@ -193,15 +251,36 @@ void Knob::paint (juce::Graphics& g)
         g.beginTransparencyLayer (0.38f);
     if (hot)
     {
-        g.setColour (accent.withAlpha (0.22f));
-        g.fillEllipse (juce::Rectangle<float> (size + 6.0f, size + 6.0f).withCentre (centre));
+        const auto ring = juce::Rectangle<float> (size + 6.0f, size + 6.0f).withCentre (centre);
+        g.setFillType (theme::ink (*this, ring, accent, 0.22f));
+        g.fillEllipse (ring);
     }
-    const float place = parameter.getValue();
+    const float value = parameter.convertFrom0to1 (parameter.getValue());
+    const float place = shownPlace (value);
     const float angle = dialStart + place * (dialEnd - dialStart);
     const juce::PathStrokeType stroke (2.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
 
     g.setGradientFill (juce::ColourGradient (juce::Colour (active ? 0xff2d2832 : 0xff262129), centre.x, centre.y - r, juce::Colour (0xff131015), centre.x, centre.y + r, false));
     g.fillEllipse (juce::Rectangle<float> (size - 13.0f, size - 13.0f).withCentre (centre));
+
+    juce::Path before;
+    juce::Path after;
+    juce::Path here;
+    for (const float m : dial.steps.marks)
+    {
+        const float at = shownPlace (m);
+        const float a = dialStart + at * (dialEnd - dialStart);
+        auto& ticks = std::abs (at - place) < 0.004f ? here : at < place ? before : after;
+        ticks.startNewSubPath (centre.getPointOnCircumference (r + 3.0f, a));
+        ticks.lineTo (centre.getPointOnCircumference (r + 5.0f, a));
+    }
+    const juce::PathStrokeType thin (1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    g.setColour (look::quiet.withAlpha (0.38f));
+    g.strokePath (after, thin);
+    g.setColour (look::quiet.withAlpha (0.75f));
+    g.strokePath (before, thin);
+    g.setColour (look::text);
+    g.strokePath (here, thin);
 
     juce::Path track;
     track.addCentredArc (centre.x, centre.y, r - 1.5f, r - 1.5f, 0.0f, dialStart, dialEnd, true);
@@ -215,9 +294,11 @@ void Knob::paint (juce::Graphics& g)
     {
         juce::Path arc;
         arc.addCentredArc (centre.x, centre.y, r - 1.5f, r - 1.5f, 0.0f, std::min (from, angle), std::max (from, angle), true);
-        g.setColour (accent.withAlpha (0.16f));
+        const auto disc = juce::Rectangle<float> (size, size).withCentre (centre);
+        theme::glow (g, *this, arc, disc, accent, 9.0f);
+        g.setFillType (theme::ink (*this, disc, accent, 0.16f));
         g.strokePath (arc, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour (accent);
+        g.setFillType (theme::ink (*this, disc, accent));
         g.strokePath (arc, stroke);
     }
     const auto tip = centre.getPointOnCircumference (r - 12.0f, angle);
@@ -227,8 +308,8 @@ void Knob::paint (juce::Graphics& g)
 
     if (routed)
     {
-        const float moved = ekaterina::moved (ekaterina::parameterDescriptions[index], parameter.convertFrom0to1 (place), live);
-        const float at = dialStart + parameter.convertTo0to1 (moved) * (dialEnd - dialStart);
+        const float moved = ekaterina::moved (ekaterina::parameterDescriptions[index], value, live);
+        const float at = dialStart + shownPlace (moved) * (dialEnd - dialStart);
         if (std::abs (at - angle) > 0.01f)
         {
             juce::Path reach;
@@ -242,12 +323,12 @@ void Knob::paint (juce::Graphics& g)
     if (const auto& by = hot ? offered : movers; by.isNotEmpty())
     {
         g.setFont (look::font (10.5f, true));
-        g.setColour (accent);
+        g.setColour (theme::at (*this, { centre.x, centre.y + r }, accent));
         g.drawFittedText (by, juce::Rectangle<float> (float (getWidth()), 13.0f).withCentre ({ centre.x, centre.y + r - 1.0f }).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     g.setFont (look::font (13.5f));
     g.setColour (active ? look::text : look::quiet);
-    g.drawText (active ? parameter.getCurrentValueAsText() : name, getLocalBounds().removeFromBottom (20), juce::Justification::centred);
+    g.drawText (active || alwaysValue ? parameter.getCurrentValueAsText() : name, getLocalBounds().removeFromBottom (20), juce::Justification::centred);
     if (dimmed && ! active)
         g.endTransparencyLayer();
 }
@@ -410,7 +491,7 @@ void EffectModule::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat();
     const bool on = isOn();
-    g.setColour (look::panel);
+    g.setFillType (theme::surface (*this, area, look::panel, accent));
     g.fillRoundedRectangle (area, 10.0f);
     g.setColour (on ? look::text : look::quiet);
     g.setFont (look::font (15.5f, true));
@@ -420,9 +501,10 @@ void EffectModule::paint (juce::Graphics& g)
         const auto dot = juce::Rectangle<float> (9.0f, 9.0f).withCentre ({ area.getRight() - 21.0f, 21.0f });
         if (on)
         {
-            g.setColour (accent.withAlpha (0.2f));
+            const auto colour = theme::at (*this, dot.getCentre(), accent);
+            g.setColour (colour.withAlpha (0.2f));
             g.fillEllipse (dot.expanded (4.0f));
-            g.setColour (accent);
+            g.setColour (colour);
             g.fillEllipse (dot);
         }
         else
@@ -437,10 +519,11 @@ void EffectModule::paint (juce::Graphics& g)
     g.reduceClipRegion (screen.expanded (3.0f).toNearestInt());
     if (on)
     {
-        g.setColour (accent.withAlpha (0.13f + 0.2f * std::min (1.0f, energy)));
+        theme::glow (g, *this, shape, screen, accent, 8.0f);
+        g.setFillType (theme::ink (*this, screen, accent, 0.13f + 0.2f * std::min (1.0f, energy)));
         g.strokePath (shape, juce::PathStrokeType (6.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-    g.setColour (on ? accent : look::line.brighter (0.25f));
+    g.setFillType (on ? theme::ink (*this, screen, accent) : juce::FillType (look::line.brighter (0.25f)));
     g.strokePath (shape, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 }
 
@@ -632,7 +715,7 @@ void Browser::paint (juce::Graphics& g)
         g.drawText (tabs[i], cell, juce::Justification::centred);
         if (on)
         {
-            g.setColour (look::accentFor (category));
+            g.setColour (theme::at (*this, { cell.getCentreX(), cell.getBottom() }, look::accentFor (category)));
             g.fillRoundedRectangle (cell.withTop (cell.getBottom() - 3.0f).withSizeKeepingCentre (26.0f, 2.5f), 1.2f);
         }
     }
@@ -647,7 +730,7 @@ void Browser::paint (juce::Graphics& g)
             const bool chosen = list[i]->name == shown;
             if (chosen || int (i) == hovered)
             {
-                g.setColour (chosen ? accent.withAlpha (0.15f) : look::panel);
+                g.setFillType (chosen ? theme::ink (*this, row, accent, 0.15f + 0.08f * theme::strength()) : juce::FillType (look::panel));
                 g.fillRoundedRectangle (row.reduced (2.0f), 8.0f);
             }
             g.setColour (chosen ? look::text : look::text.withAlpha (0.78f));
@@ -657,7 +740,7 @@ void Browser::paint (juce::Graphics& g)
             if (saved || int (i) == hovered)
             {
                 const auto heart = heartShape (juce::Rectangle<float> (13.0f, 12.0f).withCentre ({ row.getRight() - 20.0f, row.getCentreY() }));
-                g.setColour (saved ? look::accentFor (list[i]->category) : look::quiet);
+                g.setColour (saved ? theme::at (*this, heart.getBounds().getCentre(), look::accentFor (list[i]->category)) : look::quiet);
                 saved ? g.fillPath (heart) : g.strokePath (heart, juce::PathStrokeType (1.3f));
             }
         }
@@ -674,13 +757,13 @@ void Browser::paint (juce::Graphics& g)
     outline.addRoundedRectangle (drop.toFloat(), 10.0f);
     if (dropping)
     {
-        g.setColour (accent.withAlpha (0.18f));
+        g.setFillType (theme::ink (*this, drop.toFloat(), accent, 0.18f));
         g.fillPath (outline);
     }
     juce::Path dashed;
     const float dashes[] { 5.0f, 5.0f };
     juce::PathStrokeType (1.3f).createDashedStroke (dashed, outline, dashes, 2);
-    g.setColour (dropping ? accent : look::quiet.withAlpha (0.6f));
+    g.setFillType (dropping ? theme::ink (*this, drop.toFloat(), accent) : juce::FillType (look::quiet.withAlpha (0.6f)));
     g.fillPath (dashed);
     g.setColour (look::text);
     g.setFont (look::font (15.0f, true));
@@ -766,8 +849,9 @@ void Keyboard::drawWhiteNote (int note, juce::Graphics& g, juce::Rectangle<float
     const auto key = area.reduced (0.9f, 0.0f);
     juce::Path shape;
     shape.addRoundedRectangle (key.getX(), key.getY(), key.getWidth(), key.getHeight(), 4.0f, 4.0f, false, false, true, true);
-    const auto top = on ? accent.withMultipliedBrightness (0.55f) : juce::Colour (over ? 0xff3a343f : 0xff2b262f);
-    const auto bottom = on ? accent.brighter (0.35f) : juce::Colour (over ? 0xff504957 : 0xff403946);
+    const auto colour = on ? theme::at (*this, key.getCentre(), accent) : accent;
+    const auto top = on ? colour.withMultipliedBrightness (0.55f) : juce::Colour (over ? 0xff3a343f : 0xff2b262f);
+    const auto bottom = on ? colour.brighter (0.35f) : juce::Colour (over ? 0xff504957 : 0xff403946);
     g.setGradientFill (juce::ColourGradient (top, 0.0f, key.getY(), bottom, 0.0f, key.getBottom(), false));
     g.fillPath (shape);
     if (note % 12 == 0)
@@ -783,8 +867,9 @@ void Keyboard::drawBlackNote (int note, juce::Graphics& g, juce::Rectangle<float
     const bool on = down || lit[size_t (note)];
     juce::Path shape;
     shape.addRoundedRectangle (area.getX(), area.getY(), area.getWidth(), area.getHeight(), 3.0f, 3.0f, false, false, true, true);
-    g.setGradientFill (juce::ColourGradient (on ? accent.withMultipliedBrightness (0.4f) : juce::Colour (0xff09070a), 0.0f, area.getY(),
-                                             on ? accent : juce::Colour (over ? 0xff2a252e : 0xff171319), 0.0f, area.getBottom(), false));
+    const auto colour = on ? theme::at (*this, area.getCentre(), accent) : accent;
+    g.setGradientFill (juce::ColourGradient (on ? colour.withMultipliedBrightness (0.4f) : juce::Colour (0xff09070a), 0.0f, area.getY(),
+                                             on ? colour : juce::Colour (over ? 0xff2a252e : 0xff171319), 0.0f, area.getBottom(), false));
     g.fillPath (shape);
 }
 
@@ -817,7 +902,7 @@ void TextButton::paint (juce::Graphics& g)
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
     if (on)
     {
-        g.setColour (accent.withAlpha (0.17f));
+        g.setFillType (theme::ink (*this, area, accent, 0.17f + 0.16f * theme::strength()));
         g.fillRoundedRectangle (area, 0.5f * area.getHeight());
     }
     g.setColour (on || isMouseOver() ? look::text : look::quiet);
@@ -871,7 +956,7 @@ void LevelSlider::paint (juce::Graphics& g)
     const auto bar = area.withSizeKeepingCentre (area.getWidth(), 4.0f);
     g.setColour (look::line);
     g.fillRoundedRectangle (bar, 2.0f);
-    g.setColour (accent);
+    g.setFillType (theme::ink (*this, bar, accent));
     g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * level), 2.0f);
     g.setColour (look::text);
     g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ bar.getX() + 6.0f + parameter.getValue() * (bar.getWidth() - 12.0f), bar.getCentreY() }));
@@ -901,7 +986,7 @@ void ChoiceButton::paint (juce::Graphics& g)
     const auto arrow = area.removeFromRight (20.0f);
     juce::Path p;
     p.addTriangle (arrow.getX() + 3.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 11.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 7.0f, arrow.getCentreY() + 3.0f);
-    g.setColour (accent);
+    g.setColour (theme::at (*this, p.getBounds().getCentre(), accent));
     g.fillPath (p);
     g.setColour (look::text);
     g.setFont (look::font (13.5f));
@@ -948,11 +1033,11 @@ void SwitchButton::mouseDown (const juce::MouseEvent&)
 void SwitchButton::paint (juce::Graphics& g)
 {
     const auto area = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (on ? accent.withAlpha (0.24f) : juce::Colour (isMouseOver() ? 0xff2f2935 : 0xff231e28));
+    g.setFillType (on ? theme::ink (*this, area, accent, 0.24f + 0.1f * theme::strength()) : juce::FillType (juce::Colour (isMouseOver() ? 0xff2f2935 : 0xff231e28)));
     g.fillRoundedRectangle (area, 6.0f);
     if (on)
     {
-        g.setColour (accent.withAlpha (0.7f));
+        g.setFillType (theme::ink (*this, area, accent, 0.7f));
         g.drawRoundedRectangle (area, 6.0f, 1.2f);
     }
     g.setColour (on ? look::text : look::quiet);
@@ -989,7 +1074,7 @@ void SourceChip::paint (juce::Graphics& g)
     const float from = level < 0.0f ? 0.5f + 0.5f * level : source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 ? 0.5f : 0.0f;
     const bool swings = source == ekaterina::Source::lfo1 || source == ekaterina::Source::lfo2 || source == ekaterina::Source::note || source == ekaterina::Source::random;
     const float width = swings ? 0.5f * std::abs (level) : std::abs (level);
-    g.setColour (accent.withAlpha (used ? 1.0f : 0.45f));
+    g.setFillType (theme::ink (*this, bar, accent, used ? 1.0f : 0.45f));
     g.fillRect (juce::Rectangle<float> (bar.getX() + (swings && level >= 0.0f ? 0.5f : from) * bar.getWidth(), bar.getY(), width * bar.getWidth(), bar.getHeight()));
     g.setColour (used || isMouseOver() ? look::text : look::quiet);
     g.setFont (look::font (12.5f, used));
@@ -1042,8 +1127,8 @@ void Strip::paint (juce::Graphics& g)
     const float place = springs ? 0.5f + 0.5f * value : value;
     const float y = slot.getBottom() - 6.0f - place * (slot.getHeight() - 12.0f);
     const float base = springs ? slot.getCentreY() : slot.getBottom() - 6.0f;
-    g.setColour (accent.withAlpha (0.35f));
+    g.setFillType (theme::ink (*this, slot, accent, 0.35f));
     g.fillRect (juce::Rectangle<float>::leftTopRightBottom (slot.getX() + 5.0f, std::min (y, base), slot.getRight() - 5.0f, std::max (y, base)));
-    g.setColour (accent);
+    g.setColour (theme::at (*this, { slot.getCentreX(), y }, accent));
     g.fillRoundedRectangle (slot.getX() + 3.0f, y - 2.0f, slot.getWidth() - 6.0f, 4.0f, 2.0f);
 }

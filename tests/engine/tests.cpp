@@ -1216,6 +1216,70 @@ void testEveryRouteIsSafe()
     check (watchedAllocations.load() == 0, "modulation does not allocate on the audio thread");
 }
 
+void testDrawnWave()
+{
+    for (int shape = 0; shape < Drawing::shapes; ++shape)
+    {
+        const auto drawing = Drawing::of (shape);
+        float worst = 0.0f;
+        for (int i = 0; i < 1000; ++i)
+            worst = std::max (worst, std::abs (drawing.valueAt (float (i) / 1000.0f) - lfoValue (shape, double (i) / 1000.0, 1u)));
+        check (drawing.isValid() && worst < 0.02f, "shape " + std::to_string (shape) + " starts a drawing that matches it (" + std::to_string (worst) + ")");
+    }
+    const Drawing cut { 0, { { 0.0f, 1.0f, 0.0f }, { 0.5f, 1.0f, 0.0f }, { 0.5f, -1.0f, 0.0f }, { 1.0f, -1.0f, 0.0f } } };
+    const float nan = std::nanf ("");
+    check (cut.isValid() && ! Drawing { 0, { { 0.0f, 0.0f, 0.0f } } }.isValid() && ! Drawing { 4, cut.points }.isValid() && ! Drawing { 0, { { 0.0f, nan, 0.0f }, { 1.0f, 0.0f, 0.0f } } }.isValid()
+               && ! Drawing { 0, { { 0.0f, 0.0f, 0.0f }, { 0.7f, 0.0f, 0.0f }, { 0.3f, 0.0f, 0.0f }, { 1.0f, 0.0f, 0.0f } } }.isValid() && ! Drawing { 0, { { 0.0f, 0.0f, 0.0f }, { 1.0f, 1.5f, 0.0f } } }.isValid(),
+           "damaged drawings are refused");
+    DrawnWave wave;
+    check (! wave.replaces (0), "without a drawing the fixed shape plays");
+    wave.set (cut);
+    check (wave.replaces (0) && ! wave.replaces (1), "a drawing belongs to the shape it was made from");
+    float last = wave.read (0.0, 0.005);
+    float jump = 0.0f;
+    for (int i = 1; i < 3000; ++i)
+    {
+        const float now = wave.read (double (i) * 32.0 / 48000.0, 0.005);
+        jump = std::max (jump, std::abs (now - last));
+        last = now;
+    }
+    check (wave.read (0.0, 0.005) == 1.0f && jump < 0.6f && wave.read (0.45, 0.005) == 1.0f && wave.read (0.55, 0.005) == -1.0f, "a vertical line is crossed in several steps (" + std::to_string (jump) + ")");
+    wave.set ({});
+    check (! wave.replaces (0), "clearing it brings the shape back");
+
+    const auto level = [] (const Drawing& drawing, int shape)
+    {
+        auto patch = purePatch();
+        patch.pad.gainDb = -6.0f;
+        patch.pad.attack = 0.01f;
+        Rig rig (patch);
+        rig.engine.waves[0].set (drawing);
+        setExtra (rig.engine.parameters, Extra::lfo1Shape, float (shape));
+        setExtra (rig.engine.parameters, Extra::lfo1Rate, 5.0f);
+        setRoute (rig.engine.parameters, 3, Source::lfo1, targetLevel, 0.5f);
+        const auto sound = play (rig.engine, 48000, { { 0, 0x90, 45, 100 } }).left;
+        return rms (sound, 19200, 48000);
+    };
+    const Drawing high { 0, { { 0.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 0.0f } } };
+    const Drawing low { 0, { { 0.0f, -1.0f, 0.0f }, { 1.0f, -1.0f, 0.0f } } };
+    const float ratio = level (high, 0) / level (low, 0);
+    check (ratio > 2.7f && ratio < 3.3f, "the drawn wave is what moves the sound (" + std::to_string (ratio) + ")");
+    check (level (high, 1) == level ({}, 1), "another shape plays as it always did");
+}
+
+void testInstantAttack()
+{
+    ModEnvelope instant;
+    instant.start();
+    check (instant.advance (1.0 / 48000.0, 0.001f, 1.0f, 1.0f, 0.1f) == 1.0f, "an attack at the bottom of its range is full from the first sample");
+    ModEnvelope slow;
+    slow.start();
+    float level = 0.0f;
+    for (int i = 0; i < 48; ++i)
+        level = slow.advance (1.0 / 48000.0, 0.002f, 1.0f, 1.0f, 0.1f);
+    check (std::abs (level - 0.5f) < 0.001f, "a 2 ms attack is halfway after 1 ms");
+}
+
 void testModulationIsAudibleAndSmooth()
 {
     const auto run = [] (size_t target, float amount, int filter)
@@ -1994,6 +2058,8 @@ int main()
     testMpeBendsOneNote();
     testWheelAddsVibrato();
     testEveryRouteIsSafe();
+    testDrawnWave();
+    testInstantAttack();
     testModulationIsAudibleAndSmooth();
     testHumanVariesRepeatedNotes();
     testLayersAndStudio();

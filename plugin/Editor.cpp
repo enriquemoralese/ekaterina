@@ -11,6 +11,7 @@ constexpr int keyboardHeight = 108;
 constexpr int stageLeft = margin + browserWidth + 24;
 constexpr int chipsHeight = 34;
 constexpr int stripWidth = 38;
+constexpr double colourInterval = 50.0;
 constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - chipsHeight - 26;
 }
 
@@ -26,6 +27,8 @@ Editor::Editor (Processor& p)
       sideButton ("A / B", [this] { owner.swapSides(); }),
       saveButton ("Save", [this] { saveBox.open(); }),
       qualityButton ("HQ", [this] { showQualityMenu(); }),
+      settingsButton ("Settings", [this] { showSettings (! settingsShown()); }),
+      settings ([this] { showSettings (false); }),
       soundPage (p),
       motionPage (p),
       samplesPage (p),
@@ -38,6 +41,8 @@ Editor::Editor (Processor& p)
       volume (p),
       keyboard (p)
 {
+    theme::load();
+    canvas.setComponentID (theme::canvasId);
     styleMenus (menuLook);
     setLookAndFeel (&menuLook);
     const juce::StringArray names { "Play", "Sound", "Motion", "Effects", "Samples" };
@@ -49,7 +54,7 @@ Editor::Editor (Processor& p)
         keyboard.playFromComputerKeys();
     canvas.setBounds (0, 0, baseWidth, baseHeight);
     for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(), tabs[4].get(),
-                                                                  &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &volume, &keyboard, &bendStrip, &wheelStrip })
+                                                                  &undoButton, &redoButton, &sideButton, &saveButton, &qualityButton, &settingsButton, &volume, &keyboard, &bendStrip, &wheelStrip })
         canvas.addAndMakeVisible (c);
     using ekaterina::Source;
     for (const auto source : { Source::lfo1, Source::lfo2, Source::env1, Source::env2, Source::velocity, Source::wheel, Source::pressure, Source::slide, Source::note, Source::random,
@@ -62,6 +67,7 @@ Editor::Editor (Processor& p)
     canvas.addChildComponent (motionPage);
     canvas.addChildComponent (samplesPage);
     canvas.addChildComponent (voiceBrowser);
+    canvas.addChildComponent (settings);
     canvas.addChildComponent (saveBox);
     canvas.addChildComponent (rootDown);
     canvas.addChildComponent (rootUp);
@@ -108,6 +114,8 @@ Editor::Editor (Processor& p)
         button->setBounds (x, 14, width, 32);
         x += width + 2;
     }
+    settingsButton.setBounds (margin + browserWidth - 78, 14, 78, 32);
+    settings.setBounds (margin, headerHeight, browserWidth, stageHeight);
     volume.setBounds (x + 14, 16, baseWidth - margin - x - 14, 28);
     soundPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     motionPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
@@ -171,11 +179,43 @@ void Editor::show (View v)
     soundPage.setVisible (view == View::sound);
     motionPage.setVisible (view == View::motion);
     samplesPage.setVisible (view == View::samples);
-    voiceBrowser.setVisible (view == View::samples);
-    browser.setVisible (view != View::samples);
+    placeColumn();
     if (view == View::samples)
         owner.openVoices();
     tick (0.0f);
+}
+
+void Editor::placeColumn()
+{
+    voiceBrowser.setVisible (view == View::samples && ! settings.isVisible());
+    browser.setVisible (view != View::samples && ! settings.isVisible());
+}
+
+void Editor::showSettings (bool open)
+{
+    if (settings.isVisible() == open)
+        return;
+    settings.refresh();
+    settings.setVisible (open);
+    placeColumn();
+}
+
+void Editor::followTheme()
+{
+    theme::advance();
+    if (settings.isVisible())
+        settings.refresh();
+    settings.setAccent (accent);
+    settingsButton.setOn (settings.isVisible(), accent);
+    const bool moving = theme::isMoving();
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const bool changed = moving || coloursMoved || std::abs (theme::strength() - shownLight) > 1.0e-4f;
+    if (! changed || (moving && now - lastColours < colourInterval))
+        return;
+    lastColours = now;
+    coloursMoved = moving;
+    shownLight = theme::strength();
+    canvas.repaint();
 }
 
 void Editor::showQualityMenu()
@@ -199,6 +239,7 @@ bool Editor::dropsSpace (int x, int y) const
 
 void Editor::fileDragMove (const juce::StringArray&, int x, int y)
 {
+    showSettings (false);
     if (view == View::samples)
     {
         voiceBrowser.setDropping (true);
@@ -246,6 +287,7 @@ void Editor::tick (float seconds)
     accent = accent.interpolatedWith (target, std::min (1.0f, 5.0f * seconds));
     if (std::abs (accent.getRed() - target.getRed()) + std::abs (accent.getGreen() - target.getGreen()) + std::abs (accent.getBlue() - target.getBlue()) < 14)
         accent = target;
+    followTheme();
 
     const float peak = owner.outputPeak();
     const float level = peak > 1.0e-5f ? juce::jlimit (0.0f, 1.0f, 1.0f + juce::Decibels::gainToDecibels (peak) / 48.0f) : 0.0f;
@@ -355,7 +397,8 @@ void Editor::paint (juce::Graphics& g) { g.fillAll (look::background); }
 
 void Editor::paintCanvas (juce::Graphics& g)
 {
-    g.fillAll (look::background);
+    g.setFillType (theme::surface (canvas, canvas.getLocalBounds().toFloat(), look::background, accent));
+    g.fillRect (canvas.getLocalBounds());
     g.setColour (look::text);
     g.setFont (look::title (23.0f));
     g.drawText ("Ekaterina", margin + 12, 12, browserWidth, 34, juce::Justification::centredLeft);

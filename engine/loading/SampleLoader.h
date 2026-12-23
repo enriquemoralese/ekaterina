@@ -28,6 +28,7 @@ struct PresetData
     juce::String samplesPath;
     juce::String partner;
     juce::String spaceFile;
+    std::array<Drawing, 2> waves;
     float baseAttack = -1.0f;
     float baseRelease = -1.0f;
     Patch patch;
@@ -55,9 +56,15 @@ struct LoadedProgram
     int studioSource = noStudio;
     juce::String partner;
     juce::String spaceFile;
+    std::array<Drawing, 2> waves;
     std::vector<std::pair<juce::String, float>> parameters;
     juce::String error;
 };
+
+/** A drawn wave as saved in presets and projects. An empty drawing is written as nothing. */
+juce::var drawingToVar (const Drawing&);
+/** Reads one. False when it is damaged; nothing at all is an empty drawing. */
+bool drawingFromVar (const juce::var&, Drawing&);
 
 LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format,
                           const std::function<bool()>& shouldCancel = {}, const juce::File& studioFolder = {}, int studioSource = noStudio);
