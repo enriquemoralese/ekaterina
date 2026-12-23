@@ -130,7 +130,7 @@ Imported importSpace (const juce::File& source)
         return { {}, "That file is not audio Ekaterina can read" };
     const double rate = reader->sampleRate;
     if (rate < 8000.0 || reader->lengthInSamples < juce::int64 (0.05 * rate))
-        return { {}, "That recording is too short to be a space" };
+        return { {}, "That recording is too short to be a reverb" };
     const int length = int (std::min<juce::int64> (reader->lengthInSamples, juce::int64 (20.0 * rate)));
     juce::AudioBuffer<float> raw (2, length);
     if (! reader->read (&raw, 0, length, 0, true, true))
@@ -158,7 +158,7 @@ Imported importSpace (const juce::File& source)
         return { {}, "Could not write to the Ekaterina folder" };
     auto base = juce::File::createLegalFileName (source.getFileNameWithoutExtension()).trim().trimCharactersAtStart (" .~").substring (0, 28).trim();
     if (base.isEmpty())
-        base = "Space";
+        base = "Reverb";
     auto name = base;
     for (int n = 2; spacesFolder().getChildFile (name + ".wav").exists(); ++n)
         name = base + " " + juce::String (n);
@@ -166,7 +166,7 @@ Imported importSpace (const juce::File& source)
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (spacesFolder().getChildFile (name + ".wav"));
     auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate).withNumChannels (2).withBitsPerSample (24));
     if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (trimmed, 0, count))
-        return { {}, "Could not save the space" };
+        return { {}, "Could not save the reverb" };
     return { name, {} };
 }
 

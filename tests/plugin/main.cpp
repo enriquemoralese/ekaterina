@@ -1765,6 +1765,8 @@ void testProjectsCarryTheirSound()
 void testLfoOpensCalm()
 {
     Processor p;
+    const auto shownName = [&p] (const char* id) { auto* parameter = p.state().getParameter (id); return parameter != nullptr ? parameter->getName (64) : juce::String(); };
+    check (shownName ("space") == "Reverb" && shownName ("spaceLength") == "Reverb Length" && shownName ("spaceType") == "Reverb Type", "the host sees Reverb under the same IDs");
     p.prepareToPlay (48000.0, 256);
     waitFor (p, "Soft Piano", 20000);
     const auto wheelSource = [&p] { return juce::roundToInt (p.knob ("mod1Source")); };

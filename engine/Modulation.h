@@ -52,7 +52,7 @@ inline constexpr std::array<Target, 31> modulationTargets { {
     { "", "Off" }, { "", "Pitch" }, { "", "Level" }, { "", "Pan" }, { "", "FM Depth" },
     { "tone", "Tone" }, { "air", "Air" }, { "drive", "Drive" }, { "driveTone", "Drive Tone" }, { "lofi", "Lo-Fi" }, { "lofiGrit", "Grit" },
     { "tape", "Wobble" }, { "tapeAge", "Tape Age" }, { "chorus", "Chorus" }, { "chorusRate", "Chorus Rate" }, { "echo", "Echo" }, { "echoRepeats", "Repeats" },
-    { "space", "Space" }, { "spaceLength", "Space Length" }, { "pump", "Pump" }, { "width", "Width" },
+    { "space", "Reverb" }, { "spaceLength", "Reverb Length" }, { "pump", "Pump" }, { "width", "Width" },
     { "filterCutoff", "Filter" }, { "filterReso", "Resonance" },
     { "layerSample", "Recording" }, { "layerHalo", "Halo" }, { "layerGlass", "Glass" }, { "layerAir", "Breath" }, { "layerPad", "Pad" }, { "layerShimmer", "Shimmer" }, { "layerFm", "FM" },
     { "studio", "Studio" },

@@ -659,5 +659,5 @@ void SamplesPage::paint (juce::Graphics& g)
 {
     g.setColour (look::quiet);
     g.setFont (look::font (13.5f));
-    g.drawText ("What the keys play. Echo, Space, Pump and the rest of the effects work on the voice too.", 306, 0, getWidth() - 306, 36, juce::Justification::centredLeft);
+    g.drawText ("What the keys play. Echo, Reverb, Pump and the rest of the effects work on the voice too.", 306, 0, getWidth() - 306, 36, juce::Justification::centredLeft);
 }

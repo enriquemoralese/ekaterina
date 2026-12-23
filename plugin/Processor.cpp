@@ -286,7 +286,7 @@ private:
         const auto result = usersounds::importSpace (file);
         {
             const juce::ScopedLock lock (owner.messageLock);
-            owner.noticeText = result.error.isEmpty() ? "Space loaded: " + result.name : result.error;
+            owner.noticeText = result.error.isEmpty() ? "Reverb loaded: " + result.name : result.error;
             owner.noticeTime = juce::Time::getMillisecondCounter();
             if (result.error.isNotEmpty())
                 return;

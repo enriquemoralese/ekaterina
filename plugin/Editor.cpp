@@ -82,7 +82,7 @@ Editor::Editor (Processor& p)
     plate.setInterceptsMouseClicks (false, false);
 
     const std::vector<std::pair<juce::String, juce::String>> main { { "tone", "Tone" }, { "air", "Air" }, { "drive", "Drive" }, { "tape", "Wobble" }, { "echo", "Echo" },
-                                                                   { "space", "Space" }, { "attack", "Attack" }, { "release", "Release" }, { "dynamics", "Touch" } };
+                                                                   { "space", "Reverb" }, { "attack", "Attack" }, { "release", "Release" }, { "dynamics", "Touch" } };
     for (const auto& [id, label] : main)
     {
         knobs.push_back (std::make_unique<Knob> (p, id, label));
@@ -99,7 +99,7 @@ Editor::Editor (Processor& p)
     add (Kind::tape, "Tape", { { "tape", "Wobble" }, { "tapeAge", "Age" } });
     add (Kind::chorus, "Chorus", { { "chorus", "Mix" }, { "chorusRate", "Rate" } });
     add (Kind::echo, "Echo", { { "echo", "Mix" }, { "echoTime", "Time" }, { "echoRepeats", "Repeats" } });
-    add (Kind::space, "Space", { { "space", "Mix" }, { "spaceLength", "Length" } });
+    add (Kind::space, "Reverb", { { "space", "Mix" }, { "spaceLength", "Length" } });
     add (Kind::pump, "Pump", { { "pump", "Depth" }, { "pumpRate", "Rate" } });
     add (Kind::image, "Stereo", { { "air", "Air" }, { "width", "Width" }, { "bendRange", "Bend" } });
 
@@ -262,7 +262,7 @@ void Editor::fileDragMove (const juce::StringArray&, int x, int y)
     const bool space = dropsSpace (x, y);
     browser.setDropping (! space);
     if (space != spaceHot)
-        owner.showNotice (space ? "Let go to use it as a space" : juce::String());
+        owner.showNotice (space ? "Let go to use it as a reverb" : juce::String());
     spaceHot = space;
 }
 
