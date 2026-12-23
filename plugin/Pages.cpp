@@ -238,10 +238,8 @@ class EnvelopePanel final : public Panel
 public:
     EnvelopePanel (Processor& p, int number) : Panel (p, "Env " + juce::String (number)), prefix ("env" + juce::String (number)), source (number == 1 ? ekaterina::Source::env1 : ekaterina::Source::env2)
     {
-        addKnob (prefix + "Attack", "A");
-        addKnob (prefix + "Decay", "D");
-        addKnob (prefix + "Sustain", "S");
-        addKnob (prefix + "Release", "R");
+        for (const auto* name : { "Attack", "Decay", "Sustain", "Release" })
+            addKnob (prefix + name, name).useSmallName();
     }
     void resized() override { placeKnobs (getLocalBounds().reduced (8, 0).withTrimmedBottom (8).removeFromBottom (76), 66); }
     void advance (float seconds) override
@@ -290,7 +288,7 @@ public:
     explicit MacroPanel (Processor& p) : Panel (p, "Macros")
     {
         for (int i = 1; i <= 4; ++i)
-            addKnob ("macro" + juce::String (i), juce::String (i));
+            addKnob ("macro" + juce::String (i), "Macro " + juce::String (i)).useSmallName();
     }
     void resized() override { placeKnobs (getLocalBounds().reduced (8, 0).withTrimmedBottom (8).removeFromBottom (76), 66); }
     void paint (juce::Graphics& g) override

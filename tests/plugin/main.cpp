@@ -1456,6 +1456,20 @@ void testKnobSteps()
     p.removeListener (&gestures);
     check (gestures.wrong == 0 && gestures.open == 0 && gestures.outside == 0, "every turn begins and ends once for the host, with nothing outside");
     editor.show (Editor::View::motion);
+    {
+        std::vector<Knob*> shownKnobs;
+        collect (editor, shownKnobs);
+        juce::StringArray names;
+        for (auto* knob : shownKnobs)
+            if (knob->isShowing() || knob->getParentComponent()->isVisible())
+                names.add (knob->getChildComponent (0)->getTitle());
+        bool whole = true;
+        for (const auto* name : { "Attack", "Decay", "Sustain", "Release", "Macro 1", "Macro 2", "Macro 3", "Macro 4" })
+            whole = whole && names.contains (name);
+        for (const auto& name : names)
+            whole = whole && name.length() > 1;
+        check (whole, "every knob says its whole name: " + names.joinIntoString (", "));
+    }
     p.setKnob ("lfo1Sync", 1.0f);
     auto* beats = [&]() -> juce::Component*
     {

@@ -72,6 +72,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Exports: when the host renders offline, `processBlock` first waits for the loader (`waitForSound`, 30 s at most). In real time it never waits.
 - Drawing costs (23/12/2026): macOS joins every changed area into one rectangle, so two small things moving far apart repaint what is between them. The eclipse is shaded by rows (`shadeRow`, vectorised), only on the Play page, and about 10 times a second in silence. JUCE's separate-areas renderer (`JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS`) was tried and cost more: 40 % of a core against 25 %. Compare versions by instructions and energy, never by CPU percentage, which moves with the clock speed.
 - The convolver takes its 10 MB when the first space arrives, not before.
+- Knobs show whole words, never single letters (Enrique, 23/12/2026).
 - The window says Reverb (Enrique, 23/12/2026) for what the code, the parameter IDs and the files call `space`.
 - User sounds live in `~/Library/Application Support/Ekaterina/User` and the installer never touches them.
 - C++20, CMake + Ninja, JUCE **8.0.18-security** pinned by tag in `external/JUCE` (out of git) and checked by CMake. Universal `arm64;x86_64`, ad hoc signing, macOS 11+.

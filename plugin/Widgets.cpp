@@ -237,6 +237,12 @@ void Knob::showMenu()
     });
 }
 
+void Knob::useSmallName()
+{
+    nameSize = 12.0f;
+    repaint();
+}
+
 void Knob::resized() { dial.setBounds (getLocalBounds().withTrimmedBottom (20)); }
 
 void Knob::paint (juce::Graphics& g)
@@ -326,7 +332,7 @@ void Knob::paint (juce::Graphics& g)
         g.setColour (theme::at (*this, { centre.x, centre.y + r }, accent));
         g.drawFittedText (by, juce::Rectangle<float> (float (getWidth()), 13.0f).withCentre ({ centre.x, centre.y + r - 1.0f }).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
-    g.setFont (look::font (13.5f));
+    g.setFont (look::font (nameSize));
     g.setColour (active ? look::text : look::quiet);
     g.drawText (active || alwaysValue ? parameter.getCurrentValueAsText() : name, getLocalBounds().removeFromBottom (20), juce::Justification::centred);
     if (dimmed && ! active)

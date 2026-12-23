@@ -44,6 +44,8 @@ public:
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void followModulation();
     void setDimmed (bool shouldDim);
+    /** For names that need the room, in narrow panels. */
+    void useSmallName();
     /** Turns the other way round, with its value always under it: for speeds counted in beats. */
     void countInBeats();
 
@@ -100,6 +102,7 @@ private:
     juce::String offered;
 
     bool alwaysValue = false;
+    float nameSize = 13.5f;
     juce::RangedAudioParameter& parameter;
     juce::String name;
     Dial dial;
