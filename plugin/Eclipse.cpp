@@ -2,17 +2,30 @@
 
 #include "Widgets.h"
 
+#include <bit>
 #include <cmath>
 
 namespace
 {
 constexpr float turn = juce::MathConstants<float>::twoPi;
+
+/** exp (-x) for x from 0 to 9, with no branches or tables so a whole row is worked out several points at a time. */
+inline float fall (float x) noexcept
+{
+    const float power = 127.0f - 1.44269504f * std::min (x, 9.0f);
+    const auto whole = int32_t (power);
+    const float part = power - float (whole);
+    return std::bit_cast<float> (whole << 23) * (1.0f + part * (0.69314718f + part * (0.24022651f + part * (0.05550411f + part * (0.00961813f + part * 0.00133336f)))));
+}
 }
 
 Eclipse::Eclipse()
 {
-    for (int i = 0; i <= falloff; ++i)
-        decay[size_t (i)] = i == falloff ? 0.0f : std::exp (-float (i) * 9.0f / float (falloff));
+    for (auto& g : grain)
+    {
+        random = random * 1664525u + 1013904223u;
+        g = float (random >> 24) / 255.0f;
+    }
     setInterceptsMouseClicks (false, true);
 }
 
@@ -27,6 +40,13 @@ void Eclipse::strike (int note, float velocity)
     glow[size_t (note & 127)] = std::max (glow[size_t (note & 127)], 0.45f + 0.85f * velocity);
     ripples[nextRipple] = { 0.0f, 0.25f + 0.55f * velocity };
     nextRipple = (nextRipple + 1) % ripples.size();
+}
+
+void Eclipse::catchUp()
+{
+    for (size_t n = 0; n < glow.size(); ++n)
+        glow[n] = 0.62f * held[n];
+    ripples.fill ({});
 }
 
 void Eclipse::advance (float seconds, float level, float pump, juce::Colour accent)
@@ -81,10 +101,11 @@ void Eclipse::resized()
 {
     const int w = std::max (8, int (float (getWidth()) * scale));
     const int h = std::max (8, int (float (getHeight()) * scale));
-    image = juce::Image (juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+    image = juce::Image (juce::Image::ARGB, w, h, true, juce::SoftwareImageType());
     radius.resize (size_t (w * h));
     direction.resize (size_t (w * h));
     fade.resize (size_t (w * h));
+    row.resize (size_t (w));
     const float cx = 0.5f * float (w);
     const float cy = 0.5f * float (h);
     for (int y = 0; y < h; ++y)
@@ -93,7 +114,8 @@ void Eclipse::resized()
             const float dx = float (x) + 0.5f - cx;
             const float dy = float (y) + 0.5f - cy;
             const auto i = size_t (y * w + x);
-            radius[i] = std::sqrt (dx * dx + dy * dy) / (discRadius * scale) - 1.0f;
+            const float away = std::sqrt (dx * dx + dy * dy) / (discRadius * scale) - 1.0f;
+            radius[i] = away < 0.0f && away > -0.05f ? 0.0f : away;
             float a = std::atan2 (dy, dx);
             if (a < 0.0f)
                 a += turn;
@@ -109,96 +131,123 @@ void Eclipse::shade()
 {
     if (image.isNull())
         return;
-    const auto fall = [this] (float x) { return x >= 9.0f ? 0.0f : decay[size_t (std::max (0.0f, x) * (float (falloff) / 9.0f))]; };
     const bool plain = theme::isPlain();
-    float red = colour.getFloatRed();
-    float green = colour.getFloatGreen();
-    float blue = colour.getFloatBlue();
-    float baseRed = look::backgroundRed;
-    float baseGreen = look::backgroundGreen;
-    float baseBlue = look::backgroundBlue;
     const float gain = 0.35f + 0.65f * duck;
     juce::Image::BitmapData pixels (image, juce::Image::BitmapData::writeOnly);
     const int w = image.getWidth();
     constexpr int cell = 8;
     const auto columns = size_t (w / cell + 2);
-    std::vector<std::array<float, 3>> above;
-    std::vector<std::array<float, 3>> below;
-    std::vector<std::array<float, 3>> floor;
-    const auto sample = [&] (std::vector<std::array<float, 3>>& row, int line, bool background)
+    for (size_t i = 0; i < rays.size(); ++i)
     {
-        row.resize (columns);
+        const float h = height[i];
+        rays[i] = { 0.95f * h, 1.0f / (0.07f + 0.62f * h), 0.34f * h, 1.0f / (0.5f + 0.9f * h), 0.035f * h, ring[i] };
+    }
+    const auto sample = [&] (std::vector<std::array<float, 3>>& colours, int line, bool background)
+    {
+        colours.resize (columns);
         for (size_t i = 0; i < columns; ++i)
         {
             const juce::Point<float> place (float (i) * float (cell) / scale, background ? 0.5f * float (look::canvasHeight) - float (getY()) : float (line) / scale);
             const auto c = background ? theme::lit (look::background, theme::at (*this, place, colour)) : theme::at (*this, place, colour);
-            row[i] = { c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() };
+            colours[i] = { c.getFloatRed(), c.getFloatGreen(), c.getFloatBlue() };
         }
     };
+    const auto across = [&] (const std::vector<std::array<float, 3>>& colours, size_t channel, int x)
+    {
+        const auto left = size_t (x / cell);
+        return colours[left][channel] + float (x % cell) / float (cell) * (colours[left + 1][channel] - colours[left][channel]);
+    };
+    const std::array<float, 3> accent { colour.getFloatRed(), colour.getFloatGreen(), colour.getFloatBlue() };
+    const std::array<float, 3> dark { look::backgroundRed, look::backgroundGreen, look::backgroundBlue };
     if (! plain)
     {
-        sample (floor, 0, true);
+        sample (ground, 0, true);
         sample (below, 0, false);
     }
-    for (int y = 0; y < image.getHeight(); ++y)
-    {
-        if (! plain && y % cell == 0)
-        {
-            std::swap (above, below);
-            sample (below, y + cell, false);
-        }
-        const float down = float (y % cell) / float (cell);
-        auto* line = pixels.getLinePointer (y);
+    for (size_t c = 0; c < 3; ++c)
         for (int x = 0; x < w; ++x)
         {
-            const auto i = size_t (y * w + x);
-            const float r = radius[i] < 0.0f && radius[i] > -0.05f ? 0.0f : radius[i];
-            const size_t a = direction[i];
-            float light = 0.0f;
-            float core = 0.0f;
-            if (r >= 0.0f)
+            row.tint[c][size_t (x)] = accent[c];
+            row.base[c][size_t (x)] = plain ? dark[c] : 255.0f * across (ground, c, x);
+        }
+    for (int y = 0; y < image.getHeight(); ++y)
+    {
+        if (! plain)
+        {
+            if (y % cell == 0)
             {
-                const float h = height[a];
-                light = 0.95f * h * fall (r / (0.07f + 0.62f * h)) + 0.34f * h * fall (r / (0.5f + 0.9f * h));
-                core = ring[a] * fall (r * 26.0f);
-                for (const auto& ripple : ripples)
-                    if (ripple.strength > 0.01f)
-                    {
-                        const float d = (r - ripple.radius) * 9.0f;
-                        light += 0.17f * ripple.strength * fall (d * d);
-                    }
+                std::swap (above, below);
+                sample (below, y + cell, false);
             }
-            else
-                light = 0.22f * ring[a] * fall (-r * 24.0f) + 0.035f * height[a] * fall (-r * 2.5f);
-            if (! plain)
-            {
-                const auto left = size_t (x / cell);
-                const float across = float (x % cell) / float (cell);
-                const auto blend = [&] (size_t c)
+            const float down = float (y % cell) / float (cell);
+            for (size_t c = 0; c < 3; ++c)
+                for (int x = 0; x < w; ++x)
                 {
-                    const float top = above[left][c] + across * (above[left + 1][c] - above[left][c]);
-                    const float bottom = below[left][c] + across * (below[left + 1][c] - below[left][c]);
-                    return top + down * (bottom - top);
-                };
-                red = blend (0);
-                green = blend (1);
-                blue = blend (2);
-                const auto ground = [&] (size_t c) { return 255.0f * (floor[left][c] + across * (floor[left + 1][c] - floor[left][c])); };
-                baseRed = ground (0);
-                baseGreen = ground (1);
-                baseBlue = ground (2);
-            }
-            light *= gain * fade[i];
-            core *= gain;
-            grain = grain * 1664525u + 1013904223u;
-            const float noise = float (grain >> 24) / 255.0f;
-            const auto tone = [&] (float base, float channel, float white) -> juce::uint8
+                    const float top = across (above, c, x);
+                    row.tint[c][size_t (x)] = top + down * (across (below, c, x) - top);
+                }
+        }
+        shadeRow (size_t (y) * size_t (w), size_t (w), gain);
+        auto* line = reinterpret_cast<juce::PixelARGB*> (pixels.getLinePointer (y));
+        for (int x = 0; x < w; ++x)
+            line[x].setARGB (255, row.shown[0][size_t (x)], row.shown[1][size_t (x)], row.shown[2][size_t (x)]);
+    }
+}
+
+void Eclipse::shadeRow (size_t first, size_t count, float gain)
+{
+    const float* const away = radius.data() + first;
+    const float* const edge = fade.data() + first;
+    const uint16_t* const towards = direction.data() + first;
+    float* const light = row.light.data();
+    float* const core = row.core.data();
+    for (size_t x = 0; x < count; ++x)
+    {
+        const auto& ray = rays[towards[x]];
+        for (size_t part = 0; part < ray.size(); ++part)
+            row.ray[part][x] = ray[part];
+    }
+    const float* const nearGain = row.ray[0].data();
+    const float* const nearScale = row.ray[1].data();
+    const float* const farGain = row.ray[2].data();
+    const float* const farScale = row.ray[3].data();
+    const float* const inner = row.ray[4].data();
+    const float* const rim = row.ray[5].data();
+    for (size_t x = 0; x < count; ++x)
+    {
+        const float r = away[x];
+        const float out = std::max (r, 0.0f);
+        const float in = std::max (-r, 0.0f);
+        const float outside = nearGain[x] * fall (out * nearScale[x]) + farGain[x] * fall (out * farScale[x]);
+        const float inside = 0.22f * rim[x] * fall (in * 24.0f) + inner[x] * fall (in * 2.5f);
+        light[x] = r < 0.0f ? inside : outside;
+        core[x] = r < 0.0f ? 0.0f : rim[x] * fall (out * 26.0f);
+    }
+    for (const auto& ripple : ripples)
+        if (ripple.strength > 0.01f)
+            for (size_t x = 0; x < count; ++x)
             {
-                const float v = channel * channel * (1.15f * light + 0.8f * core) + white * core * 0.34f + 0.1f * white * light * light;
-                return juce::uint8 (juce::jlimit (0.0f, 255.0f, base + 255.0f * (1.0f - fall (1.35f * v)) + noise));
-            };
-            auto* p = reinterpret_cast<juce::PixelRGB*> (line + x * pixels.pixelStride);
-            p->setARGB (255, tone (baseRed, red, 1.0f), tone (baseGreen, green, 0.94f), tone (baseBlue, blue, 0.86f));
+                const float d = (away[x] - ripple.radius) * 9.0f;
+                light[x] += away[x] < 0.0f ? 0.0f : 0.17f * ripple.strength * fall (d * d);
+            }
+    for (size_t x = 0; x < count; ++x)
+    {
+        light[x] *= gain * edge[x];
+        core[x] *= gain;
+    }
+    random = random * 1664525u + 1013904223u;
+    const float* const noise = grain.data() + (random >> 20);
+    constexpr std::array<float, 3> white { 1.0f, 0.94f, 0.86f };
+    for (size_t c = 0; c < 3; ++c)
+    {
+        const float* const tint = row.tint[c].data();
+        const float* const base = row.base[c].data();
+        juce::uint8* const shown = row.shown[c].data();
+        const float bright = white[c];
+        for (size_t x = 0; x < count; ++x)
+        {
+            const float v = tint[x] * tint[x] * (1.15f * light[x] + 0.8f * core[x]) + bright * core[x] * 0.34f + 0.1f * bright * light[x] * light[x];
+            shown[x] = juce::uint8 (std::min (255.0f, base[x] + 255.0f * (1.0f - fall (1.35f * v)) + noise[x]));
         }
     }
 }

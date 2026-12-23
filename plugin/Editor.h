@@ -42,6 +42,11 @@ public:
     void fileDragExit (const juce::StringArray&) override;
     void filesDropped (const juce::StringArray& files, int, int) override;
 
+    /** True while something is heard, and for a moment after. */
+    bool isSounding() const;
+    /** True when the open page only drifts, so it can be drawn less often. */
+    bool isResting() const;
+
 private:
     struct Canvas final : juce::Component
     {
@@ -70,7 +75,8 @@ private:
     bool dropsSpace (int x, int y) const;
     void showQualityMenu();
     void placeColumn();
-    void followTheme();
+    /** True when it repainted the window in new colours. */
+    bool followTheme();
 
     Processor& owner;
     Canvas canvas;
@@ -111,6 +117,10 @@ private:
     bool rootKnown = false;
     double lastTick = 0.0;
     double lastColours = 0.0;
+    double lastSound = -1.0e9;
+    float eclipseWait = 0.0f;
+    juce::Colour eclipseAccent;
+    float eclipseLight = 0.0f;
     float shownLight = 0.0f;
     bool coloursMoved = false;
 };

@@ -1380,7 +1380,7 @@ void testSpaceMatchesDirectConvolution()
         impulse[size_t (i)] = noise.next() * float (std::exp (-double (i) / 6000.0));
     const SpaceKernel kernel (impulse.data(), impulse.data(), length);
     Convolver c;
-    c.prepare();
+    c.allocate();
     std::vector<float> left (48000, 0.0f);
     left[0] = 1.0f;
     left[7777] = -0.5f;
@@ -1422,6 +1422,11 @@ void testSpaceSwitchesWithoutClicks()
     auto patch = purePatch();
     patch.reverb.mix = 0.5f;
     Rig rig (patch);
+    rig.engine.setSpace (nullptr);
+    check (! rig.engine.holdsSpaceMemory(), "a sound without a space takes no memory for one");
+    rig.engine.setSpace (&first);
+    rig.engine.setSpace (nullptr);
+    check (rig.engine.holdsSpaceMemory(), "the first space takes it before the audio thread needs it");
     watchedAllocations = 0;
     const auto steepest = [&rig] (const SpaceKernel* kernel, const std::vector<MidiEvent>& events)
     {

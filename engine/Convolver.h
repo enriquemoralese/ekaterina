@@ -50,7 +50,9 @@ class Convolver
 public:
     static constexpr int latency = SpaceKernel::shortBlock;
 
-    void prepare();
+    /** Takes the memory of the longest space. Called when the first space arrives, never from the audio thread. */
+    void allocate();
+    bool isAllocated() const noexcept { return shortFft != nullptr; }
     void reset() noexcept;
     bool isIdle() const noexcept { return idle; }
 

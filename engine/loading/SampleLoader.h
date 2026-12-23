@@ -58,6 +58,7 @@ struct LoadedProgram
     juce::String spaceFile;
     std::array<Drawing, 2> waves;
     std::vector<std::pair<juce::String, float>> parameters;
+    juce::String recipe;
     juce::String error;
 };
 
@@ -66,6 +67,9 @@ juce::var drawingToVar (const Drawing&);
 /** Reads one. False when it is damaged; nothing at all is an empty drawing. */
 bool drawingFromVar (const juce::var&, Drawing&);
 
+/** Builds a sound from the text of a preset. The result keeps that text, so a project can carry it. */
+LoadedProgram loadRecipe (const juce::String& recipe, const juce::File& samplesFolder, SampleFormat format,
+                          const std::function<bool()>& shouldCancel = {}, const juce::File& studioFolder = {}, int studioSource = noStudio);
 LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format,
                           const std::function<bool()>& shouldCancel = {}, const juce::File& studioFolder = {}, int studioSource = noStudio);
 

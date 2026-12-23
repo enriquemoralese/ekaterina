@@ -159,6 +159,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
 namespace
 {
 juce::File favoritesFile() { return ekaterina::installedDataFolder().getChildFile ("favorites.txt"); }
+
+/** The recipe a project carries comes first; the installed preset is used when there is none or it cannot be built. */
+ekaterina::LoadedProgram buildSound (const juce::String& name, const juce::String& recipe, const std::function<bool()>& shouldCancel, int studio)
+{
+    const auto data = ekaterina::installedDataFolder();
+    const auto samples = data.getChildFile ("Samples");
+    if (recipe.isNotEmpty())
+    {
+        const auto json = juce::JSON::parse (recipe);
+        const auto base = json["category"].toString() == "Mine" ? usersounds::folder() : samples;
+        const auto recording = json["samples"].toString();
+        if (recording.isEmpty() || base.getChildFile (recording).isAChildOf (data))
+            if (auto loaded = ekaterina::loadRecipe (recipe, base, ekaterina::SampleFormat::int16, shouldCancel, samples, studio); loaded.program != nullptr || (shouldCancel && shouldCancel()))
+                return loaded;
+    }
+    const auto shipped = data.getChildFile ("Presets").getChildFile (name + ".json");
+    const auto mine = usersounds::folder().getChildFile (name + ".json");
+    const bool isMine = ! shipped.existsAsFile() && mine.existsAsFile();
+    return ekaterina::loadPreset (isMine ? mine : shipped, isMine ? usersounds::folder() : samples, ekaterina::SampleFormat::int16, shouldCancel, samples, studio);
+}
 }
 
 class Processor::LoaderThread final : public juce::Thread
@@ -171,13 +191,16 @@ public:
         int done = 0;
         while (! threadShouldExit())
         {
+            const auto pass = owner.passWanted.load();
             juce::String name;
+            juce::String kept;
             juce::File incoming;
             int serial = 0;
             {
                 const juce::ScopedLock lock (owner.messageLock);
                 std::swap (incoming, owner.importRequest);
                 name = owner.requestedName;
+                kept = owner.recipe;
                 serial = owner.requestSerial;
             }
             if (incoming != juce::File())
@@ -194,25 +217,30 @@ public:
             if (serial != done)
             {
                 done = serial;
-                load (name, serial);
+                load (name, kept, serial);
             }
             owner.releaseRetiredPrograms();
             juce::File impulse;
             juce::String wantedPartner;
+            juce::String keptPartner;
+            int blendSerial = 0;
             bool partnerChanged = false;
             {
                 const juce::ScopedLock lock (owner.messageLock);
                 std::swap (impulse, owner.spaceRequest);
                 wantedPartner = owner.partnerRequest;
-                partnerChanged = owner.partnerRequest != owner.partnerLoaded;
+                keptPartner = owner.partnerRecipe;
+                blendSerial = owner.partnerSerial;
+                partnerChanged = blendSerial != owner.partnerDone;
             }
             if (impulse != juce::File())
                 acceptSpace (impulse);
             if (partnerChanged)
-                owner.loadPartner (wantedPartner);
+                owner.loadPartner (wantedPartner, keptPartner, blendSerial);
             followVoice();
             owner.followStudio();
             owner.buildSpace (false);
+            owner.passDone = pass;
             wait (120);
         }
     }
@@ -268,7 +296,7 @@ private:
         owner.triggerAsyncUpdate();
     }
 
-    void load (const juce::String& name, int serial)
+    void load (const juce::String& name, const juce::String& kept, int serial)
     {
         int studio = ekaterina::studioFromPreset;
         {
@@ -276,12 +304,7 @@ private:
             if (! owner.requestedApplyParameters)
                 studio = owner.studioWanted();
         }
-        const auto data = ekaterina::installedDataFolder();
-        const auto shipped = data.getChildFile ("Presets").getChildFile (name + ".json");
-        const auto mine = usersounds::folder().getChildFile (name + ".json");
-        const bool isMine = ! shipped.existsAsFile() && mine.existsAsFile();
-        auto loaded = ekaterina::loadPreset (isMine ? mine : shipped, isMine ? usersounds::folder() : data.getChildFile ("Samples"), ekaterina::SampleFormat::int16,
-                                             [this] { return threadShouldExit(); }, data.getChildFile ("Samples"), studio);
+        auto loaded = buildSound (name, kept, [this] { return threadShouldExit(); }, studio);
         if (threadShouldExit())
             return;
         juce::String message;
@@ -400,11 +423,12 @@ juce::String Processor::notice() const
     return juce::Time::getMillisecondCounter() - noticeTime < 6000 ? noticeText : juce::String();
 }
 
-void Processor::requestPreset (const juce::String& name, bool applyParameters)
+void Processor::requestPreset (const juce::String& name, bool applyParameters, const juce::String& withRecipe)
 {
     {
         const juce::ScopedLock lock (messageLock);
         requestedName = name;
+        recipe = withRecipe;
         requestedApplyParameters = applyParameters;
         parametersWaiting = false;
         parametersToApply.clear();
@@ -424,6 +448,7 @@ void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::Stri
         if (loaded.program == nullptr)
             return;
         loadedName = name;
+        recipe = loaded.recipe;
         if (requestedApplyParameters)
         {
             parametersToApply = loaded.parameters;
@@ -451,7 +476,7 @@ void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::Stri
             bits |= present[i] ? 1u << i : 0u;
         layers = bits;
         if (requestedApplyParameters)
-            partnerRequest = find (loaded.partner) != nullptr ? loaded.partner : juce::String();
+            requestPartner (find (loaded.partner) != nullptr ? loaded.partner : juce::String());
         engine.publishProgram (current.program.get());
         retiredEdge = currentEdge();
     }
@@ -557,6 +582,45 @@ juce::String Processor::currentChoice() const
 {
     const juce::ScopedLock lock (messageLock);
     return requestedName;
+}
+
+juce::String Processor::currentRecipe() const
+{
+    const juce::ScopedLock lock (messageLock);
+    return recipe;
+}
+
+Processor::ExportInputs Processor::exportInputs() const
+{
+    const auto value = [this] (size_t i) { return rawValues[i]->load(); };
+    const juce::ScopedLock lock (messageLock);
+    return { requestSerial, studioWanted(), voiceSerial, partnerSerial,
+             { juce::roundToInt (value (ekaterina::indexOf (ekaterina::Extra::spaceType))), juce::roundToInt (10.0f * value (ekaterina::indexOf ("spaceLength"))), samplesMode() > 0 ? 1 : 0, juce::roundToInt (engineRate.load()) },
+             voiceRequest, spaceFile };
+}
+
+void Processor::waitForSound()
+{
+    constexpr juce::uint32 longest = 30000;
+    const auto start = juce::Time::getMillisecondCounter();
+    for (auto wanted = exportInputs(); exportReady != wanted;)
+    {
+        const auto pass = ++passWanted;
+        while (passDone.load() != pass)
+        {
+            loaderThread->notify();
+            juce::Thread::sleep (1);
+            if (juce::Time::getMillisecondCounter() - start > longest)
+                return;
+        }
+        const auto now = exportInputs();
+        if (now == wanted)
+        {
+            exportReady = spaceWaiting ? std::nullopt : std::optional (now);
+            return;
+        }
+        wanted = now;
+    }
 }
 
 int Processor::getCurrentProgram()
@@ -805,6 +869,8 @@ void Processor::renderSounds (float* left, float* right, int numSamples, const s
 
 void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    if (isNonRealtime())
+        waitForSound();
     juce::ScopedNoDenormals noDenormals;
     blockEdges.fetch_add (1, std::memory_order_seq_cst);
     std::atomic_thread_fence (std::memory_order_seq_cst);
@@ -882,7 +948,12 @@ void Processor::getStateInformation (juce::MemoryBlock& destData)
     auto saved = parameters.copyState();
     saved.setProperty ("schema", stateSchema, nullptr);
     saved.setProperty ("preset", currentChoice(), nullptr);
-    saved.setProperty ("blend", partnerName(), nullptr);
+    {
+        const juce::ScopedLock lock (messageLock);
+        saved.setProperty ("recipe", recipe, nullptr);
+        saved.setProperty ("blend", partnerRequest, nullptr);
+        saved.setProperty ("blendRecipe", partnerRecipe, nullptr);
+    }
     saved.setProperty ("spaceFile", spaceName(), nullptr);
     saved.setProperty ("voice", voiceName(), nullptr);
     for (int i = 0; i < 2; ++i)
@@ -918,6 +989,7 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         else if (! std::isfinite (float (child.getProperty ("value", d.initial))))
             child.setProperty ("value", d.initial, nullptr);
     }
+    const auto kept = restored.getProperty ("recipe").toString();
     bool needsLoading = false;
     {
         const juce::ScopedLock lock (messageLock);
@@ -928,7 +1000,7 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         for (const auto& d : ekaterina::parameterDescriptions)
             if (! restored.getChildWithProperty ("id", juce::String (d.id)).isValid())
                 missingParameters.add (d.id);
-        needsLoading = isPlainPresetName (preset) && (preset != requestedName || ! missingParameters.isEmpty());
+        needsLoading = isPlainPresetName (preset) && (preset != requestedName || (kept.isNotEmpty() && kept != recipe) || ! missingParameters.isEmpty());
     }
     parameters.replaceState (restored);
     for (int i = 0; i < 2; ++i)
@@ -944,13 +1016,13 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         const juce::ScopedLock lock (messageLock);
         const auto other = restored.getProperty ("blend").toString();
         const auto place = restored.getProperty ("spaceFile").toString();
-        partnerRequest = isPlainPresetName (other) ? other : juce::String();
+        returnToPartner (isPlainPresetName (other) ? other : juce::String(), restored.getProperty ("blendRecipe").toString());
         spaceFile = isPlainPresetName (place) ? place : juce::String();
         const auto singer = restored.getProperty ("voice").toString();
         voiceRequest = isPlainPresetName (singer) ? singer : defaultVoice;
     }
     if (needsLoading)
-        requestPreset (preset, false);
+        requestPreset (preset, false, kept);
     projectRestored = true;
     triggerAsyncUpdate();
 }
@@ -989,24 +1061,20 @@ void Processor::followStudio()
     const juce::ScopedLock lock (messageLock);
     const int wanted = studioWanted();
     if (current.program != nullptr && ! parametersWaiting && loadedName == requestedName && wanted != ekaterina::noStudio && wanted != loadedStudio && ! loadMessage.startsWith ("Error"))
-        requestPreset (juce::String (loadedName), false);
+        requestPreset (juce::String (loadedName), false, juce::String (recipe));
 }
 
-void Processor::loadPartner (const juce::String& name)
+void Processor::loadPartner (const juce::String& name, const juce::String& withRecipe, int serial)
 {
     ekaterina::LoadedProgram loaded;
     if (name.isNotEmpty())
-    {
-        const auto data = ekaterina::installedDataFolder();
-        const auto shipped = data.getChildFile ("Presets").getChildFile (name + ".json");
-        const bool isMine = ! shipped.existsAsFile();
-        loaded = ekaterina::loadPreset (isMine ? usersounds::folder().getChildFile (name + ".json") : shipped, isMine ? usersounds::folder() : data.getChildFile ("Samples"),
-                                        ekaterina::SampleFormat::int16, {}, data.getChildFile ("Samples"), ekaterina::studioFromPreset);
-    }
+        loaded = buildSound (name, withRecipe, {}, ekaterina::studioFromPreset);
     const juce::ScopedLock lock (messageLock);
-    partnerLoaded = name;
-    if (name != partnerRequest)
+    if (serial != partnerSerial)
         return;
+    partnerDone = serial;
+    if (loaded.program != nullptr)
+        partnerRecipe = loaded.recipe;
     if (loaded.program == nullptr)
     {
         partnerOn = false;
@@ -1039,11 +1107,24 @@ void Processor::loadPartner (const juce::String& name)
     partnerEdge = currentEdge();
 }
 
+void Processor::requestPartner (const juce::String& name, const juce::String& withRecipe)
+{
+    partnerRecipe = withRecipe;
+    partnerRequest = name;
+    ++partnerSerial;
+}
+
+void Processor::returnToPartner (const juce::String& name, const juce::String& withRecipe)
+{
+    if (name != partnerRequest || (withRecipe.isNotEmpty() && withRecipe != partnerRecipe))
+        requestPartner (name, withRecipe);
+}
+
 void Processor::choosePartner (const juce::String& name)
 {
     {
         const juce::ScopedLock lock (messageLock);
-        partnerRequest = find (name) != nullptr ? name : juce::String();
+        requestPartner (find (name) != nullptr ? name : juce::String());
     }
     loaderThread->notify();
     gestureEnded = true;
@@ -1087,8 +1168,13 @@ void Processor::updateSpace (SpaceSlot& slot, ekaterina::Engine& target, const j
         slot.retired.clear();
     const double rate = engineRate.load();
     const auto key = file == juce::File() ? juce::String() : file.getFullPathName() + "|" + juce::String (length, 1) + "|" + juce::String (rate, 0);
-    if (key == slot.key || (! force && slot.retired.size() > 3))
+    if (key == slot.key)
         return;
+    if (! force && slot.retired.size() > 3)
+    {
+        spaceWaiting = true;
+        return;
+    }
     auto fresh = key.isEmpty() ? nullptr : ekaterina::loadSpace (file, rate, length);
     slot.key = key;
     slot.retired.push_back (std::move (slot.kernel));
@@ -1100,6 +1186,7 @@ void Processor::updateSpace (SpaceSlot& slot, ekaterina::Engine& target, const j
 void Processor::buildSpace (bool force)
 {
     const juce::ScopedLock lock (spaceLock);
+    spaceWaiting = false;
     const auto typeOf = [] (float value) { return juce::roundToInt (value); };
     updateSpace (mainSpace, engine, spaceSource (typeOf (rawValues[ekaterina::indexOf (ekaterina::Extra::spaceType)]->load()), spaceName()), rawValues[ekaterina::indexOf ("spaceLength")]->load(), force);
     juce::String mine;
@@ -1472,7 +1559,12 @@ Processor::Snapshot Processor::capture() const
 {
     Snapshot s;
     s.preset = currentChoice();
-    s.partner = partnerName();
+    {
+        const juce::ScopedLock lock (messageLock);
+        s.partner = partnerRequest;
+        s.partnerRecipe = partnerRecipe;
+        s.recipe = recipe;
+    }
     s.spaceFile = spaceName();
     s.voice = voiceName();
     s.waves = { wave (0), wave (1) };
@@ -1497,7 +1589,7 @@ void Processor::remember()
 
 void Processor::apply (const Snapshot& s)
 {
-    if (find (s.preset) == nullptr)
+    if (find (s.preset) == nullptr && s.recipe.isEmpty())
     {
         showNotice (s.preset + " is no longer there");
         return;
@@ -1511,11 +1603,11 @@ void Processor::apply (const Snapshot& s)
     {
         const juce::ScopedLock lock (messageLock);
         voiceRequest = s.voice;
-        partnerRequest = s.partner;
+        returnToPartner (s.partner, s.partnerRecipe);
         spaceFile = s.spaceFile;
     }
-    if (s.preset != currentChoice())
-        requestPreset (s.preset, false);
+    if (s.preset != currentChoice() || (s.recipe.isNotEmpty() && s.recipe != currentRecipe()))
+        requestPreset (s.preset, false, s.recipe);
     loaderThread->notify();
 }
 
@@ -1570,15 +1662,18 @@ juce::String Processor::saveSound (const juce::String& wantedName)
 {
     const auto from = currentChoice();
     const auto shipped = ekaterina::installedDataFolder().getChildFile ("Presets").getChildFile (from + ".json");
-    const bool isMine = ! shipped.existsAsFile();
-    auto json = juce::JSON::parse ((isMine ? usersounds::folder().getChildFile (from + ".json") : shipped).loadFileAsString());
+    const auto kept = currentRecipe();
+    const bool isMine = kept.isNotEmpty() ? juce::JSON::parse (kept)["category"].toString() == "Mine" : ! shipped.existsAsFile();
+    auto json = juce::JSON::parse (kept.isNotEmpty() ? kept : (isMine ? usersounds::folder().getChildFile (from + ".json") : shipped).loadFileAsString());
     auto* object = json.getDynamicObject();
     if (object == nullptr || ! usersounds::folder().createDirectory())
     {
         showNotice ("Could not save the sound");
         return {};
     }
-    const auto name = isMine && wantedName == from ? from : usersounds::availableName (wantedName);
+    const auto installed = usersounds::folder().getChildFile (from + ".json");
+    const bool isNewest = kept.isEmpty() || ! installed.existsAsFile() || juce::JSON::toString (juce::JSON::parse (installed.loadFileAsString()), true) == kept;
+    const auto name = isMine && wantedName == from && isNewest ? from : usersounds::availableName (wantedName);
     remember();
     if (const auto recording = usersounds::folder().getChildFile (object->getProperty ("samples").toString()).getParentDirectory();
         isMine && name != from && object->getProperty ("samples").toString().isNotEmpty() && recording.isAChildOf (usersounds::folder()))

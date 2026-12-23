@@ -58,15 +58,12 @@ SpaceKernel::SpaceKernel (const float* left, const float* right, int samples)
     }
 }
 
-void Convolver::prepare()
+void Convolver::allocate()
 {
+    if (isAllocated())
+        return;
     constexpr auto small = size_t (SpaceKernel::shortBlock);
     constexpr auto large = size_t (SpaceKernel::longBlock);
-    if (shortFft == nullptr)
-    {
-        shortFft = std::make_unique<Fourier> (9);
-        longFft = std::make_unique<Fourier> (13);
-    }
     for (auto& c : channels)
     {
         c.input.assign (2 * small, 0.0f);
@@ -81,8 +78,8 @@ void Convolver::prepare()
         c.longOutput.assign (large, 0.0f);
         c.pendingLong.assign (large, 0.0f);
     }
-    idle = false;
-    reset();
+    longFft = std::make_unique<Fourier> (13);
+    shortFft = std::make_unique<Fourier> (9);
 }
 
 void Convolver::reset() noexcept

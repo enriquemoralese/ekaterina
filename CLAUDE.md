@@ -1,7 +1,7 @@
 # Ekaterina
 
 VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 30 presets to start: 10 keys, 10 pads, 10 bells (Enrique, 21/12/2026).
-Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. Architecture: `docs/PLAN.md`. Sound reference: `docs/OVO40.md`. Effects design and their quality bar: `docs/EFFECTS.md`.
+Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. The 40 presets both mention became 30 on 21/12/2026. Architecture: `docs/PLAN.md`. Sound reference: `docs/OVO40.md`. Effects design and their quality bar: `docs/EFFECTS.md`.
 
 ## At the start of every session
 1. Read `CLAUDE.md`, `PROGRESS.md` and `TASTE.md`.
@@ -68,6 +68,10 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - `env1Attack` and `env2Attack` at the bottom of their range (1 ms) mean 0 ms: full level from the first sample, shown as "0 ms" and drawn as a vertical line. The range itself is frozen.
 - Drawn LFOs (23/12/2026, `engine/DrawnWave.h`): up to 32 points with a bend each, one drawing per LFO, no new parameters. A drawing belongs to the fixed shape it started from and plays only while that shape is chosen; picking a shape clears it. The audio thread reads a 2048-step table averaged over 5 ms, so vertical lines do not click. Saved as `lfo1Wave` and `lfo2Wave` in projects and presets.
 - Knob steps (`plugin/Steps.cpp`) act only while a knob is turned by hand; automation, presets and projects keep any value. Shift moves freely.
+- Recipes (23/12/2026): a project carries the full text of its preset and of the blended one (`recipe`, `blendRecipe`), so changing or deleting a preset never changes a finished song. Choosing the preset again brings the installed version. Projects from before, or with a recipe that cannot be built, use the installed preset. Recordings are not inside the project: only their path is.
+- Exports: when the host renders offline, `processBlock` first waits for the loader (`waitForSound`, 30 s at most). In real time it never waits.
+- Drawing costs (23/12/2026): macOS joins every changed area into one rectangle, so two small things moving far apart repaint what is between them. The eclipse is shaded by rows (`shadeRow`, vectorised), only on the Play page, and about 10 times a second in silence. JUCE's separate-areas renderer (`JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS`) was tried and cost more: 40 % of a core against 25 %. Compare versions by instructions and energy, never by CPU percentage, which moves with the clock speed.
+- The convolver takes its 10 MB when the first space arrives, not before.
 - User sounds live in `~/Library/Application Support/Ekaterina/User` and the installer never touches them.
 - C++20, CMake + Ninja, JUCE **8.0.18-security** pinned by tag in `external/JUCE` (out of git) and checked by CMake. Universal `arm64;x86_64`, ad hoc signing, macOS 11+.
 - Tuning: exact equal temperament up to C5 (MIDI 72), linear stretch to +8 cents at MIDI 96, flat above. Every layer follows this curve, synthesized partials included. Gates measure against it.
@@ -81,7 +85,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Effects: EQ, Tone filter and a 16-line FDN reverb (6 input allpass diffusers per side, modulated taps up to 2 ms). `--dry` / `setEffectsBypassed` skips them for dry renders.
 - Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers.
 - Audio thread: no allocation, no locks, no file access. Presets load on a separate thread; the program swaps only after all voices are silent. In silence the engine returns zeros without processing.
-- Plugin state: schema version (6, which adds the drawn LFOs; 5 added the voice; 4 added the blend, the dropped space and the quality; missing Samples settings open at their defaults, with Samples off; knobs missing from an older project come from its preset) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
+- Plugin state: schema version (7, which adds the recipes; 6 added the drawn LFOs; 5 added the voice; 4 added the blend, the dropped space and the quality; missing Samples settings open at their defaults, with Samples off; knobs missing from an older project come from its preset) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
 
 ## Rules and what enforces them
 | Rule | Enforced by |
@@ -99,6 +103,8 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Default is the original window, themes kept, clean edge around the eclipse, 0 ms attack drawn vertical | `tests/plugin/main.cpp` (`themes` part) |
 | Drawn LFOs edited, undone, saved and restored; every knob reaches its steps and both ends | `tests/plugin/main.cpp` (`motion` part) |
 | Text boxes are `TypingField`: nothing keeps the computer keyboard from the host | `tests/plugin/main.cpp` (`testComputerKeyboard`) |
+| A song keeps its sound when presets change; an export has its first note | `tests/plugin/main.cpp` (`projects` part) |
+| The eclipse rests in silence and on other pages | `tests/plugin/main.cpp` (`themes` part) |
 | Lint at zero (Python) | `calidad.toml` + commit hook |
 | No comments in code (Python; C++ by convention) | commit hook (Python) / review (C++) |
 | A test with every code change | commit hook |

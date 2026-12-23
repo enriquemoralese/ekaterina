@@ -12,6 +12,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class Processor final : public juce::AudioProcessor,
@@ -20,7 +21,7 @@ class Processor final : public juce::AudioProcessor,
                         private juce::AudioProcessorListener
 {
 public:
-    static constexpr int stateSchema = 6;
+    static constexpr int stateSchema = 7;
     static constexpr int mineSpace = 6;
 
     struct Preset
@@ -39,7 +40,13 @@ public:
         std::array<ekaterina::Drawing, 2> waves;
         std::array<float, ekaterina::parameterDescriptions.size()> values {};
         std::array<float, ekaterina::vocalCount> vocal {};
-        bool operator== (const Snapshot&) const = default;
+        juce::String recipe;
+        juce::String partnerRecipe;
+        /** The recipes follow the names and arrive with the load, so they are not a change of their own. */
+        bool operator== (const Snapshot& o) const
+        {
+            return preset == o.preset && partner == o.partner && spaceFile == o.spaceFile && voice == o.voice && waves == o.waves && values == o.values && vocal == o.vocal;
+        }
     };
 
     enum class Quality { normal, studioExport, studioAlways };
@@ -164,7 +171,23 @@ private:
     void pushKeyboardEvent (uint8_t status, uint8_t data1, uint8_t data2) noexcept;
     void finishLoading (ekaterina::LoadedProgram loaded, const juce::String& message, const juce::String& name, int serial);
     juce::String currentChoice() const;
-    void requestPreset (const juce::String& name, bool applyParameters);
+    void requestPreset (const juce::String& name, bool applyParameters, const juce::String& withRecipe = {});
+    void requestPartner (const juce::String& name, const juce::String& withRecipe = {});
+    /** Goes back to a blend of a project or of the history, and leaves it alone when it is the one in use. */
+    void returnToPartner (const juce::String& name, const juce::String& withRecipe);
+    juce::String currentRecipe() const;
+    struct ExportInputs
+    {
+        int serial = 0;
+        int studio = 0;
+        int voiceSerial = 0;
+        int partnerSerial = 0;
+        std::array<int, 4> spaces {};
+        juce::String voice, space;
+        bool operator== (const ExportInputs&) const = default;
+    };
+    ExportInputs exportInputs() const;
+    void waitForSound();
     void releaseRetiredPrograms();
     void handleAsyncUpdate() override;
     void scanPresets();
@@ -181,7 +204,7 @@ private:
     void loadVoice (const juce::String& name, const std::function<bool()>& shouldCancel);
     void scanVoices();
     juce::File voiceFolder (const juce::String& name) const;
-    void loadPartner (const juce::String& name);
+    void loadPartner (const juce::String& name, const juce::String& withRecipe, int serial);
     int studioWanted() const;
     void followStudio();
     struct SpaceSlot
@@ -245,7 +268,10 @@ private:
     uint32_t partnerEdge = 0;
     bool partnerResting = true;
     juce::String partnerRequest;
-    juce::String partnerLoaded;
+    juce::String partnerRecipe;
+    int partnerSerial = 0;
+    int partnerDone = 0;
+    std::atomic<bool> spaceWaiting { false };
 
     std::array<std::atomic<float>*, ekaterina::vocalCount> vocalValues {};
     ekaterina::VocalPlayer vocal;
@@ -303,6 +329,10 @@ private:
     juce::String loadMessage { "Loading..." };
     juce::String loadedName { defaultPreset };
     juce::String requestedName { defaultPreset };
+    juce::String recipe;
+    std::atomic<uint32_t> passWanted { 0 };
+    std::atomic<uint32_t> passDone { 0 };
+    std::optional<ExportInputs> exportReady;
     bool requestedApplyParameters = true;
     int requestSerial = 1;
     bool parametersWaiting = false;

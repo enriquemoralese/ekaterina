@@ -226,7 +226,7 @@ void Engine::prepare (double sampleRate)
     smoothingCoefficient = float (std::exp (-1.0 / (0.02 * fs)));
     residueCoefficient = float (std::exp (-1.0 / (0.002 * fs)));
     limiter.prepare (fs);
-    convolver.prepare();
+    convolver.reset();
     channelBend.fill (8192);
     heldCount = 0;
     toneMixStep = float (1.0 / (0.005 * fs));

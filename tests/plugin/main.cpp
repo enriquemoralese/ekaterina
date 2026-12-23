@@ -1,3 +1,4 @@
+#include "Eclipse.h"
 #include "Editor.h"
 #include "LfoEditor.h"
 #include "Processor.h"
@@ -1658,6 +1659,258 @@ void testColoursMove()
     theme::load();
 }
 
+juce::ValueTree projectOf (Processor& p)
+{
+    juce::MemoryBlock block;
+    p.getStateInformation (block);
+    return juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (block.getData(), int (block.getSize())));
+}
+
+juce::MemoryBlock packed (const juce::ValueTree& project)
+{
+    juce::MemoryBlock block;
+    juce::AudioProcessor::copyXmlToBinary (*project.createXml(), block);
+    return block;
+}
+
+void testProjectsCarryTheirSound()
+{
+    const auto file = usersounds::folder().getChildFile ("Recipe test.json");
+    const auto write = [&file] (float gain)
+    {
+        auto json = juce::JSON::parse (ekaterina::installedDataFolder().getChildFile ("Presets/Violet Analog.json").loadFileAsString());
+        json.getDynamicObject()->setProperty ("name", "Recipe test");
+        json.getDynamicObject()->setProperty ("category", "Mine");
+        json["patch"]["master"].getDynamicObject()->setProperty ("gainDb", gain);
+        usersounds::folder().createDirectory();
+        file.replaceWithText (juce::JSON::toString (json));
+    };
+    const auto level = [] (const juce::MemoryBlock& project)
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        restore (p, project);
+        waitFor (p, "Recipe test", 20000);
+        pump (p, 200);
+        return juce::Decibels::gainToDecibels (loudness (p, 60, 400, 250));
+    };
+    write (0.0f);
+    juce::ValueTree project;
+    juce::ValueTree blended;
+    float before = 0.0f;
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        waitFor (p, "Soft Piano", 20000);
+        p.choosePreset ("Recipe test");
+        waitFor (p, "Recipe test", 20000);
+        pump (p, 200);
+        before = juce::Decibels::gainToDecibels (loudness (p, 60, 400, 250));
+        project = projectOf (p);
+        p.choosePreset ("Soft Piano");
+        waitFor (p, "Soft Piano", 20000);
+        p.choosePartner ("Recipe test");
+        p.setKnob ("blend", 1.0f);
+        pump (p, 1500);
+        blended = projectOf (p);
+    }
+    auto old = project.createCopy();
+    old.removeProperty ("recipe", nullptr);
+    auto damaged = project.createCopy();
+    damaged.setProperty ("recipe", "{\"patch\": 3}", nullptr);
+    auto outside = project.createCopy();
+    auto far = juce::JSON::parse (project["recipe"].toString());
+    far.getDynamicObject()->setProperty ("samples", "../../../elsewhere/map.json");
+    outside.setProperty ("recipe", juce::JSON::toString (far), nullptr);
+
+    write (-18.0f);
+    check (std::abs (level (packed (project)) - before) < 1.5f, "a song keeps its sound after the preset changes");
+    check (level (packed (old)) < before - 12.0f, "a song from before recipes opens with the installed preset");
+    check (level (packed (damaged)) < before - 12.0f && level (packed (outside)) < before - 12.0f, "a damaged recipe or one that points outside falls back to the installed preset");
+    check (blended["blendRecipe"].toString() == project["recipe"].toString(), "the blended sound travels too");
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        restore (p, packed (blended));
+        waitFor (p, "Soft Piano", 20000);
+        pump (p, 1500);
+        check (projectOf (p)["blendRecipe"].toString() == project["recipe"].toString(), "opening and saving a song leaves the blended sound as it was");
+    }
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        restore (p, packed (project));
+        waitFor (p, "Recipe test", 20000);
+        p.setKnob ("studioSource", 1.0f);
+        p.setKnob ("studio", 0.5f);
+        pump (p, 1200);
+        check (projectOf (p)["recipe"].toString() == project["recipe"].toString(), "loading a studio instrument keeps the song's sound");
+        p.setKnob ("studio", 0.0f);
+        const auto saved = p.saveSound ("Recipe copy");
+        waitFor (p, saved, 20000);
+        pump (p, 200);
+        check (std::abs (juce::Decibels::gainToDecibels (loudness (p, 60, 400, 250)) - before) < 1.5f, "saving from that song saves what is heard");
+        usersounds::folder().getChildFile (saved + ".json").deleteFile();
+        p.choosePreset ("Soft Piano");
+        waitFor (p, "Soft Piano", 20000);
+        p.choosePreset ("Recipe test");
+        waitFor (p, "Recipe test", 20000);
+        pump (p, 200);
+        check (juce::Decibels::gainToDecibels (loudness (p, 60, 400, 250)) < before - 12.0f, "choosing the preset again brings its current version");
+    }
+    file.deleteFile();
+    check (std::abs (level (packed (project)) - before) < 1.5f, "a song still plays a sound that was deleted");
+}
+
+void testRecipesAtTheEdges()
+{
+    const auto fileOf = [] (const juce::String& name) { return usersounds::folder().getChildFile (name + ".json"); };
+    const auto write = [&fileOf] (const juce::String& name, float gain, const juce::String& blend)
+    {
+        auto json = juce::JSON::parse (ekaterina::installedDataFolder().getChildFile ("Presets/Violet Analog.json").loadFileAsString());
+        json.getDynamicObject()->setProperty ("name", name);
+        json.getDynamicObject()->setProperty ("category", "Mine");
+        json.getDynamicObject()->setProperty ("blend", blend);
+        json["patch"]["master"].getDynamicObject()->setProperty ("gainDb", gain);
+        usersounds::folder().createDirectory();
+        fileOf (name).replaceWithText (juce::JSON::toString (json));
+    };
+    const auto gainOf = [] (const juce::String& recipe) { return recipe.isEmpty() ? -99.0f : float (juce::JSON::parse (recipe)["patch"]["master"]["gainDb"]); };
+    write ("Edge A", 0.0f, {});
+    write ("Edge B", 0.0f, {});
+    write ("Edge Duo", 0.0f, "Edge B");
+    juce::ValueTree song;
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        waitFor (p, "Soft Piano", 20000);
+        p.choosePreset ("Edge A");
+        waitFor (p, "Edge A", 20000);
+        p.choosePartner ("Edge B");
+        pump (p, 600);
+        p.setKnob ("studioSource", 3.0f);
+        p.setKnob ("studio", 0.5f);
+        pump (p, 130);
+        p.choosePartner ("Warm Pad");
+        p.choosePartner ("Edge B");
+        pump (p, 1500);
+        song = projectOf (p);
+        check (std::abs (gainOf (song["blendRecipe"].toString())) < 0.1f, "leaving a blend and coming back while something loads keeps its recipe");
+    }
+    write ("Edge A", -18.0f, {});
+    write ("Edge B", -18.0f, {});
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        restore (p, packed (song));
+        waitFor (p, "Edge A", 20000);
+        pump (p, 600);
+        check (std::abs (gainOf (projectOf (p)["blendRecipe"].toString())) < 0.1f, "the song opens with its own blend");
+        const auto saved = p.saveSound ("Edge A");
+        waitFor (p, saved, 20000);
+        check (saved != "Edge A" && gainOf (fileOf ("Edge A").loadFileAsString()) < -17.0f && std::abs (gainOf (fileOf (saved).loadFileAsString())) < 0.1f, "saving from an old song keeps the newer sound and writes beside it: " + saved);
+        fileOf (saved).deleteFile();
+        p.choosePreset ("Edge Duo");
+        waitFor (p, "Edge Duo", 20000);
+        pump (p, 600);
+        check (gainOf (projectOf (p)["blendRecipe"].toString()) < -17.0f, "a preset chosen now brings the installed version of its blend");
+    }
+    fileOf ("Edge A").deleteFile();
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        restore (p, packed (song));
+        waitFor (p, "Edge A", 20000);
+        pump (p, 300);
+        auto* volume = p.state().getParameter ("volume");
+        const float before = p.knob ("volume");
+        volume->beginChangeGesture();
+        volume->setValueNotifyingHost (volume->convertTo0to1 (-20.0f));
+        volume->endChangeGesture();
+        pump (p, 100);
+        p.undo();
+        pump (p, 300);
+        check (std::abs (p.knob ("volume") - before) < 0.05f && p.presetName() == "Edge A", "undo works in a song whose sound was deleted");
+    }
+    for (const auto* name : { "Edge B", "Edge Duo" })
+        fileOf (name).deleteFile();
+}
+
+void testExportWaitsForTheSound()
+{
+    juce::ValueTree project;
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        waitFor (p, "Soft Piano", 20000);
+        p.choosePreset ("Warm Pad");
+        waitFor (p, "Warm Pad", 20000);
+        p.choosePartner ("Ooh Choir");
+        p.setKnob ("blend", 1.0f);
+        pump (p, 1500);
+        project = projectOf (p);
+    }
+    Processor p;
+    p.setNonRealtime (true);
+    p.prepareToPlay (48000.0, 256);
+    restore (p, packed (project));
+    juce::AudioBuffer<float> buffer (2, 256);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, uint8_t (100)), 0);
+    float heard = 0.0f;
+    for (int i = 0; i < 188; ++i)
+    {
+        p.processBlock (buffer, midi);
+        midi.clear();
+        heard = std::max (heard, buffer.getMagnitude (0, 256));
+    }
+    check (heard > 0.01f && p.presetName() == "Warm Pad", "an export that starts right after opening the song has its first note (" + juce::String (heard, 4) + ")");
+    p.setKnob ("studioSource", 3.0f);
+    p.setKnob ("studio", 1.0f);
+    p.processBlock (buffer, midi);
+    check (p.loadStatus().startsWith ("Ready"), "a studio instrument that comes in during the export is loaded before going on");
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    for (int i = 0; i < 400; ++i)
+        p.processBlock (buffer, midi);
+    const double each = (juce::Time::getMillisecondCounterHiRes() - start) / 400.0;
+    check (each < 1.0, "once loaded the export does not wait again (" + juce::String (each, 3) + " ms per block)");
+}
+
+void testHiddenEclipseRests()
+{
+    theme::load();
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    std::vector<Eclipse*> eclipses;
+    collect (editor, eclipses);
+    int drawn = 0;
+    eclipses.front()->setCachedComponentImage (new RepaintCount (drawn));
+    const auto pictures = [&] (Editor::View view, bool playing)
+    {
+        editor.show (view);
+        pump (p, 500, playing);
+        juce::AudioBuffer<float> buffer (2, 256);
+        drawn = 0;
+        for (int i = 0; i < 60; ++i)
+        {
+            juce::MidiBuffer midi;
+            if (playing && i % 20 == 0)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 60 + i / 20, uint8_t (90)), 0);
+            p.processBlock (buffer, midi);
+            editor.tick (1.0f / 60.0f);
+        }
+        return drawn;
+    };
+    const int resting = pictures (Editor::View::play, false);
+    check (resting >= 6 && resting <= 12, "in silence the eclipse is drawn about ten times a second (" + juce::String (resting) + ")");
+    check (pictures (Editor::View::sound, true) == 0, "on another page it is not drawn at all");
+    check (pictures (Editor::View::play, true) == 60, "while something sounds it follows every picture");
+    eclipses.front()->setCachedComponentImage (nullptr);
+}
+
 int main (int argc, char* argv[])
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -1685,6 +1938,9 @@ int main (int argc, char* argv[])
     if (part == "projects" || part == "all")
     {
         testProjectsAndSaving();
+        testProjectsCarryTheirSound();
+        testRecipesAtTheEdges();
+        testExportWaitsForTheSound();
         testBlendControllers();
         testFavoritesTogether();
         testSavedSoundsLifecycle();
@@ -1709,6 +1965,7 @@ int main (int argc, char* argv[])
     {
         testThemes();
         testColoursMove();
+        testHiddenEclipseRests();
         testInstantAttackIsDrawn();
     }
     if (part == "new" || part == "studio" || part == "projects" || part == "samples" || part == "themes" || part == "motion")

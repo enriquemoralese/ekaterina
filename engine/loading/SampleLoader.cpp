@@ -389,15 +389,22 @@ bool parsePreset (const juce::var& json, PresetData& preset, juce::String& error
 LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format, const std::function<bool()>& shouldCancel,
                           const juce::File& studioFolder, int studioSource)
 {
+    if (presetFile.existsAsFile())
+        return loadRecipe (presetFile.loadFileAsString(), samplesFolder, format, shouldCancel, studioFolder, studioSource);
+    LoadedProgram missing;
+    missing.error = "preset not found: " + presetFile.getFullPathName();
+    return missing;
+}
+
+LoadedProgram loadRecipe (const juce::String& recipe, const juce::File& samplesFolder, SampleFormat format, const std::function<bool()>& shouldCancel,
+                          const juce::File& studioFolder, int studioSource)
+{
     LoadedProgram loaded;
     PresetData data;
-    if (! presetFile.existsAsFile())
-    {
-        loaded.error = "preset not found: " + presetFile.getFullPathName();
+    const auto json = juce::JSON::parse (recipe);
+    if (! parsePreset (json, data, loaded.error))
         return loaded;
-    }
-    if (! parsePreset (juce::JSON::parse (presetFile.loadFileAsString()), data, loaded.error))
-        return loaded;
+    loaded.recipe = juce::JSON::toString (json, true);
 
     if (data.samplesPath.isNotEmpty())
     {

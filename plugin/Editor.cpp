@@ -1,6 +1,7 @@
 #include "Editor.h"
 
 #include <cmath>
+#include <utility>
 
 namespace
 {
@@ -12,6 +13,11 @@ constexpr int stageLeft = margin + browserWidth + 24;
 constexpr int chipsHeight = 34;
 constexpr int stripWidth = 38;
 constexpr double colourInterval = 50.0;
+constexpr double restingInterval = 32.0;
+constexpr double restingColourInterval = 100.0;
+constexpr float slowColours = 0.4f;
+constexpr double soundHold = 250.0;
+constexpr float restingEclipse = 0.095f;
 constexpr int stageHeight = Editor::baseHeight - headerHeight - keyboardHeight - margin - chipsHeight - 26;
 }
 
@@ -180,6 +186,11 @@ void Editor::show (View v)
     motionPage.setVisible (view == View::motion);
     samplesPage.setVisible (view == View::samples);
     placeColumn();
+    if (view == View::play)
+    {
+        eclipse.catchUp();
+        eclipseWait = restingEclipse;
+    }
     if (view == View::samples)
         owner.openVoices();
     tick (0.0f);
@@ -200,7 +211,7 @@ void Editor::showSettings (bool open)
     placeColumn();
 }
 
-void Editor::followTheme()
+bool Editor::followTheme()
 {
     theme::advance();
     if (settings.isVisible())
@@ -209,13 +220,16 @@ void Editor::followTheme()
     settingsButton.setOn (settings.isVisible(), accent);
     const bool moving = theme::isMoving();
     const double now = juce::Time::getMillisecondCounterHiRes();
-    const bool changed = moving || coloursMoved || std::abs (theme::strength() - shownLight) > 1.0e-4f;
-    if (! changed || (moving && now - lastColours < colourInterval))
-        return;
+    const bool relit = std::abs (theme::strength() - shownLight) > 1.0e-4f;
+    const bool changed = moving || coloursMoved || relit;
+    const bool often = relit || isSounding() || theme::speed() > slowColours;
+    if (! changed || (moving && now - lastColours < (often ? colourInterval : restingColourInterval)))
+        return false;
     lastColours = now;
     coloursMoved = moving;
     shownLight = theme::strength();
     canvas.repaint();
+    return true;
 }
 
 void Editor::showQualityMenu()
@@ -264,11 +278,17 @@ const Processor::Preset* Editor::currentPreset() const
     return owner.activePreset();
 }
 
+bool Editor::isSounding() const { return juce::Time::getMillisecondCounterHiRes() - lastSound < soundHold; }
+
+bool Editor::isResting() const { return ! isSounding() && ! (view == View::play && eclipse.isMoving()); }
+
 void Editor::timerCallback()
 {
+    if (! isShowing())
+        return;
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double elapsed = now - lastTick;
-    if (! eclipse.isMoving() && elapsed < 32.0)
+    if (isResting() && elapsed < restingInterval)
     {
         bool played = false;
         for (int n = 0; n < 128 && ! played; ++n)
@@ -287,9 +307,11 @@ void Editor::tick (float seconds)
     accent = accent.interpolatedWith (target, std::min (1.0f, 5.0f * seconds));
     if (std::abs (accent.getRed() - target.getRed()) + std::abs (accent.getGreen() - target.getGreen()) + std::abs (accent.getBlue() - target.getBlue()) < 14)
         accent = target;
-    followTheme();
-
     const float peak = owner.outputPeak();
+    if (peak > 1.0e-5f)
+        lastSound = juce::Time::getMillisecondCounterHiRes();
+    const bool recoloured = followTheme();
+
     const float level = peak > 1.0e-5f ? juce::jlimit (0.0f, 1.0f, 1.0f + juce::Decibels::gainToDecibels (peak) / 48.0f) : 0.0f;
     for (int n = 0; n < 128; ++n)
     {
@@ -297,10 +319,18 @@ void Editor::tick (float seconds)
         if (const int hits = owner.noteHits (n); hits != seenHits[size_t (n)])
         {
             seenHits[size_t (n)] = hits;
-            eclipse.strike (n, std::max (0.4f, owner.noteLevel (n)));
+            lastSound = juce::Time::getMillisecondCounterHiRes();
+            if (view == View::play)
+                eclipse.strike (n, std::max (0.4f, owner.noteLevel (n)));
         }
     }
-    eclipse.advance (seconds, 0.6f * level * level, owner.pumpGain(), accent);
+    eclipseWait += seconds;
+    if (view == View::play && (recoloured || accent != eclipseAccent || std::abs (theme::strength() - eclipseLight) > 1.0e-4f || eclipseWait >= restingEclipse || ! isResting()))
+    {
+        eclipse.advance (std::exchange (eclipseWait, 0.0f), 0.6f * level * level, owner.pumpGain(), accent);
+        eclipseAccent = accent;
+        eclipseLight = theme::strength();
+    }
     if (view == View::effects)
         for (auto& module : modules)
         {

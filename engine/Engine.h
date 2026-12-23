@@ -283,7 +283,13 @@ public:
     }
     void setTransport (double bpm, double beat, bool rolling) noexcept;
     float pumpGain() const noexcept { return effects.pumpGain(); }
-    void setSpace (const SpaceKernel* kernel) noexcept { pendingSpace.store (kernel, std::memory_order_release); }
+    void setSpace (const SpaceKernel* kernel)
+    {
+        if (kernel != nullptr)
+            convolver.allocate();
+        pendingSpace.store (kernel, std::memory_order_release);
+    }
+    bool holdsSpaceMemory() const noexcept { return convolver.isAllocated(); }
     const SpaceKernel* spaceInUse() const noexcept { return spaceHeld.load (std::memory_order_acquire); }
     float shownOffset (size_t parameter) const noexcept { return shown[parameter].load (std::memory_order_relaxed); }
     float shownSource (size_t source) const noexcept { return shownSources[source].load (std::memory_order_relaxed); }

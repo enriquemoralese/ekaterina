@@ -1,5 +1,16 @@
 # Progress
 
+## Where we are (23/12/2026)
+30 presets, five pages, on `main`. Public repo: https://github.com/enriquemoralese/ekaterina; the prepared samples are in its release `samples-1`. Bells wait until Enrique asks (`docs/BELLS.md`); flutes are on hold.
+
+## Lighter window, songs that keep their sound, safe exports (23/12/2026)
+- Window open and silent, old against new, alternated on the same Mac (M3 Pro): 966 to 264 million instructions a second and about 70 % less energy in Default; 1330 to 470 and about 70 % less in Neon. Frames taken at the same instant differ by at most 4 levels of 255, the grain.
+- About 20 MB less memory per instance without a space.
+- A project carries the text of its preset and of the blended one.
+- Exports: starting right after opening a song lost its first second (reproduced with a test, 0.0000 peak); now it waits for the sound.
+- All 30 presets render as before (`tools/references.py`, engine tests).
+- Not checked inside FL Studio: that it reports an export as offline, which is what turns the wait on.
+
 ## Themes, drawn LFO and knob steps (23/12/2026), look approved by Enrique
 - New Settings button next to the name: Default, Rainbow, Neon, Psychedelic, Holo, with Brightness and Speed. Default is the original window.
 - Measured with the standalone window open and silent: 24 % of one core in Default, 27 % in Neon. Not measured inside FL Studio.
@@ -30,9 +41,6 @@
 - New UI: animated eclipse that reacts to notes, preset browser, effects page, drop a sound to play it.
 - `tools/references.py` tolerance went from 2^-21 to 2^-19: Glass Pad differs from its reference by 1.2e-6 (about -118 dB) after the rebuild. No reference was rewritten.
 - Known: the approved pads sit 4 to 7 dB below the rest (locked), the installer still signs ad hoc, and drums are out of scope.
-
-## Where we are
-Phase 2 on branch `fase-2`, at STOP after round 04: Enrique tries the plugin in FL Studio with the four approved presets (Soft Piano, Ambient Piano, Warm Pad, Glass Pad). Bells are on hold (Enrique, 18/12/2026: "dejalo para despues"); the plan and the Loom idea are in `docs/BELLS.md`. Flutes and voice are on hold (Enrique, 17/12/2026): focus on pads, keys and bells.
 
 ## Phase 0 (done, 16/12/2026)
 - Tools, sources and licences reviewed; plan in `docs/PLAN.md`.
@@ -80,6 +88,7 @@ Phase 2 on branch `fase-2`, at STOP after round 04: Enrique tries the plugin in 
 - Keys run at 11 kHz: at 5.5 kHz notes above MIDI 100 lost their fundamental (measured -71 cents at MIDI 101).
 
 ## Known issues
+- `closing 300 ms into a long recording` (plugin tests, `samples` part) fails now and then because closing takes about 2 s against its 1.5 s limit; the version before 23/12/2026 does it too. Never run two copies of that part at once, `all` included: they share a temporary file and the Trash.
 - Amp at full drive aliases above 2 kHz (worst -42 dB at 18 kHz); at moderate drive it stays below -80 dB. Clean full drive needs about 16x oversampling, roughly 3 times the CPU.
 - Amp costs 3.0 % of one core and Degrade with drive 1.7 %, above the 1 % per effect set in `docs/EFFECTS.md`. With them, pad C reaches 8.7 % and keys B 9.6 % on 8-note chords (target 8 %, maximum 12 %).
 - Keys B's sample-and-hold grit puts aliased partials near high notes on purpose (tuning reading -17 cents at MIDI 106, aliasing gate -61 dB).
@@ -91,7 +100,8 @@ Phase 2 on branch `fase-2`, at STOP after round 04: Enrique tries the plugin in 
 - The commit gate's review diff covers Python only; C++ needs its own clean-context review.
 
 ## Waiting on Enrique
-- His report from FL Studio.
-- Later: the bell rebuild. Loom 2 (AIR, additive) is installed on his Mac with about 40 bell presets he likes as references; its presets cannot be loaded from outside, so the reference audio has to be exported from FL. Nothing downloaded.
-- What to do with Under and Amp: inaudible on the soft piano at the round 04 settings.
-- A decision on the effects' CPU and full-drive aliasing cost.
+- Try in FL Studio: export with HQ, MPE, dragging a chop to the playlist, and the chop following the song.
+- Listen to the studio instruments, the spaces, the voices and the drawn LFOs.
+- Later: the bell rebuild. Loom 2 (AIR, additive) is installed on his Mac with about 40 bell presets he likes as references; the reference audio has to be exported from FL. Dark Toll measures almost no energy on the harmonics of C6, a first lead.
+- What to do with Under and Amp: inaudible on the soft piano at the round 04 settings. Their CPU and full-drive aliasing cost is still his call.
+- Decided on 23/12/2026: levels between presets and between octaves stay as they are.
