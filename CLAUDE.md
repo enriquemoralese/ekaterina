@@ -14,7 +14,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 3. Measurements prove something is broken, never that it is good. Only Enrique's ears approve a sound.
 4. Vague feedback ("too synthy", "cheap", "thin"): turn it into 2 or 3 technical causes and render one fix per cause as A/B/C.
 5. If a sound fails three rounds, rebuild it another way and say so.
-6. Write likes and rejections into `TASTE.md`. Keep `CLAUDE.md`, `PROGRESS.md` and `TASTE.md` current.
+6. Write likes and rejections into `TASTE.md`. That file is private: it stays on Enrique's Mac, out of git, and is never published. Keep `CLAUDE.md`, `PROGRESS.md` and `TASTE.md` current.
 7. If a limit hurts the sound, do not hide it: say what doing it right costs and let Enrique decide.
 8. At every STOP, include a table of install size, RAM, CPU playing, CPU in silence and load time, compared with the last phase.
 9. Everything in English: plugin text, code, tests, commits, docs, kits. Parameter IDs are frozen.
