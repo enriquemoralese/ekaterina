@@ -7,6 +7,7 @@
 #include "Effects.h"
 #include "HalfTime.h"
 #include "Envelope.h"
+#include "Equalizer.h"
 #include "Filters.h"
 #include "Fm.h"
 #include "Interpolator.h"
@@ -200,6 +201,40 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "mod12Amount", "Mod 12 Amount", { -1.0f, 1.0f, 0.0f }, "", false },
     { "halfTime", "Half-Time", { 0.0f, 1.0f, 0.0f }, "", false },
     { "halfTimeLength", "Half-Time Length", { 0.0f, 3.0f, 2.0f }, "", false, true },
+    { "eq", "EQ", { 0.0f, 1.0f, 0.0f }, "", false, true },
+    { "eqLevel", "EQ Output", { -12.0f, 12.0f, 0.0f }, "dB", false },
+    { "eq1On", "EQ Low Cut", { 0.0f, 1.0f, 0.0f }, "", false, true },
+    { "eq1Freq", "EQ Low Cut Frequency", { 20.0f, 20000.0f, 30.0f }, "Hz", true },
+    { "eq1Slope", "EQ Low Cut Slope", { 0.0f, 3.0f, 1.0f }, "", false, true },
+    { "eq1Q", "EQ Low Cut Resonance", { 0.5f, 4.0f, 0.7071f }, "", true },
+    { "eq2On", "EQ Low Shelf", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq2Freq", "EQ Low Shelf Frequency", { 20.0f, 20000.0f, 120.0f }, "Hz", true },
+    { "eq2Gain", "EQ Low Shelf Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq2Q", "EQ Low Shelf Resonance", { 0.4f, 2.0f, 0.7071f }, "", true },
+    { "eq3On", "EQ Bell 1", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq3Freq", "EQ Bell 1 Frequency", { 20.0f, 20000.0f, 300.0f }, "Hz", true },
+    { "eq3Gain", "EQ Bell 1 Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq3Q", "EQ Bell 1 Width", { 0.3f, 40.0f, 1.0f }, "", true },
+    { "eq4On", "EQ Bell 2", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq4Freq", "EQ Bell 2 Frequency", { 20.0f, 20000.0f, 800.0f }, "Hz", true },
+    { "eq4Gain", "EQ Bell 2 Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq4Q", "EQ Bell 2 Width", { 0.3f, 40.0f, 1.0f }, "", true },
+    { "eq5On", "EQ Bell 3", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq5Freq", "EQ Bell 3 Frequency", { 20.0f, 20000.0f, 2500.0f }, "Hz", true },
+    { "eq5Gain", "EQ Bell 3 Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq5Q", "EQ Bell 3 Width", { 0.3f, 40.0f, 1.0f }, "", true },
+    { "eq6On", "EQ Bell 4", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq6Freq", "EQ Bell 4 Frequency", { 20.0f, 20000.0f, 6000.0f }, "Hz", true },
+    { "eq6Gain", "EQ Bell 4 Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq6Q", "EQ Bell 4 Width", { 0.3f, 40.0f, 1.0f }, "", true },
+    { "eq7On", "EQ High Shelf", { 0.0f, 1.0f, 1.0f }, "", false, true },
+    { "eq7Freq", "EQ High Shelf Frequency", { 20.0f, 20000.0f, 10000.0f }, "Hz", true },
+    { "eq7Gain", "EQ High Shelf Gain", { -30.0f, 30.0f, 0.0f }, "dB", false },
+    { "eq7Q", "EQ High Shelf Resonance", { 0.4f, 2.0f, 0.7071f }, "", true },
+    { "eq8On", "EQ High Cut", { 0.0f, 1.0f, 0.0f }, "", false, true },
+    { "eq8Freq", "EQ High Cut Frequency", { 20.0f, 20000.0f, 16000.0f }, "Hz", true },
+    { "eq8Slope", "EQ High Cut Slope", { 0.0f, 3.0f, 1.0f }, "", false, true },
+    { "eq8Q", "EQ High Cut Resonance", { 0.5f, 4.0f, 0.7071f }, "", true },
 } };
 
 inline std::array<std::atomic<float>*, parameterDescriptions.size()> parameterList (Parameters& p) noexcept
@@ -477,6 +512,7 @@ private:
     Reverb reverb;
     EffectsRack effects;
     HalfTime halfTime;
+    Equalizer equalizer;
     Patch::ReverbSettings liveSpace;
     Degrade degrade;
     Amp amp;

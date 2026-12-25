@@ -74,6 +74,37 @@ void styleMenus (juce::LookAndFeel& l)
     l.setColour (juce::CaretComponent::caretColourId, look::text);
 }
 
+void paintPower (juce::Graphics& g, const juce::Component& c, bool on, juce::Colour accent)
+{
+    const auto dot = juce::Rectangle<float> (9.0f, 9.0f).withCentre ({ float (c.getWidth()) - 21.0f, 21.0f });
+    if (! on)
+    {
+        g.setColour (look::quiet);
+        g.drawEllipse (dot, 1.3f);
+        return;
+    }
+    const auto colour = theme::at (c, dot.getCentre(), accent);
+    g.setColour (colour.withAlpha (0.2f));
+    g.fillEllipse (dot.expanded (4.0f));
+    g.setColour (colour);
+    g.fillEllipse (dot);
+}
+
+void paintMenuButton (juce::Graphics& g, const juce::Component& c, const juce::String& text, bool quiet, juce::Colour accent)
+{
+    auto area = c.getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (juce::Colour (c.isMouseOver() ? 0xff2f2935 : 0xff231e28));
+    g.fillRoundedRectangle (area, 6.0f);
+    const auto arrow = area.removeFromRight (20.0f);
+    juce::Path p;
+    p.addTriangle (arrow.getX() + 3.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 11.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 7.0f, arrow.getCentreY() + 3.0f);
+    g.setColour (theme::at (c, p.getBounds().getCentre(), accent));
+    g.fillPath (p);
+    g.setColour (quiet ? look::quiet : look::text);
+    g.setFont (look::font (13.5f));
+    g.drawFittedText (text, area.withTrimmedLeft (9.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+
 Knob::Knob (Processor& p, const juce::String& id, const juce::String& label)
     : owner (p), index (ekaterina::indexOf (std::string_view (id.toRawUTF8()))), parameter (find (p, id)), name (label), dial (parameter), attachment (parameter, dial)
 {
@@ -295,7 +326,7 @@ void Knob::paint (juce::Graphics& g)
     g.strokePath (track, stroke);
 
     const auto& range = parameter.getNormalisableRange();
-    const float zero = range.start < 0.0f && range.end > 0.0f && (parameter.paramID == "air" || parameter.paramID == "blendOctave" || parameter.paramID == "vocalFormant" || parameter.paramID == "vocalLevel") ? parameter.convertTo0to1 (0.0f) : parameter.paramID == "vocalSpeed" ? parameter.convertTo0to1 (1.0f) : 0.0f;
+    const float zero = range.start < 0.0f && range.end > 0.0f && (parameter.paramID == "air" || parameter.paramID == "blendOctave" || parameter.paramID == "vocalFormant" || parameter.paramID == "vocalLevel" || parameter.paramID.startsWith ("eq")) ? parameter.convertTo0to1 (0.0f) : parameter.paramID == "vocalSpeed" ? parameter.convertTo0to1 (1.0f) : 0.0f;
     const float from = dialStart + zero * (dialEnd - dialStart);
     if (std::abs (angle - from) > 0.01f)
     {
@@ -607,22 +638,7 @@ void EffectModule::paint (juce::Graphics& g)
     g.setFont (look::font (15.5f, true));
     g.drawText (title, 16, 10, getWidth() - 60, 22, juce::Justification::centredLeft);
     if (canSwitch())
-    {
-        const auto dot = juce::Rectangle<float> (9.0f, 9.0f).withCentre ({ area.getRight() - 21.0f, 21.0f });
-        if (on)
-        {
-            const auto colour = theme::at (*this, dot.getCentre(), accent);
-            g.setColour (colour.withAlpha (0.2f));
-            g.fillEllipse (dot.expanded (4.0f));
-            g.setColour (colour);
-            g.fillEllipse (dot);
-        }
-        else
-        {
-            g.setColour (look::quiet);
-            g.drawEllipse (dot, 1.3f);
-        }
-    }
+        paintPower (g, *this, on, accent);
     const auto place = screen();
     const auto shape = glyph (place);
     const juce::Graphics::ScopedSaveState saved (g);
@@ -1104,18 +1120,8 @@ void ChoiceButton::refresh()
 
 void ChoiceButton::paint (juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat().reduced (1.0f);
-    g.setColour (juce::Colour (isMouseOver() ? 0xff2f2935 : 0xff231e28));
-    g.fillRoundedRectangle (area, 6.0f);
-    const auto arrow = area.removeFromRight (20.0f);
-    juce::Path p;
-    p.addTriangle (arrow.getX() + 3.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 11.0f, arrow.getCentreY() - 2.0f, arrow.getX() + 7.0f, arrow.getCentreY() + 3.0f);
-    g.setColour (theme::at (*this, p.getBounds().getCentre(), accent));
-    g.fillPath (p);
     const bool off = whenOff.isNotEmpty() && parameter.getValue() <= 0.0f;
-    g.setColour (off ? look::quiet : look::text);
-    g.setFont (look::font (13.5f));
-    g.drawFittedText (off ? whenOff : prefix + shown, area.withTrimmedLeft (9.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    paintMenuButton (g, *this, off ? whenOff : prefix + shown, off, accent);
 }
 
 void ChoiceButton::mouseDown (const juce::MouseEvent&)
@@ -1131,6 +1137,36 @@ void ChoiceButton::mouseDown (const juce::MouseEvent&)
             return;
         setWithGesture (safe->parameter, float (choice - 1));
         safe->refresh();
+    });
+}
+
+void MenuButton::setAccent (juce::Colour c)
+{
+    if (accent != c)
+    {
+        accent = c;
+        repaint();
+    }
+}
+
+void MenuButton::setText (const juce::String& now, bool isQuiet)
+{
+    if (text != now || quiet != isQuiet)
+    {
+        text = now;
+        quiet = isQuiet;
+        repaint();
+    }
+}
+
+void MenuButton::mouseDown (const juce::MouseEvent&)
+{
+    juce::PopupMenu menu;
+    fill (menu);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<MenuButton> (this)] (int choice)
+    {
+        if (safe != nullptr && choice != 0)
+            safe->chosen (choice);
     });
 }
 

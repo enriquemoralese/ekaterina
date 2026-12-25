@@ -1,7 +1,14 @@
 # Progress
 
 ## Where we are (23/12/2026)
-30 presets, five pages, on `main`. Public repo: https://github.com/enriquemoralese/ekaterina; the prepared samples are in its release `samples-1`. Bells wait until Enrique asks (`docs/BELLS.md`); flutes are on hold.
+30 presets, six pages, on `main`. Public repo: https://github.com/enriquemoralese/ekaterina; the prepared samples are in its release `samples-1`. Bells wait until Enrique asks (`docs/BELLS.md`); flutes are on hold.
+
+## EQ (23/12/2026)
+- Its own tab, chosen by Enrique among three placements. Eight bands dragged over the live spectrum, seven ready curves (Low Cut, High Cut, Room for the 808, Room for Vocals, Less Mud, Air, Old Radio) and Flat.
+- Spectrum and heatmap always together, without a selector.
+- A point at the bottom is muted: its frequency falls 137 dB or more, and at the narrowest width a note one semitone away loses 0.7 dB. Gain up to +30 dB, width up to Q 40.
+- Measured: within 0.6 dB of the analog curves up to 20 kHz in HQ with cuts down to -24 dB and boosts up to 12, no clicks, no allocations, no delay. All 14 filters at once cost 0.56 % of a core at 96 kHz (M3 Pro); off, it only reads its knobs and the 30 presets stay the same.
+- The ready curves come from common practice, not from listening: nobody has judged them yet. Not tried inside FL Studio.
 
 ## Half-Time and a simpler window (23/12/2026)
 - Half-Time in Effects: one click, 1 beat to 2 bars, a mix. Measured: an octave down within 1 cent, no clicks, no allocations.

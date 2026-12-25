@@ -224,6 +224,7 @@ void Engine::prepare (double sampleRate)
     reverb.prepare (fs);
     effects.prepare (fs);
     halfTime.prepare (fs);
+    equalizer.prepare (fs);
     smoothingCoefficient = float (std::exp (-1.0 / (0.02 * fs)));
     residueCoefficient = float (std::exp (-1.0 / (0.002 * fs)));
     limiter.prepare (fs);
@@ -406,6 +407,7 @@ void Engine::configureMaster (const Patch& patch) noexcept
     effects.snap (effectSettings());
     effects.reset();
     halfTime.reset();
+    equalizer.reset();
 }
 
 void Engine::updateBend() noexcept
@@ -446,7 +448,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
     if (parameters.bendRange.load() != appliedBendRange)
         updateBend();
 
-    if (insertLeft == nullptr && numEvents == 0 && activeVoices() == 0 && reverb.isIdle() && convolver.isIdle() && effects.isIdle() && halfTime.isIdle() && std::abs (residueLeft) + std::abs (residueRight) < 1.0e-7f)
+    if (insertLeft == nullptr && numEvents == 0 && activeVoices() == 0 && reverb.isIdle() && convolver.isIdle() && effects.isIdle() && halfTime.isIdle() && equalizer.isIdle() && std::abs (residueLeft) + std::abs (residueRight) < 1.0e-7f)
     {
         if (! idle)
         {
@@ -470,6 +472,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
         smoothedCutoff = live (indexOf ("tone"), parameters.tone.load());
         effects.snap (effectSettings());
         halfTime.rest (numSamples, parameters.get (Extra::halfTime), int (std::lround (parameters.get (Extra::halfTimeLength))), effects.beatNow(), effects.tempo(), rollingNow);
+        equalizer.reset();
         effects.advanceBeats (numSamples);
         if (current != nullptr)
             followSpace (0, true);
@@ -1216,6 +1219,7 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
     {
         halfTime.process (l, r, numSamples, parameters.get (Extra::halfTime), int (std::lround (parameters.get (Extra::halfTimeLength))), effects.beatNow(), effects.tempo(), rollingNow);
         effects.finish (l, r, numSamples);
+        equalizer.process (l, r, numSamples, eqSettings ([this] (size_t offset) { return parameters.get (Extra::eq, int (offset)); }));
     }
 
     const float targetGain = dbToGain (parameters.volume.load()) * (current != nullptr ? dbToGain (current->patch.master.gainDb) : 1.0f);

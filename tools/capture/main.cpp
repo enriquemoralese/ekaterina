@@ -86,10 +86,10 @@ bool captureThemes (Processor& p, Editor& e, const juce::File& folder)
             e.tick (1.0f / 60.0f);
         std::cout << title << ": " << std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - start).count() / 60.0 << " ms per frame" << std::endl;
         e.showSettings (false);
-        for (const auto& [view, name] : std::initializer_list<std::pair<Editor::View, const char*>> { { Editor::View::sound, " sound.png" }, { Editor::View::samples, " samples.png" }, { Editor::View::effects, " effects.png" }, { Editor::View::motion, " motion.png" } })
+        for (const auto& [view, name] : std::initializer_list<std::pair<Editor::View, const char*>> { { Editor::View::sound, " sound.png" }, { Editor::View::samples, " samples.png" }, { Editor::View::effects, " effects.png" }, { Editor::View::motion, " motion.png" }, { Editor::View::eq, " eq.png" } })
         {
             e.show (view);
-            run (p, e, 4, {});
+            run (p, e, view == Editor::View::eq ? 40 : 4, {});
             saved = save (e, folder.getChildFile (title + name)) && saved;
         }
     }
@@ -147,6 +147,18 @@ int main (int argc, char* argv[])
             saved = save (editor, folder.getChildFile (name + " half-time.png")) && saved;
             for (const auto* id : { "halfTime", "echo", "pump", "drive" })
                 processor.setKnob (id, 0.0f);
+            editor.show (Editor::View::eq);
+            run (processor, editor, 50, { 41, 53, 60, 64 });
+            saved = save (editor, folder.getChildFile (name + " eq off.png")) && saved;
+            for (const auto& preset : EqPreset::all())
+            {
+                preset.apply (processor);
+                run (processor, editor, 50, { 41, 53, 60, 64 });
+                saved = save (editor, folder.getChildFile (name + " eq " + preset.name + ".png")) && saved;
+            }
+            EqPreset { "Mute", { { "eq3Freq", 880.0f }, { "eq3Gain", -30.0f }, { "eq3Q", 12.0f }, { "eq5Freq", 3000.0f }, { "eq5Gain", -30.0f }, { "eq2Gain", -30.0f }, { "eq2Freq", 60.0f } } }.apply (processor);
+            run (processor, editor, 40, { 41, 53, 60, 64 });
+            saved = save (editor, folder.getChildFile (name + " eq muted.png")) && saved;
             editor.show (Editor::View::motion);
             run (processor, editor, 20, {});
             saved = save (editor, folder.getChildFile (name + " fresh motion.png")) && saved;

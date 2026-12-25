@@ -2,6 +2,7 @@
 
 #include "Decimator.h"
 #include "Engine.h"
+#include "Scope.h"
 #include "Vocal.h"
 #include "loading/SampleLoader.h"
 #include "loading/VocalLoader.h"
@@ -157,6 +158,11 @@ public:
     float shownSource (ekaterina::Source source) const noexcept { return engine.shownSource (size_t (source)); }
     float noteLevel (int note) const noexcept { return float (noteLevels[size_t (note & 127)].load (std::memory_order_relaxed)) / 127.0f; }
     int noteHits (int note) const noexcept { return int (hits[size_t (note & 127)].load (std::memory_order_relaxed)); }
+    /** What leaves the plugin, for drawing it. */
+    Scope& scope() noexcept { return heard; }
+    /** The rate the engine works at, twice the song's in HQ. */
+    double soundRate() const noexcept { return engineRate; }
+    double songRate() const noexcept { return hostRate; }
     float outputPeak() noexcept { return peak.exchange (0.0f); }
     float pumpGain() const noexcept { return pumpNow.load (std::memory_order_relaxed); }
 
@@ -252,6 +258,7 @@ private:
     std::array<std::atomic<uint8_t>, 128> noteLevels {};
     std::array<std::atomic<uint32_t>, 128> hits {};
     std::atomic<float> peak { 0.0f };
+    Scope heard;
     std::atomic<float> pumpNow { 1.0f };
     juce::StringArray missingParameters;
 

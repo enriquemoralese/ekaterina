@@ -69,6 +69,17 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
         return value < float (ekaterina::studioInstruments.size()) ? ekaterina::studioInstruments[size_t (juce::roundToInt (value))].name : "-";
     if (id == "halfTimeLength")
         return juce::StringArray { "1 beat", "2 beats", "1 bar", "2 bars" }[juce::roundToInt (value)];
+    if (id == "eq" || (id.startsWith ("eq") && id.endsWith ("On")))
+        return value > 0.5f ? "On" : "Off";
+    if (id.startsWith ("eq") && id.endsWith ("Slope"))
+        return juce::String (12 * (1 + juce::roundToInt (value))) + " dB / oct";
+    if (id.startsWith ("eq") && id.endsWith ("Q"))
+        return "Q " + juce::String (value, 2);
+    if (id.startsWith ("eq") && juce::String (d.unit) == "dB")
+    {
+        const auto decibels = id == "eqLevel" ? double (value) : ekaterina::eqDecibels (double (value));
+        return decibels <= ekaterina::eqSilence ? juce::String ("Muted") : (decibels > 0.05 ? "+" : "") + juce::String (std::abs (decibels) < 0.05 ? 0.0 : decibels, 1) + " dB";
+    }
     if (id == "spaceType")
         return spaceNames()[juce::roundToInt (value)];
     if (id.startsWith ("layer"))
@@ -88,6 +99,21 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
     if (id == "air")
         return (value > 0.05f ? "+" : "") + juce::String (value, 1) + " dB";
     return juce::String (juce::roundToInt (value * 100.0f)) + " %";
+}
+
+/** What valueText writes for the EQ, read back when it is typed in the host. */
+float eqValue (const ekaterina::ParameterDescription& d, const juce::String& text)
+{
+    const juce::String id (d.id);
+    const auto written = text.trim().toLowerCase();
+    const float number = written.trimCharactersAtStart ("q ").getFloatValue();
+    if (id == "eq" || id.endsWith ("On"))
+        return written == "on" || number > 0.5f ? 1.0f : 0.0f;
+    if (id.endsWith ("Slope"))
+        return number / 12.0f - 1.0f;
+    if (id.endsWith ("Gain"))
+        return written.startsWith ("mute") ? -ekaterina::eqReach : float (ekaterina::eqKnob (double (number)));
+    return id.endsWith ("Freq") && written.containsChar ('k') ? 1000.0f * number : number;
 }
 
 juce::String drawingText (const ekaterina::Drawing& drawing) { return drawing.isEmpty() ? juce::String() : juce::JSON::toString (ekaterina::drawingToVar (drawing), true); }
@@ -138,17 +164,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     constexpr auto halfTime = ekaterina::indexOf (ekaterina::Extra::halfTime);
+    constexpr auto eq = ekaterina::indexOf (ekaterina::Extra::eq);
     const auto addKnob = [&layout] (size_t i)
     {
         const auto& d = ekaterina::parameterDescriptions[i];
+        auto texts = juce::AudioParameterFloatAttributes {}.withLabel (d.unit).withStringFromValueFunction ([d] (float value, int) { return valueText (d, value); });
+        if (i >= eq)
+            texts = texts.withValueFromStringFunction ([d] (const juce::String& text) { return eqValue (d, text); });
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : 5 },
+            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : i < eq ? 5 : 6 },
             d.name,
             rangeOf (d),
             d.range.defaultValue,
-            juce::AudioParameterFloatAttributes {}
-                .withLabel (d.unit)
-                .withStringFromValueFunction ([d] (float value, int) { return valueText (d, value); })));
+            texts));
     };
     for (size_t i = 0; i < halfTime; ++i)
         addKnob (i);
@@ -836,6 +864,8 @@ void Processor::renderSounds (float* left, float* right, int numSamples, const s
         (partner.parameters.*id).store ((engine.parameters.*id).load (std::memory_order_relaxed), std::memory_order_relaxed);
     for (const auto e : { Extra::glide, Extra::voiceMode, Extra::mpe, Extra::human, Extra::halfTime, Extra::halfTimeLength })
         partner.parameters.extra[size_t (e)].store (engine.parameters.get (e), std::memory_order_relaxed);
+    for (size_t e = size_t (Extra::eq); e < ekaterina::extraCount; ++e)
+        partner.parameters.extra[e].store (engine.parameters.extra[e].load (std::memory_order_relaxed), std::memory_order_relaxed);
     const float goal = on ? engine.parameters.get (Extra::blend) : 0.0f;
     const int shift = 12 * juce::roundToInt (engine.parameters.get (Extra::blendOctave));
     size_t next = 0;
@@ -942,6 +972,8 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
             done += chunk;
         }
     }
+    if (n > 0 && buffer.getNumChannels() > 0)
+        heard.write (buffer.getReadPointer (0), buffer.getReadPointer (std::min (1, buffer.getNumChannels() - 1)), n);
     midi.clear();
     pumpNow.store (engine.pumpGain(), std::memory_order_relaxed);
     if (n > 0)

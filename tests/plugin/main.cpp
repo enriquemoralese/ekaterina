@@ -1,5 +1,6 @@
 #include "Eclipse.h"
 #include "Editor.h"
+#include "EqPage.h"
 #include "LfoEditor.h"
 #include "Processor.h"
 #include "UserSounds.h"
@@ -500,6 +501,267 @@ void testSimpleWindow()
     check (difference (plain, chip.createComponentSnapshot (chip.getLocalBounds())) > 0.0, "the LFO to drag shows the wave drawn by hand");
 }
 
+void testEqPage()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    Editor editor (p);
+    editor.show (Editor::View::play);
+    pump (p, 50, true);
+    check (p.scope().written() == 0, "nothing is collected for the spectrum while its page is closed");
+    editor.show (Editor::View::eq);
+    pump (p, 100, true);
+    check (p.scope().written() > 0, "the open page follows the sound");
+
+    std::vector<EqGraph*> graphs;
+    gather (editor, graphs);
+    std::vector<EqPanel*> panels;
+    gather (editor, panels);
+    std::vector<EffectModule*> modules;
+    gather (editor, modules);
+    check (graphs.size() == 1 && panels.size() == 1 && ! modules.empty(), "the EQ has its own page");
+    if (graphs.empty() || panels.empty() || modules.empty())
+        return;
+    auto& graph = *graphs.front();
+    auto& panel = *panels.front();
+    const auto event = [] (juce::Component& c, juce::Point<float> at, juce::Point<float> from, int clicks = 1, int keys = 0)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier | keys), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &c, &c, now, from, now, clicks, at != from };
+    };
+    const auto drag = [&] (juce::Point<float> from, juce::Point<float> to, int keys = 0)
+    {
+        graph.mouseDown (event (graph, from, from, 1, keys));
+        graph.mouseDrag (event (graph, from + 0.5f * (to - from), from, 1, keys));
+        graph.mouseDrag (event (graph, to, from, 1, keys));
+        graph.mouseUp (event (graph, to, from, 1, keys));
+        pump (p, 60);
+    };
+    const auto twice = [&] (juce::Point<float> at) { graph.mouseDoubleClick (event (graph, at, at, 2)); pump (p, 60); };
+
+    const auto corner = [] (juce::Component& c) { return c.createComponentSnapshot ({ c.getWidth() - 36, 2, 34, 36 }, true, 2.0f); };
+    for (const float state : { 0.0f, 1.0f })
+    {
+        p.setKnob ("eq", state);
+        p.setKnob ("drive", state);
+        editor.tick (0.016f);
+        check (difference (corner (panel), corner (*modules[1])) < 1.0, state > 0.5f ? "lit, its power button is the one of every effect" : "off, its power button is the one of every effect");
+    }
+    p.setKnob ("drive", 0.0f);
+    const juce::Point<float> power { float (panel.getWidth()) - 21.0f, 21.0f };
+    panel.mouseUp (event (panel, power, power));
+    check (p.knob ("eq") < 0.5f, "the power button turns it off");
+    pump (p, 60);
+
+    drag (graph.placeOf (3), graph.placeOf (3));
+    check (p.knob ("eq") < 0.5f && graph.chosenBand() == 3, "a click only chooses a band");
+    drag (graph.placeOf (3), { graph.xOf (1500.0f), graph.yOf (-6.0f) });
+    check (p.knob ("eq") > 0.5f && std::abs (p.knob ("eq4Freq") - 1500.0f) < 15.0f && std::abs (p.knob ("eq4Gain") + 6.0f) < 0.1f, "dragging a point moves its band and turns the EQ on: " + juce::String (p.knob ("eq4Freq")) + " Hz, " + juce::String (p.knob ("eq4Gain")) + " dB");
+    p.undo();
+    check (p.knob ("eq") < 0.5f && std::abs (p.knob ("eq4Freq") - 800.0f) < 1.0f && std::abs (p.knob ("eq4Gain")) < 0.01f, "one undo takes the whole drag back");
+    p.redo();
+    editor.tick (0.016f);
+    const auto here = graph.placeOf (3);
+    drag (here, here + juce::Point<float> (0.0f, -40.0f), juce::ModifierKeys::shiftModifier);
+    check (std::abs (graph.placeOf (3).y - here.y + 6.0f) < 0.5f, "Shift moves it finely");
+
+    drag (graph.placeOf (0), { graph.xOf (90.0f), graph.yOf (6.0f) });
+    check (p.knob ("eq1On") > 0.5f && std::abs (p.knob ("eq1Freq") - 90.0f) < 1.0f && std::abs (p.knob ("eq1Q") - 1.41f) < 0.02f, "a cut turns on when it is dragged, and up is resonance");
+    twice (graph.placeOf (0));
+    check (p.knob ("eq1On") < 0.5f && p.knob ("eq") > 0.5f, "a double click on a point switches it off");
+    twice (graph.placeOf (0));
+    check (p.knob ("eq1On") > 0.5f, "and on again");
+    const float before = p.knob ("eq5Freq");
+    drag (graph.placeOf (4), { graph.xOf (880.0f), float (graph.getHeight()) });
+    const auto down = graph.placeOf (4);
+    const auto* mute = p.state().getParameter ("eq5Gain");
+    const auto brightness = [&graph] (float hz, float decibels)
+    {
+        const auto picture = graph.createComponentSnapshot (graph.getLocalBounds(), true, 2.0f);
+        return picture.getPixelAt (juce::roundToInt (2.0f * graph.xOf (hz)), juce::roundToInt (2.0f * graph.yOf (decibels))).getBrightness();
+    };
+    const auto curveAt = [&p] (float hz)
+    {
+        const auto now = ekaterina::eqSettings ([&p] (size_t i) { return p.knob (ekaterina::parameterDescriptions[ekaterina::indexOf (ekaterina::Extra::eq) + i].id); });
+        return float (ekaterina::EqCurve (now, p.soundRate()).decibels (double (hz)));
+    };
+    const bool drawn = brightness (700.0f, curveAt (700.0f)) > 0.5f && brightness (3300.0f, curveAt (3300.0f)) > 0.5f;
+    check (drawn, "the curve that is heard is drawn: " + juce::String (curveAt (700.0f)) + " dB, " + juce::String (brightness (700.0f, curveAt (700.0f))));
+    check (p.knob ("eq5Gain") <= -30.0f && mute->getCurrentValueAsText() == "Muted" && std::abs (down.y - graph.yOf (-200.0f)) < 0.01f && down.y > graph.yOf (-24.0f) + 20.0f, "a point goes down to the bottom edge, and there it is muted");
+    drag (down, { graph.xOf (before), graph.yOf (0.0f) });
+    check (std::abs (p.knob ("eq5Gain")) < 0.01f, "and comes back to flat");
+    twice ({ graph.xOf (5000.0f), graph.yOf (5.0f) });
+    check (std::abs (p.knob ("eq6Freq") - 5000.0f) < 50.0f && std::abs (p.knob ("eq6Gain") - 5.0f) < 0.1f && graph.chosenBand() == 5, "a double click on an empty spot brings the nearest free bell");
+    const juce::MouseWheelDetails up { 0.0f, 0.1f, false, false, false };
+    graph.mouseWheelMove (event (graph, graph.placeOf (5), graph.placeOf (5)), up);
+    check (p.knob ("eq6Q") > 1.01f, "the wheel makes it narrower");
+    for (const float hz : { 300.0f, 2000.0f })
+        twice ({ graph.xOf (hz), graph.yOf (-9.0f) });
+    twice ({ graph.xOf (13000.0f), graph.yOf (12.0f) });
+    check (p.notice().contains ("in use"), "with the four bells taken it says so");
+
+    juce::StringArray wrong;
+    for (const auto& preset : EqPreset::all())
+    {
+        for (const auto& [id, value] : preset.knobs)
+        {
+            auto* parameter = p.state().getParameter (id);
+            if (parameter == nullptr || value < parameter->getNormalisableRange().start || value > parameter->getNormalisableRange().end)
+                wrong.add (juce::String (preset.name) + " " + id);
+        }
+        preset.apply (p);
+        const auto matches = std::count_if (EqPreset::all().begin(), EqPreset::all().end(), [&p] (const auto& other) { return other.isIn (p); });
+        if (! preset.isIn (p) || matches != 1 || p.knob ("eq") < 0.5f)
+            wrong.add (preset.name);
+        if (preset.mainBand() < 0 || preset.mainBand() > 7)
+            wrong.add (juce::String (preset.name) + " band");
+    }
+    check (EqPreset::all().size() == 7 && wrong.isEmpty(), "every preset sets the whole curve and is told apart " + wrong.joinIntoString (", "));
+    pump (p, 60);
+    EqPreset::all()[2].apply (p);
+    pump (p, 60);
+    p.undo();
+    check (EqPreset::all().back().isIn (p), "one undo takes a whole preset back");
+    EqPreset::flatten (p);
+    check (p.knob ("eq") > 0.5f && p.knob ("eq1On") < 0.5f && std::abs (p.knob ("eq4Gain")) < 0.01f, "Flat clears the curve");
+}
+
+void testSpectrum()
+{
+    Scope scope;
+    Spectrum spectrum;
+    int at = 0;
+    const auto feed = [&] (int frames, int skip)
+    {
+        at += skip;
+        bool ghost = false;
+        for (int f = 0; f < frames; ++f)
+        {
+            std::vector<float> x (800);
+            for (auto& v : x)
+                v = 0.5f * float (std::sin (2.0 * juce::MathConstants<double>::pi * 1000.0 * double (at++) / 48000.0));
+            scope.write (x.data(), x.data(), 800);
+            spectrum.follow (scope, 48000.0, 0.0167f);
+            for (int c = 0; c < Spectrum::columns; ++c)
+                ghost = ghost || (spectrum.at (c) > Spectrum::lowest && std::abs (std::log2 (20.0f * std::pow (1000.0f, float (c) / float (Spectrum::columns - 1)) / 1000.0f)) > 0.5f);
+        }
+        return ! ghost;
+    };
+    scope.watch (true);
+    const bool first = feed (60, 0);
+    int top = 0;
+    for (int c = 0; c < Spectrum::columns; ++c)
+        top = spectrum.at (c) > spectrum.at (top) ? c : top;
+    const float peak = 20.0f * std::pow (1000.0f, float (top) / float (Spectrum::columns - 1));
+    check (std::abs (peak - 1000.0f) < 40.0f && spectrum.at (top) > -9.0f && spectrum.at (top) < -5.0f, "a tone is drawn in its place and at its level: " + juce::String (peak) + " Hz, " + juce::String (spectrum.at (top)) + " dB");
+    scope.watch (false);
+    scope.watch (true);
+    check (first && feed (60, 12345), "opening the page again never draws sound that is not there");
+}
+
+void testHeatmap()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    Editor editor (p);
+    editor.show (Editor::View::eq);
+    std::vector<EqGraph*> graphs;
+    gather (editor, graphs);
+    if (graphs.empty())
+    {
+        check (false, "the EQ page has its graph");
+        return;
+    }
+    auto& graph = *graphs.front();
+    std::vector<float> x (800);
+    int at = 0;
+    for (int f = 0; f < 60; ++f)
+    {
+        for (auto& v : x)
+            v = 0.5f * float (std::sin (2.0 * juce::MathConstants<double>::pi * 1500.0 * double (at++) / 48000.0));
+        p.scope().write (x.data(), x.data(), 800);
+        graph.follow (0.0167f);
+    }
+    const auto light = [&graph] (float hz, float decibels)
+    {
+        const auto picture = graph.createComponentSnapshot (graph.getLocalBounds(), true, 1.0f);
+        return picture.getPixelAt (juce::roundToInt (graph.xOf (hz)), juce::roundToInt (graph.yOf (decibels))).getBrightness();
+    };
+    check (light (1500.0f, 15.0f) > 0.4f && light (1500.0f, -15.0f) > 0.4f && light (950.0f, 15.0f) < 0.15f, "a tone is one line that glows from top to bottom: " + juce::String (light (1500.0f, 15.0f)) + ", " + juce::String (light (950.0f, 15.0f)));
+    check (std::abs (light (1500.0f, -15.0f) - light (1500.0f, 29.0f)) > 0.02f, "the spectrum is drawn over the heatmap: " + juce::String (light (1500.0f, -15.0f)) + ", " + juce::String (light (1500.0f, 29.0f)));
+}
+
+void testEqTexts()
+{
+    Processor p;
+    juce::StringArray wrong;
+    for (size_t i = ekaterina::indexOf (ekaterina::Extra::eq); i < ekaterina::parameterDescriptions.size(); ++i)
+    {
+        auto& parameter = *p.state().getParameter (ekaterina::parameterDescriptions[i].id);
+        for (float at = 0.0f; at <= 1.0f; at += 0.0625f)
+        {
+            const auto text = parameter.getText (parameter.convertTo0to1 (parameter.convertFrom0to1 (at)), 64);
+            if (const auto back = parameter.getText (parameter.getValueForText (text), 64); back != text)
+                wrong.add (parameter.paramID + " " + text + " > " + back);
+        }
+    }
+    const auto typed = [&p] (const char* id, const char* text) { auto& q = *p.state().getParameter (id); return q.convertFrom0to1 (q.getValueForText (text)); };
+    check (wrong.isEmpty(), "a value typed in the host is the one it shows " + wrong.joinIntoString (", ").substring (0, 300));
+    check (std::abs (typed ("eq3Freq", "2.5k") - 2500.0f) < 1.0f && std::abs (typed ("eq3Freq", "440") - 440.0f) < 0.5f && std::abs (typed ("eq3Gain", "-6") + 6.0f) < 0.01f && typed ("eq3Gain", "muted") <= -30.0f && std::abs (typed ("eq3Q", "8") - 8.0f) < 0.01f, "short ways of writing it work too");
+}
+
+void testEqInSongs()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    p.choosePartner ("Ooh Choir");
+    pump (p, 1200);
+    p.setKnob ("blend", 1.0f);
+    const float open = loudness (p, 60, 900, 300);
+    for (const auto& [id, value] : std::initializer_list<std::pair<const char*, float>> { { "eq", 1.0f }, { "eq1On", 1.0f }, { "eq1Freq", 15000.0f }, { "eq1Slope", 3.0f } })
+        p.setKnob (id, value);
+    pump (p, 100);
+    const float cut = loudness (p, 60, 900, 300);
+    check (open > 0.0f && cut < 0.02f * open, "the EQ reaches both sounds of a blend: " + juce::String (cut / open, 5));
+
+    juce::MemoryBlock block;
+    p.getStateInformation (block);
+    Processor again;
+    again.prepareToPlay (48000.0, 256);
+    waitFor (again, "Soft Piano", 20000);
+    restore (again, block);
+    pump (again, 300);
+    check (again.knob ("eq") > 0.5f && std::abs (again.knob ("eq1Freq") - 15000.0f) < 1.0f && std::abs (again.knob ("eq1Slope") - 3.0f) < 0.01f, "a song keeps its EQ");
+
+    auto xml = juce::AudioProcessor::getXmlFromBinary (block.getData(), int (block.getSize()));
+    auto old = juce::ValueTree::fromXml (*xml);
+    for (int i = old.getNumChildren(); --i >= 0;)
+        if (old.getChild (i).getProperty ("id").toString().startsWith ("eq"))
+            old.removeChild (i, nullptr);
+    if (auto text = old.createXml())
+        juce::AudioProcessor::copyXmlToBinary (*text, block);
+    restore (again, block);
+    pump (again, 1500);
+    check (again.knob ("eq") < 0.5f && again.knob ("eq1On") < 0.5f && std::abs (again.knob ("eq1Freq") - 30.0f) < 0.1f, "a song from before the EQ opens without it");
+
+    p.choosePartner ({});
+    const auto saved = p.saveSound ("Ekaterina test EQ");
+    waitFor (p, saved, 20000);
+    p.choosePreset ("Soft Piano");
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    const bool cleared = p.knob ("eq") < 0.5f;
+    p.choosePreset (saved);
+    waitFor (p, saved, 20000);
+    pump (p, 200);
+    check (cleared && p.knob ("eq") > 0.5f && std::abs (p.knob ("eq1Freq") - 15000.0f) < 1.0f, "a saved sound brings its EQ, and the next one starts without it");
+    usersounds::folder().getChildFile (saved + ".json").deleteFile();
+}
+
 void testKnobSaysWhatMovesIt()
 {
     Processor p;
@@ -560,7 +822,7 @@ void testKnobSaysWhatMovesIt()
         safe = safe && p.movedBy (target) == "Macro 1";
     }
     check (safe, "a source number that does not exist is never named");
-    for (const auto view : { Editor::View::play, Editor::View::sound, Editor::View::motion, Editor::View::effects, Editor::View::samples })
+    for (const auto view : { Editor::View::play, Editor::View::sound, Editor::View::motion, Editor::View::effects, Editor::View::eq, Editor::View::samples })
     {
         editor.show (view);
         drop (ekaterina::Source::macro1);
@@ -2130,6 +2392,14 @@ int main (int argc, char* argv[])
         testSpaces();
         testStudioQuality();
     }
+    if (part == "eq" || part == "all")
+    {
+        testEqPage();
+        testSpectrum();
+        testHeatmap();
+        testEqTexts();
+        testEqInSongs();
+    }
     if (part == "projects" || part == "all")
     {
         testProjectsAndSaving();
@@ -2165,7 +2435,7 @@ int main (int argc, char* argv[])
         testHiddenEclipseRests();
         testInstantAttackIsDrawn();
     }
-    if (part == "new" || part == "studio" || part == "projects" || part == "samples" || part == "themes" || part == "motion")
+    if (part == "new" || part == "studio" || part == "eq" || part == "projects" || part == "samples" || part == "themes" || part == "motion")
     {
         std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
         return failures == 0 ? 0 : 1;

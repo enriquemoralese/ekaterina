@@ -1229,6 +1229,240 @@ Take playSong (Engine& e, int samples, const std::vector<MidiEvent>& events, dou
     return whole;
 }
 
+EqSettings eqWith (std::initializer_list<std::pair<size_t, EqBand>> bands)
+{
+    EqSettings s = eqSettings ([] (size_t i) { return parameterDescriptions[indexOf (Extra::eq) + i].range.defaultValue; });
+    s.on = true;
+    for (const auto& [index, band] : bands)
+        s.bands[index] = band;
+    return s;
+}
+
+void testEqCurves()
+{
+    struct Limit
+    {
+        double rate;
+        double top;
+        double most;
+    };
+    for (const auto& limit : { Limit { 96000.0, 20000.0, 1.0 }, Limit { 48000.0, 5000.0, 1.0 }, Limit { 44100.0, 5000.0, 1.0 } })
+    {
+        double worst = 0.0;
+        for (const auto shape : { EqShape::lowCut, EqShape::lowShelf, EqShape::bell, EqShape::highShelf, EqShape::highCut })
+            for (double at = 20.0; at <= limit.top; at *= 1.3)
+                for (const double gain : { -24.0, -12.0, -3.0, 3.0, 12.0 })
+                    for (const double q : { 0.5, 0.7071, 1.4 })
+                    {
+                        const auto filter = EqFilter::of (shape, at, gain, q, limit.rate);
+                        const EqFilter::Analog analog (shape, gain, q);
+                        for (double f = 20.0; f <= 20000.0; f *= 1.2)
+                            if (const double wanted = 10.0 * std::log10 (analog.power (f / at)); wanted > -40.0)
+                                worst = std::max (worst, std::abs (10.0 * std::log10 (filter.power (f, limit.rate)) - wanted));
+                    }
+        check (worst < limit.most, "the EQ follows its analog curve at " + std::to_string (int (limit.rate)) + " Hz within " + std::to_string (worst) + " dB up to 20 kHz");
+    }
+
+    const auto settings = eqWith ({ { 0, { true, 90.0f, 0.0f, 1.2f, 4 } }, { 1, { true, 200.0f, 5.0f, 0.7071f, 1 } }, { 3, { true, 900.0f, -7.0f, 3.0f, 1 } }, { 6, { true, 9000.0f, 4.0f, 0.7071f, 1 } }, { 7, { true, 15000.0f, 0.0f, 0.7071f, 2 } } });
+    double worst = 0.0;
+    double leak = 0.0;
+    const EqCurve curve (settings, 96000.0);
+    for (const double hz : { 60.0, 90.0, 200.0, 900.0, 1000.0, 5000.0, 12000.0, 18000.0 })
+    {
+        Equalizer eq;
+        eq.prepare (96000.0);
+        std::vector<float> l (96000);
+        std::vector<float> r (96000, 0.0f);
+        for (size_t i = 0; i < l.size(); ++i)
+            l[i] = 0.25f * float (std::sin (2.0 * M_PI * hz * double (i) / 96000.0));
+        const double before = toneLevel (l, hz, 96000.0, 48000, 96000);
+        watchAllocations = true;
+        eq.process (l.data(), r.data(), int (l.size()), settings);
+        watchAllocations = false;
+        worst = std::max (worst, std::abs (20.0 * std::log10 (toneLevel (l, hz, 96000.0, 48000, 96000) / before) - curve.decibels (hz)));
+        for (const float x : r)
+            leak = std::max (leak, double (std::abs (x)));
+    }
+    check (worst < 0.02, "the curve on screen is the one that is heard, within " + std::to_string (worst) + " dB");
+    check (leak == 0.0, "one side never leaks into the other");
+}
+
+void testEqMute()
+{
+    double apart = 0.0;
+    bool falls = true;
+    for (double knob = -29.7; knob <= 30.0; knob += 0.1)
+    {
+        apart = std::max (apart, std::abs (eqKnob (eqDecibels (knob)) - knob));
+        falls = falls && eqDecibels (knob - 0.1) <= eqDecibels (knob);
+    }
+    check (apart < 1.0e-6 && falls && eqDecibels (-24.0) == -24.0 && eqDecibels (-30.0) == eqSilence && eqKnob (eqSilence) == -30.0, "a gain knob goes in decibels, and its last step is silence");
+
+    const auto mute = [] (float hz, float q) { return eqWith ({ { 2, { true, hz, -eqReach, q, 1 } } }); };
+    double loudest = -200.0;
+    double nearby = 0.0;
+    for (const double rate : { 44100.0, 96000.0 })
+        for (const float hz : { 60.0f, 880.0f, 12000.0f })
+            for (const float q : { 1.0f, 12.0f, 40.0f })
+            {
+                Equalizer eq;
+                eq.prepare (rate);
+                std::vector<float> l (size_t (3.0 * rate));
+                for (size_t i = 0; i < l.size(); ++i)
+                    l[i] = 0.5f * float (std::sin (2.0 * M_PI * double (hz) * double (i) / rate));
+                auto r = l;
+                eq.process (l.data(), r.data(), int (l.size()), mute (hz, q));
+                float peak = 0.0f;
+                for (size_t i = l.size() * 2 / 3; i < l.size(); ++i)
+                    peak = std::max (peak, std::abs (l[i]));
+                loudest = std::max (loudest, 20.0 * std::log10 (double (peak) / 0.5 + 1.0e-12));
+                if (q > 39.0f)
+                    nearby = std::min (nearby, EqCurve (mute (hz, q), rate).decibels (double (hz) * std::pow (2.0, 1.0 / 12.0)));
+            }
+    check (loudest < -120.0, "a point at the bottom silences its frequency: " + std::to_string (loudest) + " dB");
+    check (nearby > -1.0, "and at its narrowest the next note stays: " + std::to_string (nearby) + " dB");
+    const EqCurve low (eqWith ({ { 1, { true, 1000.0f, -eqReach, 0.7071f, 1 } } }), 96000.0);
+    const EqCurve high (eqWith ({ { 6, { true, 1000.0f, -eqReach, 0.7071f, 1 } } }), 96000.0);
+    check (low.decibels (50.0) < -60.0 && low.decibels (8000.0) > -0.5 && high.decibels (18000.0) < -60.0 && high.decibels (100.0) > -0.5, "a shelf at the bottom silences its side and leaves the other");
+}
+
+void testEqualizer()
+{
+    const auto rigFor = [] (const std::vector<std::pair<int, float>>& knobs)
+    {
+        auto patch = purePatch();
+        auto rig = std::make_unique<Rig> (patch);
+        for (const auto& [offset, value] : knobs)
+            rig->engine.parameters.extra[size_t (Extra::eq) + size_t (offset)] = value;
+        return rig;
+    };
+    watchedAllocations = 0;
+    const std::vector<MidiEvent> song { { 0, 0x90, 45, 100 }, { 24000, 0x80, 45, 0 }, { 30000, 0x90, 69, 100 }, { 60000, 0x80, 69, 0 } };
+    const auto plain = play (rigFor ({})->engine, 96000, song);
+    const auto off = play (rigFor ({ { 2 + 4 * 2 + 2, 12.0f }, { 2, 1.0f }, { 1, 6.0f } })->engine, 96000, song);
+    const auto flat = play (rigFor ({ { 0, 1.0f } })->engine, 96000, song);
+    check (plain.left == off.left && plain.right == off.right, "with the EQ off the sound is untouched, bit by bit, whatever its bands say");
+    check (plain.left == flat.left && plain.right == flat.right, "on and flat it is untouched too");
+    {
+        auto rig = rigFor ({ { 0, 1.0f }, { 2, 1.0f }, { 3, 2000.0f }, { 4, 3.0f } });
+        const auto cut = play (rig->engine, 96000, { { 0, 0x90, 45, 100 }, { 24000, 0x80, 45, 0 } });
+        check (toneLevel (cut.left, 110.0, 48000.0, 4800, 20000) < 1.0e-3 * toneLevel (plain.left, 110.0, 48000.0, 4800, 20000), "a low cut clears what is under it, from the first note");
+        float first = 0.0f;
+        for (size_t i = 0; i < 480; ++i)
+            first = std::max (first, std::abs (cut.left[i]));
+        float whole = 0.0f;
+        for (const float x : plain.left)
+            whole = std::max (whole, std::abs (x));
+        check (first < 0.05f * whole, "the first note after a rest is already filtered: " + std::to_string (first / whole));
+        play (rig->engine, 48000 * 12, {});
+        check (rig->engine.isIdle(), "it lets the engine sleep");
+    }
+
+    const auto tone = [] (const std::function<EqSettings (int)>& at, int length, int block)
+    {
+        Equalizer eq;
+        eq.prepare (48000.0);
+        std::vector<float> l (static_cast<size_t> (length));
+        for (size_t i = 0; i < l.size(); ++i)
+            l[i] = 0.25f * float (std::sin (2.0 * M_PI * 220.0 * double (i) / 48000.0));
+        auto r = l;
+        watchAllocations = true;
+        for (int i = 0; i < length; i += block)
+            eq.process (l.data() + i, r.data() + i, std::min (block, length - i), at (i));
+        watchAllocations = false;
+        return l;
+    };
+    const auto still = eqWith ({});
+    const auto busy = eqWith ({ { 0, { true, 300.0f, 0.0f, 1.5f, 4 } }, { 2, { true, 220.0f, 9.0f, 1.0f, 1 } }, { 7, { true, 900.0f, 0.0f, 0.7071f, 2 } } });
+    auto moved = busy;
+    moved.bands[0].frequency = 40.0f;
+    moved.bands[0].steps = 1;
+    moved.bands[2].frequency = 2500.0f;
+    moved.bands[2].gain = -12.0f;
+    moved.bands[7].on = false;
+    auto muted = busy;
+    muted.bands[2].gain = -eqReach;
+    muted.bands[1] = { true, 100.0f, -eqReach, 0.7071f, 1 };
+    double burst = 0.0;
+    for (const float hz : { 60.0f, 220.0f, 1000.0f, 6000.0f })
+        for (const auto& [from, to] : { std::pair { 40.0f, 0.3f }, std::pair { 40.0f, 1.0f }, std::pair { 0.3f, 40.0f } })
+            for (const float gain : { 12.0f, 30.0f })
+                for (const float next : { 1.0f, 0.45f })
+                {
+                    Equalizer eq;
+                    eq.prepare (48000.0);
+                    const auto before = eqWith ({ { 2, { true, hz, gain, from, 1 } } });
+                    const auto after = eqWith ({ { 2, { true, hz * next, gain, to, 1 } } });
+                    float peak = 0.0f;
+                    float usual = 0.0f;
+                    std::vector<float> l (96);
+                    for (int block = 0; block < 5000; ++block)
+                    {
+                        for (size_t i = 0; i < l.size(); ++i)
+                            l[i] = 0.01f * float (std::sin (2.0 * M_PI * double (hz) * double (size_t (block) * l.size() + i) / 48000.0));
+                        auto r = l;
+                        eq.process (l.data(), r.data(), int (l.size()), block < 2500 ? before : after);
+                        for (const float x : l)
+                        {
+                            peak = std::max (peak, block < 2500 ? 0.0f : std::abs (x));
+                            usual = std::max (usual, block > 2300 && (block < 2500 || block > 4800) ? std::abs (x) : 0.0f);
+                        }
+                    }
+                    burst = std::max (burst, 20.0 * std::log10 (double (peak / usual)));
+                }
+    check (burst < 1.0, "changing the width of a loud band never bursts: " + std::to_string (burst) + " dB over the steady sound");
+    auto silent = busy;
+    silent.on = false;
+    const std::vector<EqSettings> stages { still, busy, muted, moved, silent, busy, still, muted, moved };
+    const auto journey = [&stages] (int i) { return stages[size_t (i / 9600) % stages.size()]; };
+    const auto jumps = tone (journey, 9600 * 18, 480);
+    const float steady = maxSecondDifference (tone ([&busy] (int) { return busy; }, 48000, 480)) + maxSecondDifference (tone ([&still] (int) { return still; }, 48000, 480));
+    check (maxSecondDifference (jumps) < 3.0f * steady, "switching it, its bands and its slopes never clicks: " + std::to_string (maxSecondDifference (jumps) / steady));
+    const auto other = tone (journey, 9600 * 18, 96);
+    float apart = 0.0f;
+    for (size_t i = 0; i < jumps.size(); ++i)
+        apart = std::max (apart, std::abs (jumps[i] - other[i]));
+    check (apart < 1.0e-3f, "the block size of the host does not change it: " + std::to_string (apart));
+
+    {
+        Equalizer eq;
+        eq.prepare (96000.0);
+        uint32_t seed = 7;
+        const auto random = [&seed] { seed = seed * 1664525u + 1013904223u; return float (seed >> 8) / 16777216.0f; };
+        float most = 0.0f;
+        std::vector<float> l (64);
+        std::vector<float> r (64);
+        for (int block = 0; block < 15000; ++block)
+        {
+            const auto wild = eqSettings ([&] (size_t i)
+            {
+                const auto& range = parameterDescriptions[indexOf (Extra::eq) + i].range;
+                return i == 0 ? 1.0f : range.minimum + random() * (range.maximum - range.minimum);
+            });
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                l[i] = 0.2f * (random() - 0.5f);
+                r[i] = 0.2f * (random() - 0.5f);
+            }
+            eq.process (l.data(), r.data(), 64, wild);
+            for (const float x : l)
+                most = std::isfinite (x) ? std::max (most, std::abs (x)) : INFINITY;
+        }
+        check (most < 200.0f, "with every knob thrown around it stays in control: " + std::to_string (most));
+
+        l.assign (64, std::numeric_limits<float>::quiet_NaN());
+        eq.process (l.data(), r.data(), 64, busy);
+        for (int i = 0; i < 100; ++i)
+        {
+            l.assign (64, 0.1f);
+            r.assign (64, 0.1f);
+            eq.process (l.data(), r.data(), 64, busy);
+        }
+        check (std::isfinite (l[63]) && std::isfinite (r[63]), "a damaged sample does not stay inside it");
+    }
+    check (watchedAllocations == 0, "the EQ never allocates");
+}
+
 void testHalfTime()
 {
     const auto rigFor = [] (float amount, float length)
@@ -2232,6 +2466,9 @@ int main()
     testMpeBendsOneNote();
     testWheelAddsVibrato();
     testHalfTime();
+    testEqCurves();
+    testEqMute();
+    testEqualizer();
     testEveryRouteIsSafe();
     testDrawnWave();
     testInstantAttack();

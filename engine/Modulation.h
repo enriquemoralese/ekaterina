@@ -9,6 +9,7 @@
 namespace ekaterina
 {
 inline constexpr int routeCount = 12;
+inline constexpr size_t eqBandCount = 8;
 
 enum class Extra : size_t
 {
@@ -22,7 +23,8 @@ enum class Extra : size_t
     env2Attack, env2Decay, env2Sustain, env2Release,
     routes,
     halfTime = routes + 3 * routeCount, halfTimeLength,
-    count
+    eq, eqLevel, eqBands,
+    count = eqBands + 4 * eqBandCount
 };
 
 inline constexpr size_t extraCount = size_t (Extra::count);

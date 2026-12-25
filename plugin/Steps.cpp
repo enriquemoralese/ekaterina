@@ -13,6 +13,8 @@ const List times { 0.001f, 0.002f, 0.003f, 0.005f, 0.0075f, 0.01f, 0.015f, 0.02f
 const List timeMarks { 0.001f, 0.002f, 0.005f, 0.01f, 0.02f, 0.05f, 0.1f, 0.2f, 0.5f, 1.0f, 2.0f, 5.0f, 10.0f, 20.0f };
 const List levels { -48.0f, -42.0f, -36.0f, -30.0f, -24.0f, -21.0f, -18.0f, -15.0f, -12.0f, -10.0f, -8.0f, -7.0f, -6.0f, -5.0f, -4.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f };
 const List pitches { 40.0f, 50.0f, 60.0f, 80.0f, 100.0f, 120.0f, 150.0f, 200.0f, 250.0f, 300.0f, 400.0f, 500.0f, 600.0f, 700.0f, 800.0f, 900.0f, 1000.0f, 1200.0f, 1500.0f, 2000.0f, 2500.0f, 3000.0f, 4000.0f, 5000.0f, 6000.0f, 7000.0f, 8000.0f, 10000.0f, 12000.0f, 15000.0f, 18000.0f, 20000.0f };
+const List widePitches { 20.0f, 25.0f, 30.0f, 35.0f, 40.0f, 50.0f, 60.0f, 70.0f, 80.0f, 100.0f, 120.0f, 150.0f, 175.0f, 200.0f, 250.0f, 300.0f, 350.0f, 400.0f, 500.0f, 600.0f, 700.0f, 800.0f, 1000.0f, 1200.0f, 1500.0f, 2000.0f, 2500.0f, 3000.0f, 3500.0f, 4000.0f, 5000.0f, 6000.0f, 7000.0f, 8000.0f, 10000.0f, 12000.0f, 14000.0f, 16000.0f, 20000.0f };
+const List gains { -30.0f, -29.0f, -28.0f, -27.0f, -24.0f, -21.0f, -18.0f, -15.0f, -12.0f, -10.0f, -8.0f, -6.0f, -5.0f, -4.0f, -3.0f, -2.5f, -2.0f, -1.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 15.0f, 18.0f, 21.0f, 24.0f, 27.0f, 30.0f };
 const List rates { 0.02f, 0.03f, 0.05f, 0.075f, 0.1f, 0.15f, 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 15.0f, 20.0f };
 
 List every (float from, float to, float step)
@@ -47,6 +49,12 @@ Steps choose (const juce::String& id, const juce::String& unit, float low, float
         return { every (low, high, 0.25f), every (low, high, 0.5f) };
     if (id == "glide")
         return { { 0.0f, 0.01f, 0.02f, 0.03f, 0.05f, 0.075f, 0.1f, 0.15f, 0.2f, 0.25f, 0.3f, 0.4f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f }, every (low, high, 0.25f) };
+    if (id.startsWith ("eq") && unit == "dB")
+        return { gains, every (low, high, 6.0f) };
+    if (id.startsWith ("eq") && unit == "Hz")
+        return { widePitches, { 50.0f, 100.0f, 200.0f, 500.0f, 1000.0f, 2000.0f, 5000.0f, 10000.0f } };
+    if (id.startsWith ("eq") && id.endsWith ("Q"))
+        return { { 0.3f, 0.4f, 0.5f, 0.6f, 0.7071f, 0.85f, 1.0f, 1.2f, 1.4f, 1.7f, 2.0f, 2.5f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f, 10.0f, 12.0f, 16.0f, 20.0f, 25.0f, 30.0f, 40.0f }, { 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 40.0f } };
     if (unit == "dB" || id == "vocalLevel")
         return { levels, { -48.0f, -36.0f, -24.0f, -12.0f, -6.0f, 0.0f, 6.0f, 12.0f } };
     if (unit == "s" || id == "vocalAttack" || id == "vocalRelease")

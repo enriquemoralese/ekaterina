@@ -31,6 +31,10 @@ juce::RangedAudioParameter& knobParameter (Processor&, const juce::String& id);
 void setWithGesture (juce::RangedAudioParameter&, float value);
 juce::String sourceName (ekaterina::Source);
 void styleMenus (juce::LookAndFeel&);
+/** The round button that switches an effect, at the top right corner of its card. */
+void paintPower (juce::Graphics&, const juce::Component&, bool on, juce::Colour accent);
+/** The face of every button that opens a menu. */
+void paintMenuButton (juce::Graphics&, const juce::Component&, const juce::String& text, bool quiet, juce::Colour accent);
 
 class Knob final : public juce::Component, public juce::DragAndDropTarget
 {
@@ -48,6 +52,8 @@ public:
     void useSmallName();
     /** Turns the other way round, with its value always under it: for speeds counted in beats. */
     void countInBeats();
+    /** Turns the other way round. */
+    void turnRound() { dial.reversed = true; }
 
     bool isInterestedInDragSource (const SourceDetails&) override { return target > 0; }
     void itemDragEnter (const SourceDetails&) override;
@@ -318,6 +324,28 @@ private:
     int choices;
     juce::String prefix;
     juce::String shown;
+    juce::Colour accent { 0xffe3a869 };
+};
+
+/** Opens a menu of actions. It looks like the menus that choose a value. */
+class MenuButton final : public juce::Component
+{
+public:
+    MenuButton() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+
+    void setAccent (juce::Colour c);
+    void setText (const juce::String& text, bool quiet);
+    void paint (juce::Graphics& g) override { paintMenuButton (g, *this, text, quiet, accent); }
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+    std::function<void (juce::PopupMenu&)> fill;
+    std::function<void (int)> chosen;
+
+private:
+    juce::String text;
+    bool quiet = false;
     juce::Colour accent { 0xffe3a869 };
 };
 
