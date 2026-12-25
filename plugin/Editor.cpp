@@ -280,6 +280,7 @@ void Editor::timerCallback()
 {
     if (! isShowing())
         return;
+    keyboard.takeComputerKeys();
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double elapsed = now - lastTick;
     if (isResting() && elapsed < restingInterval)

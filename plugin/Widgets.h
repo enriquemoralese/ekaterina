@@ -232,7 +232,14 @@ public:
 
     void setAccent (juce::Colour c);
     void followHost();
+    /** Lets the computer keys play, laid out as FL Studio's own piano layout. Only the app needs it: inside a host, the host plays. */
     void playFromComputerKeys();
+    /** Brings the computer keys back to the piano unless somebody is typing in a text box. */
+    void takeComputerKeys();
+    void followComputerKeys (const std::function<bool (const juce::KeyPress&)>& isDown);
+    bool keyStateChanged (bool isKeyDown) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void focusLost (FocusChangeType) override;
 
 private:
     void drawWhiteNote (int, juce::Graphics&, juce::Rectangle<float>, bool, bool, juce::Colour, juce::Colour) override;
@@ -240,6 +247,8 @@ private:
 
     Processor& owner;
     std::array<bool, 128> lit {};
+    std::array<bool, 128> held {};
+    bool computerKeys = false;
     juce::Colour accent { 0xffe3a869 };
 };
 

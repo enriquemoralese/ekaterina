@@ -1,5 +1,7 @@
 #include "Widgets.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace look
@@ -946,17 +948,76 @@ void Keyboard::setAccent (juce::Colour c)
     }
 }
 
+namespace
+{
+struct ComputerKey
+{
+    char key;
+    int note;
+};
+
+constexpr int silentKey = -1;
+
+constexpr std::array<ComputerKey, 45> pianoLayout { {
+    { '1', silentKey }, { '2', 61 }, { '3', 63 }, { '4', silentKey }, { '5', 66 }, { '6', 68 }, { '7', 70 }, { '8', silentKey }, { '9', 73 }, { '0', 75 }, { '-', silentKey }, { '=', 78 },
+    { 'q', 60 }, { 'w', 62 }, { 'e', 64 }, { 'r', 65 }, { 't', 67 }, { 'y', 69 }, { 'u', 71 }, { 'i', 72 }, { 'o', 74 }, { 'p', 76 }, { '[', 77 }, { ']', 79 },
+    { 'a', silentKey }, { 's', 49 }, { 'd', 51 }, { 'f', silentKey }, { 'g', 54 }, { 'h', 56 }, { 'j', 58 }, { 'k', silentKey }, { 'l', 61 }, { ';', 63 }, { '\'', silentKey },
+    { 'z', 48 }, { 'x', 50 }, { 'c', 52 }, { 'v', 53 }, { 'b', 55 }, { 'n', 57 }, { 'm', 59 }, { ',', 60 }, { '.', 62 }, { '/', 64 },
+} };
+}
+
 void Keyboard::playFromComputerKeys()
 {
+    computerKeys = true;
     setWantsKeyboardFocus (true);
-    setKeyPressBaseOctave (5);
-    const auto map = [this] (const char* keys, int first)
+}
+
+void Keyboard::takeComputerKeys()
+{
+    if (! computerKeys || hasKeyboardFocus (false))
+        return;
+    const auto* focused = juce::Component::getCurrentlyFocusedComponent();
+    const auto* window = getPeer();
+    if (dynamic_cast<const juce::TextInputTarget*> (focused) == nullptr && window != nullptr && window->isFocused() && ! isCurrentlyBlockedByAnotherModalComponent())
+        grabKeyboardFocus();
+}
+
+void Keyboard::followComputerKeys (const std::function<bool (const juce::KeyPress&)>& isDown)
+{
+    std::array<bool, 128> wanted {};
+    for (const auto& [key, note] : pianoLayout)
+        if (note != silentKey && isDown (juce::KeyPress (key)))
+            wanted[size_t (note)] = true;
+    for (int note = 0; note < 128; ++note)
     {
-        for (int i = 0; keys[i] != 0; ++i)
-            setKeyPressForNote (juce::KeyPress (keys[i]), first + i);
-    };
-    map ("zsxdcvgbhnjm", 0);
-    map ("q2w3er5t6y7ui9o0p", 12);
+        if (wanted[size_t (note)] == held[size_t (note)])
+            continue;
+        held[size_t (note)] = wanted[size_t (note)];
+        if (wanted[size_t (note)])
+            owner.keyboard().noteOn (getMidiChannel(), note, 1.0f);
+        else
+            owner.keyboard().noteOff (getMidiChannel(), note, 0.0f);
+    }
+}
+
+bool Keyboard::keyStateChanged (bool)
+{
+    if (! computerKeys)
+        return false;
+    const auto before = held;
+    followComputerKeys ([] (const juce::KeyPress& key) { return key.isCurrentlyDown(); });
+    return held != before;
+}
+
+bool Keyboard::keyPressed (const juce::KeyPress& pressed)
+{
+    return computerKeys && std::any_of (pianoLayout.begin(), pianoLayout.end(), [&pressed] (const ComputerKey& k) { return pressed == juce::KeyPress (k.key); });
+}
+
+void Keyboard::focusLost (FocusChangeType cause)
+{
+    followComputerKeys ([] (const juce::KeyPress&) { return false; });
+    juce::MidiKeyboardComponent::focusLost (cause);
 }
 
 void Keyboard::followHost()

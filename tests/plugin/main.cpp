@@ -1218,6 +1218,94 @@ void collect (juce::Component& root, std::vector<T*>& found)
     }
 }
 
+/** The notes of "Layout Piano", the layout FL Studio opens with. */
+void testComputerLayout (Processor& p, Keyboard& keys)
+{
+    const std::vector<std::pair<juce::String, std::vector<int>>> rows {
+        { "zxcvbnm,./", { 48, 50, 52, 53, 55, 57, 59, 60, 62, 64 } },
+        { "sdghjl;", { 49, 51, 54, 56, 58, 61, 63 } },
+        { "qwertyuiop[]", { 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79 } },
+        { "2356790=", { 61, 63, 66, 68, 70, 73, 75, 78 } },
+        { "afk'148-", { -1, -1, -1, -1, -1, -1, -1, -1 } },
+    };
+    const auto hold = [&keys] (const juce::String& down)
+    {
+        keys.followComputerKeys ([&down] (const juce::KeyPress& k)
+        {
+            for (const auto c : down)
+                if (k == juce::KeyPress (int (c)))
+                    return true;
+            return false;
+        });
+    };
+    const auto sounding = [&p]
+    {
+        std::vector<int> notes;
+        for (int note = 0; note < 128; ++note)
+            if (p.keyboard().isNoteOn (1, note))
+                notes.push_back (note);
+        return notes;
+    };
+    juce::String wrong;
+    for (const auto& [row, notes] : rows)
+        for (int i = 0; i < row.length(); ++i)
+        {
+            const auto key = row.substring (i, i + 1);
+            hold (key);
+            const std::vector<int> expected = notes[size_t (i)] < 0 ? std::vector<int> {} : std::vector<int> { notes[size_t (i)] };
+            if (sounding() != expected || ! keys.keyPressed (juce::KeyPress (int (row[i]))))
+                wrong << key;
+            hold ("");
+            if (! sounding().empty())
+                wrong << key;
+        }
+    check (wrong.isEmpty(), "every computer key plays the note FL Studio gives it" + (wrong.isEmpty() ? juce::String() : ", except " + wrong));
+    hold ("z");
+    keys.keyStateChanged (false);
+    check (sounding().empty(), "the piano follows the real keys: with none down, nothing stays on");
+    hold ("zcb");
+    check (sounding() == std::vector<int> { 48, 52, 55 }, "a chord sounds whole");
+    hold (",q");
+    check (sounding() == std::vector<int> { 60 }, "two keys with the same note play it once");
+    hold ("q");
+    check (sounding() == std::vector<int> { 60 }, "and it lasts until the second one is let go");
+    keys.focusLost (juce::Component::focusChangedDirectly);
+    check (sounding().empty(), "leaving the window lets every key go");
+    check (! keys.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0)), "shortcuts are not notes");
+}
+
+/** The app's window: the editor beside a button and a text box that also want the keyboard. */
+void testComputerKeysComeBack (juce::Component& editor, Keyboard& keys)
+{
+    juce::Component window;
+    juce::TextButton options { "Options" };
+    juce::TextEditor box;
+    window.setSize (editor.getWidth(), editor.getHeight() + 60);
+    window.addAndMakeVisible (editor);
+    window.addAndMakeVisible (options);
+    window.addAndMakeVisible (box);
+    options.setBounds (0, editor.getHeight(), 80, 30);
+    box.setBounds (90, editor.getHeight(), 80, 30);
+    window.setTopLeftPosition (-20000, -20000);
+    window.addToDesktop (0);
+    window.setVisible (true);
+    window.grabKeyboardFocus();
+    keys.takeComputerKeys();
+    check (keys.hasKeyboardFocus (false), "the piano has the computer keys as soon as the window opens");
+    box.grabKeyboardFocus();
+    keys.takeComputerKeys();
+    check (box.hasKeyboardFocus (false), "a text box keeps them while somebody types");
+    box.giveAwayKeyboardFocus();
+    keys.takeComputerKeys();
+    check (keys.hasKeyboardFocus (false), "and the piano has them back afterwards");
+    options.grabKeyboardFocus();
+    const bool taken = options.hasKeyboardFocus (false);
+    keys.takeComputerKeys();
+    check (taken && keys.hasKeyboardFocus (false), "a button that was clicked does not keep them");
+    window.removeFromDesktop();
+    window.removeChildComponent (&editor);
+}
+
 void testComputerKeyboard()
 {
     Processor p;
@@ -1237,8 +1325,11 @@ void testComputerKeyboard()
     const bool typing = field->getWantsKeyboardFocus();
     field->endTyping();
     check (typing && ! field->getWantsKeyboardFocus() && resting() == nullptr, "the search box holds the keyboard only while typing");
+    check (! keyboards.front()->keyPressed (juce::KeyPress ('z')), "inside a host the piano leaves the computer keys alone");
     keyboards.front()->playFromComputerKeys();
     check (resting() == keyboards.front(), "in the standalone app the computer keys go to the piano");
+    testComputerLayout (p, *keyboards.front());
+    testComputerKeysComeBack (*editor, *keyboards.front());
 }
 
 bool waitForVoice (Processor& p, const juce::String& name, int milliseconds = 15000)

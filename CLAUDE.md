@@ -110,6 +110,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Default is the original window, themes kept, clean edge around the eclipse, 0 ms attack drawn vertical | `tests/plugin/main.cpp` (`themes` part) |
 | Drawn LFOs edited, undone, saved and restored; every knob reaches its steps and both ends | `tests/plugin/main.cpp` (`motion` part) |
 | Text boxes are `TypingField`: nothing keeps the computer keyboard from the host | `tests/plugin/main.cpp` (`testComputerKeyboard`) |
+| In the app, and only there, the computer keys follow FL Studio's `Layout Piano.scr` note by note (A, F and K are silent there too). Scales stay in FL Studio (Enrique, 24/12/2026) | `tests/plugin/main.cpp` (`testComputerLayout`) |
 | A song keeps its sound when presets change; an export has its first note | `tests/plugin/main.cpp` (`projects` part) |
 | Every effect has the same button, menus and knobs; only two sources to drag; Connections shows what is used | `tests/plugin/main.cpp` (`testSimpleWindow`) |
 | Half-Time in tune, on the beat, no clicks, no allocations | `tests/engine/tests.cpp` (`testHalfTime`) |
