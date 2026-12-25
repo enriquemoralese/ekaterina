@@ -54,6 +54,9 @@
    "attack": 0.4,
    "decay": 6,
    "q": 10
+  },
+  "master": {
+   "gainDb": -3.9
   }
  }
 }

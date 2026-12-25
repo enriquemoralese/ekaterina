@@ -17,6 +17,9 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import butter, resample_poly, sosfilt
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tuning_curve import curve_cents
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILT = ROOT / "samples" / "built"
 SR = 48000
@@ -203,7 +206,7 @@ def struck_zone(job: tuple) -> dict:
     info = store(folder / f"{note:03d}_{low:03d}_{take}.flac", y / body_level)
     peak = info.pop("peak")
     return {**info, "root": note, "lowNote": 0 if note == STRUCK_ROOTS[0] else note - 1, "highNote": 127 if note == STRUCK_ROOTS[-1] else note + 2,
-            "lowVelocity": low, "highVelocity": high, "take": take, "gainDb": round(20 * np.log10(peak), 3), "cents": 0.0}
+            "lowVelocity": low, "highVelocity": high, "take": take, "gainDb": round(20 * np.log10(peak), 3), "cents": round(curve_cents(note), 4)}
 
 
 def held_zone(job: tuple) -> dict:
@@ -216,7 +219,7 @@ def held_zone(job: tuple) -> dict:
     peak = info.pop("peak")
     exact = round(hertz(note) * LOOP_SECONDS) / LOOP_SECONDS
     return {**info, "root": note, "lowNote": 0 if note == HELD_ROOTS[0] else note - 1, "highNote": 127 if note == HELD_ROOTS[-1] else note + 2,
-            "lowVelocity": 1, "highVelocity": 127, "gainDb": round(20 * np.log10(peak), 3), "cents": round(-1200 * np.log2(exact / hertz(note)), 4),
+            "lowVelocity": 1, "highVelocity": 127, "gainDb": round(20 * np.log10(peak), 3), "cents": round(curve_cents(note) - 1200 * np.log2(exact / hertz(note)), 4),
             "loopStart": begin, "loopEnd": begin + loop}
 
 

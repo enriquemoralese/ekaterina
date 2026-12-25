@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <numeric>
 #include <thread>
 
 namespace
@@ -200,15 +201,18 @@ void testSharedDecode()
 }
 }
 
+const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 7 }, { "Pads", 10 }, { "Bells", 9 }, { "Synths", 0 }, { "Bass", 0 } };
+const int shippedSounds = std::accumulate (familySizes.begin(), familySizes.end(), 0, [] (int sum, const auto& family) { return sum + family.second; });
+
 void testCatalogue()
 {
     Processor p;
-    for (const auto* category : { "Keys", "Pads", "Bells" })
+    for (const auto& [category, expected] : familySizes)
     {
         int count = 0;
         for (const auto& preset : p.presetList())
             count += preset.category == category ? 1 : 0;
-        check (count == 10, "ten sounds in " + juce::String (category) + ": " + juce::String (count));
+        check (count == expected, juce::String (expected) + " sounds in " + category + ": " + juce::String (count));
     }
     p.prepareToPlay (48000.0, 256);
     int ready = 0;
@@ -218,6 +222,109 @@ void testCatalogue()
         ready += waitFor (p, preset.name, 10000) ? 1 : 0;
     }
     check (ready == int (p.presetList().size()), "every sound loads: " + juce::String (ready));
+}
+
+/** Songs from before the recipes name their sound and nothing else, so a sound that left the browser has to stay installed. */
+void testRetiredSoundsStillOpen()
+{
+    Processor source;
+    for (const auto* name : { "Dust Sampler", "Smoked Wurli", "Worn Cassette", "Lost Signal" })
+    {
+        auto tree = source.state().copyState();
+        tree.setProperty ("preset", name, nullptr);
+        for (const auto* later : { "recipe", "blendRecipe" })
+            tree.removeProperty (later, nullptr);
+        for (const auto& d : ekaterina::parameterDescriptions)
+            if (! juce::StringArray { "volume", "tone", "attack", "release", "dynamics", "bendRange" }.contains (d.id))
+                tree.removeChild (tree.getChildWithProperty ("id", d.id), nullptr);
+        juce::MemoryBlock block;
+        juce::AudioProcessor::copyXmlToBinary (*tree.createXml(), block);
+        Processor p;
+        const bool listed = std::any_of (p.presetList().begin(), p.presetList().end(), [name] (const Processor::Preset& preset) { return preset.name == name; });
+        p.prepareToPlay (48000.0, 256);
+        restore (p, block);
+        const bool loaded = waitFor (p, name, 10000);
+        pump (p, 100);
+        const auto preset = juce::JSON::parse (ekaterina::installedDataFolder().getChildFile ("Presets").getChildFile (juce::String (name) + ".json").loadFileAsString());
+        const bool keepsEffects = std::abs (parameterValue (p, "space") - float (preset["parameters"]["space"])) < 1.0e-3f && std::abs (parameterValue (p, "lofi") - float (preset["parameters"]["lofi"])) < 1.0e-3f;
+        p.setCurrentProgram (p.getCurrentProgram());
+        juce::AudioBuffer<float> buffer (2, 256);
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::noteOn (1, 60, uint8_t (100)), 0);
+        float loudest = 0.0f;
+        for (int i = 0; i < 100; ++i)
+        {
+            p.processBlock (buffer, midi);
+            midi.clear();
+            loudest = std::max (loudest, buffer.getMagnitude (0, 256));
+        }
+        check (! listed && programIndex (p, name) < 0 && loaded && keepsEffects && loudest > 0.01f && p.presetName() == name,
+               juce::String (name) + " is out of the browser and the host's list, and an old song still opens and plays it");
+        p.choosePartner (name);
+        check (p.partnerName() == name, juce::String (name) + " still blends into another sound");
+        const auto kept = p.saveSound ("Kept " + juce::String (name));
+        const auto& list = p.presetList();
+        check (kept.isNotEmpty() && std::any_of (list.begin(), list.end(), [&kept] (const Processor::Preset& preset) { return preset.name == kept && preset.category == "Mine"; }), "a sound saved from it shows in Mine");
+        p.deleteSound (kept);
+    }
+}
+
+void testBrowserTabs()
+{
+    Processor p;
+    Browser browser (p);
+    browser.setSize (264, 600);
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    juce::StringArray opened;
+    bool apart = true;
+    bool fits = true;
+    for (int i = 0; i < Browser::tabs().size(); ++i)
+    {
+        const auto cell = browser.tabCell (i);
+        fits = fits && browser.getLocalBounds().contains (cell) && juce::GlyphArrangement::getStringWidth (look::font (15.0f, true), Browser::tabs()[i]) < float (cell.getWidth());
+        for (int j = 0; j < i; ++j)
+            apart = apart && ! cell.intersects (browser.tabCell (j));
+        const auto at = cell.getCentre().toFloat();
+        browser.mouseDown ({ source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &browser, &browser, juce::Time(), at, juce::Time(), 1, false });
+        opened.add (browser.shownCategory());
+    }
+    check (opened == juce::StringArray { "Keys", "Pads", "Bells", "Synths", "Bass", "Mine", "Saved" }, "each tab opens its own list: " + opened.joinIntoString (", "));
+    check (apart && fits, "the seven words fit at their usual size without touching");
+}
+
+/** The renderer and the plugin share the code that joins two sounds; here the plugin plays the same pair and has to land on the same level. */
+void testBlendSoundsLikeItsParts()
+{
+    const auto level = [] (Processor& p)
+    {
+        juce::AudioBuffer<float> buffer (2, 256);
+        juce::MidiBuffer midi;
+        for (const int note : { 57, 64, 72 })
+            midi.addEvent (juce::MidiMessage::noteOn (1, note, uint8_t (90)), 0);
+        double sum = 0.0;
+        for (int i = 0; i < 560; ++i)
+        {
+            p.processBlock (buffer, midi);
+            midi.clear();
+            sum += std::pow (buffer.getRMSLevel (0, 0, 256), 2.0) + std::pow (buffer.getRMSLevel (1, 0, 256), 2.0);
+        }
+        return sum / 1120.0;
+    };
+    const auto play = [&level] (const juce::String& name, const juce::String& partner, float dynamics)
+    {
+        Processor p;
+        p.prepareToPlay (48000.0, 256);
+        p.choosePreset (name);
+        waitFor (p, name, 20000);
+        if (partner.isNotEmpty())
+            p.choosePartner (partner);
+        p.setKnob ("dynamics", dynamics);
+        pump (p, 700);
+        return level (p);
+    };
+    const double both = play ("Soft Piano", "Slow Strings", 0.5f);
+    const double sum = play ("Soft Piano", {}, 0.5f) + 0.49 * play ("Slow Strings", {}, 0.5f);
+    check (std::abs (10.0 * std::log10 (both / sum)) < 0.8, "a blend is the first sound plus the second at 0.7: " + juce::String (10.0 * std::log10 (both / sum), 2) + " dB away");
 }
 
 void testOldProjectKeepsPresetEffects()
@@ -275,7 +382,7 @@ void testUserSounds()
     const int programs = p.getNumPrograms();
     p.setCurrentProgram (p.getCurrentProgram());
     pump (p, 400);
-    check (programs == 30 && p.presetName() == made && savedPreset (p) == made, "a host that echoes its program back does not replace the dropped sound");
+    check (programs == shippedSounds && p.presetName() == made && savedPreset (p) == made, "a host that echoes its program back does not replace the dropped sound");
     if (made.isNotEmpty())
     {
         check (usersounds::rootNote (made) == 63, "its pitch is detected: " + juce::String (usersounds::rootNote (made)));
@@ -698,9 +805,9 @@ void testEqTexts()
 {
     Processor p;
     juce::StringArray wrong;
-    for (size_t i = ekaterina::indexOf (ekaterina::Extra::eq); i < ekaterina::parameterDescriptions.size(); ++i)
+    for (size_t i = 0; i < ekaterina::eqKnobCount; ++i)
     {
-        auto& parameter = *p.state().getParameter (ekaterina::parameterDescriptions[i].id);
+        auto& parameter = *p.state().getParameter (ekaterina::parameterDescriptions[ekaterina::indexOf (ekaterina::Extra::eq) + i].id);
         for (float at = 0.0f; at <= 1.0f; at += 0.0625f)
         {
             const auto text = parameter.getText (parameter.convertTo0to1 (parameter.convertFrom0to1 (at)), 64);
@@ -2506,6 +2613,9 @@ int main (int argc, char* argv[])
     if (part == "new" || part == "all")
     {
         testCatalogue();
+        testRetiredSoundsStillOpen();
+        testBrowserTabs();
+        testBlendSoundsLikeItsParts();
         testOldProjectKeepsPresetEffects();
         testUserSounds();
         testFreshInstanceMatchesItsPreset();
@@ -2530,6 +2640,11 @@ int main (int argc, char* argv[])
     {
         std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
         return failures == 0 ? 0 : 1;
+    }
+    if (part != "core" && part != "all")
+    {
+        std::printf ("usage: ekaterina_plugin_tests [new | studio | eq | projects | samples | themes | motion | core | all]\n");
+        return 2;
     }
     testSharedDecode();
     testRestoreRaces();

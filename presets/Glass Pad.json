@@ -73,6 +73,9 @@
    "size": 1.7,
    "modulation": 1.0,
    "lowCutHz": 300
+  },
+  "master": {
+   "gainDb": 2.7
   }
  }
 }

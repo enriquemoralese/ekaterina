@@ -2,6 +2,7 @@
  "name": "Lost Signal",
  "category": "Bells",
  "description": "Crushed digital bell from a dead channel",
+ "hidden": true,
  "parameters": {
   "release": 1.5,
   "dynamics": 0.45,

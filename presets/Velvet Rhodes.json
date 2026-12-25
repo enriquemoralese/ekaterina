@@ -7,7 +7,7 @@
   "dynamics": 0.5,
   "chorus": 0.18,
   "chorusRate": 0.3,
-  "drive": 0.16,
+  "drive": 0,
   "driveTone": 0.45,
   "space": 0.2,
   "spaceLength": 2.8,
@@ -59,11 +59,11 @@
    "highpassHz": 45,
    "lowShelfHz": 250,
    "lowShelfDb": 2,
-   "highShelfHz": 6000,
-   "highShelfDb": -2,
-   "presenceHz": 3000,
-   "presenceDb": 0,
-   "presenceQ": 0.6
+   "highShelfHz": 5500,
+   "highShelfDb": -8,
+   "presenceHz": 2300,
+   "presenceDb": 5,
+   "presenceQ": 1.0
   },
   "reverb": {
    "mix": 0.2,
@@ -75,7 +75,7 @@
    "lowCutHz": 250
   },
   "master": {
-   "gainDb": -3.7
+   "gainDb": -9.1
   }
  }
 }

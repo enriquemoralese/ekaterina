@@ -14,6 +14,8 @@ struct Patch
     {
         float enabled = 1.0f;
         float gainDb = 0.0f;
+        float attack = 0.0f;
+        float release = 0.0f;
     } sample;
 
     struct Felt
@@ -124,6 +126,65 @@ struct Patch
     FmPair fm2;
     FmPair fm3;
 
+    struct Synth
+    {
+        float gainDb = silentDb;
+        float unison = 1.0f;
+        float unisonCents = 12.0f;
+        float width = 0.6f;
+        float driftCents = 3.0f;
+        float freePhase = 1.0f;
+        float pulseWidth = 0.5f;
+        float pulseMotion = 0.0f;
+        float pulseHz = 0.4f;
+        float noise = 0.0f;
+        float sub = 0.0f;
+        float subOctave = 1.0f;
+        float subShape = 0.0f;
+        float legato = 0.0f;
+        float vibratoCents = 0.0f;
+        float vibratoHz = 5.2f;
+        float vibratoDelay = 0.5f;
+        float pitchEnv = 0.0f;
+        float pitchTime = 0.08f;
+        float formant = 0.0f;
+        float vowel = 0.5f;
+        float vowelEnv = 0.0f;
+    } synth;
+
+    struct Oscillator
+    {
+        float level = 0.0f;
+        float wave = 2.0f;
+        float semitones = 0.0f;
+        float cents = 0.0f;
+    };
+    Oscillator osc1;
+    Oscillator osc2;
+    Oscillator osc3;
+
+    struct Ladder
+    {
+        float cutoffHz = 1200.0f;
+        float resonance = 0.1f;
+        float drive = 0.1f;
+        float keyTrack = 0.5f;
+        float envOctaves = 0.0f;
+        float touch = 0.5f;
+        float motion = 0.1f;
+        float motionSeconds = 5.0f;
+    } ladder;
+
+    struct Contour
+    {
+        float attack = 0.005f;
+        float decay = 1.0f;
+        float sustain = 1.0f;
+        float release = 0.4f;
+    };
+    Contour filterEnv;
+    Contour ampEnv;
+
     struct Master
     {
         float gainDb = 0.0f;
@@ -212,6 +273,8 @@ inline std::vector<PatchField> patchFields (Patch& p)
     std::vector<PatchField> fields {
         { "sample.enabled", 0.0f, 1.0f, &p.sample.enabled },
         { "sample.gainDb", -96.0f, 24.0f, &p.sample.gainDb },
+        { "sample.attack", 0.0f, 10.0f, &p.sample.attack },
+        { "sample.release", 0.0f, 20.0f, &p.sample.release },
         { "felt.enabled", 0.0f, 1.0f, &p.felt.enabled },
         { "felt.softCutoff", 1.0f, 64.0f, &p.felt.softCutoff },
         { "felt.hardCutoff", 1.0f, 200.0f, &p.felt.hardCutoff },
@@ -274,6 +337,36 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "fm.tremolo", 0.0f, 1.0f, &p.fm.tremolo },
         { "fm.tremoloHz", 0.1f, 12.0f, &p.fm.tremoloHz },
         { "fm.click", 0.0f, 1.0f, &p.fm.click },
+        { "synth.gainDb", -96.0f, 24.0f, &p.synth.gainDb },
+        { "synth.unison", 1.0f, 5.0f, &p.synth.unison },
+        { "synth.unisonCents", 0.0f, 60.0f, &p.synth.unisonCents },
+        { "synth.width", 0.0f, 1.0f, &p.synth.width },
+        { "synth.driftCents", 0.0f, 20.0f, &p.synth.driftCents },
+        { "synth.freePhase", 0.0f, 1.0f, &p.synth.freePhase },
+        { "synth.pulseWidth", 0.05f, 0.95f, &p.synth.pulseWidth },
+        { "synth.pulseMotion", 0.0f, 1.0f, &p.synth.pulseMotion },
+        { "synth.pulseHz", 0.02f, 8.0f, &p.synth.pulseHz },
+        { "synth.noise", 0.0f, 1.0f, &p.synth.noise },
+        { "synth.sub", 0.0f, 2.0f, &p.synth.sub },
+        { "synth.subOctave", 0.0f, 2.0f, &p.synth.subOctave },
+        { "synth.subShape", 0.0f, 1.0f, &p.synth.subShape },
+        { "synth.legato", 0.0f, 1.0f, &p.synth.legato },
+        { "synth.vibratoCents", 0.0f, 60.0f, &p.synth.vibratoCents },
+        { "synth.vibratoHz", 0.1f, 9.0f, &p.synth.vibratoHz },
+        { "synth.vibratoDelay", 0.0f, 5.0f, &p.synth.vibratoDelay },
+        { "synth.pitchEnv", -24.0f, 24.0f, &p.synth.pitchEnv },
+        { "synth.pitchTime", 0.005f, 2.0f, &p.synth.pitchTime },
+        { "synth.formant", 0.0f, 1.0f, &p.synth.formant },
+        { "synth.vowel", 0.0f, 1.0f, &p.synth.vowel },
+        { "synth.vowelEnv", -1.0f, 1.0f, &p.synth.vowelEnv },
+        { "ladder.cutoffHz", 20.0f, 20000.0f, &p.ladder.cutoffHz },
+        { "ladder.resonance", 0.0f, 1.0f, &p.ladder.resonance },
+        { "ladder.drive", 0.0f, 1.0f, &p.ladder.drive },
+        { "ladder.keyTrack", 0.0f, 1.0f, &p.ladder.keyTrack },
+        { "ladder.envOctaves", -6.0f, 8.0f, &p.ladder.envOctaves },
+        { "ladder.touch", 0.0f, 3.0f, &p.ladder.touch },
+        { "ladder.motion", 0.0f, 2.0f, &p.ladder.motion },
+        { "ladder.motionSeconds", 0.5f, 60.0f, &p.ladder.motionSeconds },
         { "master.gainDb", -24.0f, 24.0f, &p.master.gainDb },
         { "shimmer.gainDb", -96.0f, 24.0f, &p.shimmer.gainDb },
         { "shimmer.attack", 0.001f, 10.0f, &p.shimmer.attack },
@@ -332,6 +425,25 @@ inline std::vector<PatchField> patchFields (Patch& p)
     addPair ({ "fm1.level", "fm1.ratio", "fm1.modRatio", "fm1.index", "fm1.indexDecay", "fm1.indexSustain", "fm1.decay" }, p.fm1);
     addPair ({ "fm2.level", "fm2.ratio", "fm2.modRatio", "fm2.index", "fm2.indexDecay", "fm2.indexSustain", "fm2.decay" }, p.fm2);
     addPair ({ "fm3.level", "fm3.ratio", "fm3.modRatio", "fm3.index", "fm3.indexDecay", "fm3.indexSustain", "fm3.decay" }, p.fm3);
+    const auto addOscillator = [&fields] (const std::array<const char*, 4>& keys, Patch::Oscillator& o)
+    {
+        fields.push_back ({ keys[0], 0.0f, 1.0f, &o.level });
+        fields.push_back ({ keys[1], 0.0f, 3.0f, &o.wave });
+        fields.push_back ({ keys[2], -36.0f, 36.0f, &o.semitones });
+        fields.push_back ({ keys[3], -50.0f, 50.0f, &o.cents });
+    };
+    addOscillator ({ "osc1.level", "osc1.wave", "osc1.semitones", "osc1.cents" }, p.osc1);
+    addOscillator ({ "osc2.level", "osc2.wave", "osc2.semitones", "osc2.cents" }, p.osc2);
+    addOscillator ({ "osc3.level", "osc3.wave", "osc3.semitones", "osc3.cents" }, p.osc3);
+    const auto addContour = [&fields] (const std::array<const char*, 4>& keys, Patch::Contour& c)
+    {
+        fields.push_back ({ keys[0], 0.0005f, 10.0f, &c.attack });
+        fields.push_back ({ keys[1], 0.005f, 30.0f, &c.decay });
+        fields.push_back ({ keys[2], 0.0f, 1.0f, &c.sustain });
+        fields.push_back ({ keys[3], 0.005f, 20.0f, &c.release });
+    };
+    addContour ({ "filterEnv.attack", "filterEnv.decay", "filterEnv.sustain", "filterEnv.release" }, p.filterEnv);
+    addContour ({ "ampEnv.attack", "ampEnv.decay", "ampEnv.sustain", "ampEnv.release" }, p.ampEnv);
     return fields;
 }
 }

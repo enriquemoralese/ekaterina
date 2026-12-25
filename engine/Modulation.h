@@ -24,11 +24,15 @@ enum class Extra : size_t
     routes,
     halfTime = routes + 3 * routeCount, halfTimeLength,
     eq, eqLevel, eqBands,
-    count = eqBands + 4 * eqBandCount
+    layerSynth = eqBands + 4 * eqBandCount,
+    count
 };
 
 inline constexpr size_t extraCount = size_t (Extra::count);
-inline constexpr int layerCount = 7;
+/** How many knobs belong to the EQ, counted from its switch. */
+inline constexpr size_t eqKnobCount = size_t (Extra::layerSynth) - size_t (Extra::eq);
+inline constexpr std::array<Extra, 8> layerKnobs { Extra::layerSample, Extra::layerHalo, Extra::layerGlass, Extra::layerAir, Extra::layerPad, Extra::layerShimmer, Extra::layerFm, Extra::layerSynth };
+inline constexpr size_t layerCount = layerKnobs.size();
 inline constexpr float layerOffDb = -48.0f;
 
 enum class Source : int
@@ -53,14 +57,14 @@ inline constexpr size_t targetPan = 3;
 inline constexpr size_t targetFmDepth = 4;
 inline constexpr size_t firstKnobTarget = 5;
 
-inline constexpr std::array<Target, 31> modulationTargets { {
+inline constexpr std::array<Target, 32> modulationTargets { {
     { "", "Off" }, { "", "Pitch" }, { "", "Level" }, { "", "Pan" }, { "", "FM Depth" },
     { "tone", "Tone" }, { "air", "Air" }, { "drive", "Drive" }, { "driveTone", "Drive Tone" }, { "lofi", "Lo-Fi" }, { "lofiGrit", "Grit" },
     { "tape", "Wobble" }, { "tapeAge", "Tape Age" }, { "chorus", "Chorus" }, { "chorusRate", "Chorus Rate" }, { "echo", "Echo" }, { "echoRepeats", "Repeats" },
     { "space", "Reverb" }, { "spaceLength", "Reverb Length" }, { "pump", "Pump" }, { "width", "Width" },
     { "filterCutoff", "Filter" }, { "filterReso", "Resonance" },
     { "layerSample", "Recording" }, { "layerHalo", "Halo" }, { "layerGlass", "Glass" }, { "layerAir", "Breath" }, { "layerPad", "Pad" }, { "layerShimmer", "Shimmer" }, { "layerFm", "FM" },
-    { "studio", "Studio" },
+    { "studio", "Studio" }, { "layerSynth", "Synth" },
 } };
 
 inline constexpr std::array<double, 10> lfoBeats { 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0 };
@@ -156,4 +160,7 @@ private:
     float level = 0.0f;
     Stage stage = Stage::idle;
 };
+
+/** How far a full bend moves one note when every note has its own channel. */
+inline constexpr double mpeBendSemitones = 48.0;
 }

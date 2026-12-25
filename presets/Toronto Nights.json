@@ -67,7 +67,7 @@
    "q": 14
   },
   "master": {
-   "gainDb": 1.0
+   "gainDb": -3.0
   }
  },
  "samples": "accurate_ms/map.json"

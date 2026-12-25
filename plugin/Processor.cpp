@@ -28,7 +28,14 @@ float safeValue (const ekaterina::ParameterDescription& d, float value) noexcept
     return std::isfinite (value) ? std::clamp (value, d.range.minimum, d.range.maximum) : d.range.defaultValue;
 }
 
-juce::StringArray spaceNames() { return { "Cloud", "Plate", "Room", "Chapel", "Cathedral", "Garage", "Mine", "-" }; }
+juce::StringArray spaceNames()
+{
+    juce::StringArray names { "Cloud" };
+    for (const auto* shipped : ekaterina::shippedSpaces)
+        names.add (shipped);
+    names.addArray ({ "Mine", "-" });
+    return names;
+}
 
 juce::String valueText (const ekaterina::ParameterDescription& d, float value)
 {
@@ -169,10 +176,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
     {
         const auto& d = ekaterina::parameterDescriptions[i];
         auto texts = juce::AudioParameterFloatAttributes {}.withLabel (d.unit).withStringFromValueFunction ([d] (float value, int) { return valueText (d, value); });
-        if (i >= eq)
+        if (i >= eq && i < eq + ekaterina::eqKnobCount)
             texts = texts.withValueFromStringFunction ([d] (const juce::String& text) { return eqValue (d, text); });
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : i < eq ? 5 : 6 },
+            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : i < eq ? 5 : i < eq + ekaterina::eqKnobCount ? 6 : 7 },
             d.name,
             rangeOf (d),
             d.range.defaultValue,
@@ -384,18 +391,24 @@ Processor::~Processor()
     loaderThread->stopThread (5000);
 }
 
+juce::StringArray Processor::families() { return { "Keys", "Pads", "Bells", "Synths", "Bass" }; }
+
 void Processor::scanPresets()
 {
-    const juce::StringArray order { "Keys", "Pads", "Bells", "Mine" };
+    auto order = families();
+    order.add ("Mine");
     const juce::StringArray first { "Soft Piano", "Ambient Piano", "Warm Pad", "Glass Pad" };
     std::vector<Preset> found;
+    juce::StringArray away;
     for (const auto& folder : { ekaterina::installedDataFolder().getChildFile ("Presets"), usersounds::folder() })
         for (const auto& file : folder.findChildFiles (juce::File::findFiles, false, "*.json"))
         {
             const auto json = juce::JSON::parse (file.loadFileAsString());
             const auto category = json["category"].toString();
             const auto name = file.getFileNameWithoutExtension();
-            if (std::none_of (found.begin(), found.end(), [&name] (const Preset& p) { return p.name == name; }))
+            if (bool (json["hidden"]))
+                away.add (name);
+            else if (std::none_of (found.begin(), found.end(), [&name] (const Preset& p) { return p.name == name; }))
                 found.push_back ({ name, order.contains (category) ? category : juce::String ("Mine"), json["description"].toString() });
         }
     const auto rank = [&] (const Preset& p) { return order.indexOf (p.category) * 100 + (first.contains (p.name) ? first.indexOf (p.name) : 50); };
@@ -406,6 +419,7 @@ void Processor::scanPresets()
     {
         const juce::ScopedLock lock (messageLock);
         presets = std::move (found);
+        hiddenPresets = away;
     }
     ++listVersion;
 }
@@ -417,6 +431,8 @@ const Processor::Preset* Processor::find (const juce::String& name) const
             return &p;
     return nullptr;
 }
+
+bool Processor::knows (const juce::String& name) const { return find (name) != nullptr || hiddenPresets.contains (name); }
 
 void Processor::choosePreset (const juce::String& name)
 {
@@ -508,13 +524,14 @@ void Processor::finishLoading (ekaterina::LoadedProgram loaded, const juce::Stri
         const auto& patch = current.program->patch;
         const std::array<bool, ekaterina::layerCount> present { current.samples != nullptr, patch.halo.gainDb > ekaterina::silentDb,
                                                                 std::max ({ patch.glass.gainDb, patch.body.gainDb, patch.bell.gainDb }) > ekaterina::silentDb, patch.air.gainDb > ekaterina::silentDb,
-                                                                patch.pad.gainDb > ekaterina::silentDb, patch.shimmer.gainDb > ekaterina::silentDb, patch.fm.gainDb > ekaterina::silentDb };
+                                                                patch.pad.gainDb > ekaterina::silentDb, patch.shimmer.gainDb > ekaterina::silentDb, patch.fm.gainDb > ekaterina::silentDb,
+                                                                patch.synth.gainDb > ekaterina::silentDb };
         unsigned bits = 0;
         for (size_t i = 0; i < present.size(); ++i)
             bits |= present[i] ? 1u << i : 0u;
         layers = bits;
         if (requestedApplyParameters)
-            requestPartner (find (loaded.partner) != nullptr ? loaded.partner : juce::String());
+            requestPartner (knows (loaded.partner) ? loaded.partner : juce::String());
         engine.publishProgram (current.program.get());
         retiredEdge = currentEdge();
     }
@@ -702,20 +719,18 @@ void Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const double rate = doubled ? 2.0 * sampleRate : sampleRate;
     const auto room = size_t (hostBlock) * (doubled ? 2 : 1);
     scratchRight.assign (size_t (hostBlock), 0.0f);
-    for (auto* v : { &partnerLeft, &partnerRight, &wideLeft, &wideRight, &vocalLeft, &vocalRight })
+    for (auto* v : { &wideLeft, &wideRight, &vocalLeft, &vocalRight })
         v->assign (room, 0.0f);
     chunkEvents.reserve (size_t (eventCapacity + reservedForReleases));
-    partnerEvents.reserve (size_t (eventCapacity + reservedForReleases));
     soundEvents.reserve (size_t (eventCapacity + reservedForReleases) + 1);
     partEvents.reserve (size_t (eventCapacity + reservedForReleases));
     for (auto& d : decimator)
         d.reset();
     monoEvents.reserve (size_t (eventCapacity + reservedForReleases));
-    mixLimiter.prepare (rate);
     engineRate = rate;
     buildSpace (true);
     engine.prepare (rate);
-    partner.prepare (rate);
+    blend->prepare (rate, room);
     vocal.prepare (rate);
     setLatencySamples (doubled ? ekaterina::Decimator::latency : 0);
 }
@@ -850,61 +865,7 @@ void Processor::renderSounds (float* left, float* right, int numSamples, const s
             engine.setInsert (vocalLeft.data(), vocalRight.data());
     }
     engine.process (left, right, numSamples, list.data(), int (list.size()));
-    const bool on = partnerOn.load (std::memory_order_acquire);
-    if (! on && partner.programInUse() == nullptr)
-    {
-        partnerResting = true;
-        return;
-    }
-    if (std::exchange (partnerResting, false))
-        partner.adoptControllers (engine);
-
-    using ekaterina::Extra;
-    for (const auto id : { &ekaterina::Parameters::volume, &ekaterina::Parameters::dynamics, &ekaterina::Parameters::bendRange })
-        (partner.parameters.*id).store ((engine.parameters.*id).load (std::memory_order_relaxed), std::memory_order_relaxed);
-    for (const auto e : { Extra::glide, Extra::voiceMode, Extra::mpe, Extra::human, Extra::halfTime, Extra::halfTimeLength })
-        partner.parameters.extra[size_t (e)].store (engine.parameters.get (e), std::memory_order_relaxed);
-    for (size_t e = size_t (Extra::eq); e < ekaterina::extraCount; ++e)
-        partner.parameters.extra[e].store (engine.parameters.extra[e].load (std::memory_order_relaxed), std::memory_order_relaxed);
-    const float goal = on ? engine.parameters.get (Extra::blend) : 0.0f;
-    const int shift = 12 * juce::roundToInt (engine.parameters.get (Extra::blendOctave));
-    size_t next = 0;
-    for (int done = 0; done < numSamples;)
-    {
-        const int chunk = std::min (numSamples - done, int (partnerLeft.size()));
-        partnerEvents.clear();
-        if (shift != partnerShift)
-        {
-            partnerEvents.push_back ({ 0, 0xB0, 123, 0 });
-            partnerShift = shift;
-        }
-        while (next < list.size() && (list[next].sample < done + chunk || done + chunk >= numSamples))
-        {
-            auto e = list[next++];
-            e.sample = std::max (0, e.sample - done);
-            const int type = e.status & 0xF0;
-            if (type == 0x80 || type == 0x90 || type == 0xA0)
-            {
-                const int note = e.data1 + shift;
-                if (note < 0 || note > 127)
-                    continue;
-                e.data1 = uint8_t (note);
-            }
-            if (partnerEvents.size() < partnerEvents.capacity())
-                partnerEvents.push_back (e);
-        }
-        partner.process (partnerLeft.data(), partnerRight.data(), chunk, partnerEvents.data(), int (partnerEvents.size()));
-        const float step = (goal - blendGain) / float (chunk);
-        for (int i = 0; i < chunk; ++i)
-        {
-            blendGain += step;
-            left[done + i] += blendGain * partnerLeft[size_t (i)];
-            right[done + i] += blendGain * partnerRight[size_t (i)];
-            mixLimiter.process (left[done + i], right[done + i]);
-        }
-        blendGain = goal;
-        done += chunk;
-    }
+    blend->process (engine, left, right, numSamples, list.data(), list.size(), partnerOn.load (std::memory_order_acquire));
 }
 
 void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -1166,7 +1127,7 @@ void Processor::choosePartner (const juce::String& name)
 {
     {
         const juce::ScopedLock lock (messageLock);
-        requestPartner (find (name) != nullptr ? name : juce::String());
+        requestPartner (knows (name) ? name : juce::String());
     }
     loaderThread->notify();
     gestureEnded = true;
@@ -1631,7 +1592,7 @@ void Processor::remember()
 
 void Processor::apply (const Snapshot& s)
 {
-    if (find (s.preset) == nullptr && s.recipe.isEmpty())
+    if (! knows (s.preset) && s.recipe.isEmpty())
     {
         showNotice (s.preset + " is no longer there");
         return;
@@ -1738,6 +1699,7 @@ juce::String Processor::saveSound (const juce::String& wantedName)
         values->setProperty (ekaterina::parameterDescriptions[i].id, double (safeValue (ekaterina::parameterDescriptions[i], rawValues[i]->load())));
     object->setProperty ("name", name);
     object->setProperty ("category", "Mine");
+    object->removeProperty ("hidden");
     object->setProperty ("description", "Made from " + from);
     object->setProperty ("parameters", juce::var (values.release()));
     object->setProperty ("blend", partnerName());

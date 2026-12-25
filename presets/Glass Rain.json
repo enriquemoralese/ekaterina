@@ -72,7 +72,7 @@
    "lowCutHz": 250
   },
   "master": {
-   "gainDb": 4.4
+   "gainDb": 0.3
   }
  }
 }

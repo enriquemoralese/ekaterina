@@ -8,7 +8,7 @@
   "space": 0.5,
   "spaceLength": 8,
   "tone": 3200,
-  "drive": 0.28,
+  "drive": 0.12,
   "driveTone": 0.4
  },
  "patch": {
@@ -71,7 +71,7 @@
    "lowCutHz": 250
   },
   "master": {
-   "gainDb": -4.5
+   "gainDb": -8.9
   }
  }
 }

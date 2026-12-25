@@ -2,6 +2,7 @@
  "name": "Dust Sampler",
  "category": "Keys",
  "description": "Crunchy, short, chopped off an old sampler",
+ "hidden": true,
  "parameters": {
   "lofi": 0.78,
   "lofiGrit": 0.9,

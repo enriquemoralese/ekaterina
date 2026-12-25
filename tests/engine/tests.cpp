@@ -1,5 +1,7 @@
+#include "Blend.h"
 #include "Denormals.h"
 #include "Engine.h"
+#include "Synth.h"
 #include "Tuning.h"
 #include "Vocal.h"
 
@@ -357,6 +359,10 @@ void testNoAllocations()
     const double rate = 48000.0;
     auto f = sineFixture (60, 261.6256, rate, 0.5);
     auto program = fullPatch (&f->set);
+    program.patch.synth.gainDb = -12.0f;
+    program.patch.synth.sub = 0.5f;
+    program.patch.osc1.level = 1.0f;
+    program.patch.osc2.level = 0.5f;
     Engine e;
     e.prepare (rate);
     e.publishProgram (&program);
@@ -2444,79 +2450,356 @@ void testInsertLevel()
     check (level[0] > 1.0e-3 && std::abs (10.0 * std::log10 (level[0] / level[1])) < 0.1, "the voice keeps its level whatever the preset");
 }
 
-int main()
+struct SynthRig
 {
-    testVocalPitchAndFormant();
-    testVocalOctave();
-    testVocalCuts();
-    testVocalPlaying();
-    testChopPatterns();
-    testVocalIsSafe();
-    testVocalSwapsWithoutClicks();
-    testVocalWholeAndAudition();
-    testChopFollowsHostLoops();
-    testChopStepsOnce();
-    testWholeTurnedOffLater();
-    testWholeTurnedOnWhileLooping();
-    testImpossiblePositions();
-    testVocalPatternIsRebuilt();
-    testVocalCancels();
-    testInsertLevel();
-    testGlideAndMono();
-    testMpeBendsOneNote();
-    testWheelAddsVibrato();
-    testHalfTime();
-    testEqCurves();
-    testEqMute();
-    testEqualizer();
-    testEveryRouteIsSafe();
-    testDrawnWave();
-    testInstantAttack();
-    testModulationIsAudibleAndSmooth();
-    testHumanVariesRepeatedNotes();
-    testLayersAndStudio();
-    testSpaceMatchesDirectConvolution();
-    testSpaceSwitchesWithoutClicks();
-    testFmIsInharmonicTunedAndEnds();
-    testFmStaysBelowNyquist();
-    testEveryEffectIsHeardAndSafe();
-    testEffectsGoIdle();
-    testEchoFollowsTempo();
-    testKnobsMoveSynthLayers();
-    testChoirHasFormants();
-    testLoudChordsStayBelowFullScale();
-    testCurve();
+    Program program;
+    Engine engine;
+
+    explicit SynthRig (double rate = 48000.0)
+    {
+        program.patch.sample.enabled = 0.0f;
+        program.patch.synth.gainDb = 0.0f;
+        program.patch.synth.driftCents = 0.0f;
+        program.patch.synth.freePhase = 0.0f;
+        program.patch.osc1.level = 1.0f;
+        program.patch.ladder.motion = 0.0f;
+        program.patch.ladder.drive = 0.0f;
+        program.patch.ladder.resonance = 0.0f;
+        program.patch.ladder.cutoffHz = 20000.0f;
+        program.patch.ladder.keyTrack = 0.0f;
+        program.patch.eq.highpassHz = 30.0f;
+        engine.parameters.volume = 0.0f;
+        engine.parameters.dynamics = 0.0f;
+        engine.prepare (rate);
+        engine.setEffectsBypassed (true);
+    }
+
+    Take run (int samples, const std::vector<MidiEvent>& events)
+    {
+        engine.publishProgram (&program);
+        waitForProgram (engine, 48000.0);
+        return play (engine, samples, events);
+    }
+};
+
+/** Strongest tone between the harmonics of a note, in dB below it. It starts at 200 Hz: under that, the rounding of the 30 Hz low cut is louder than any folding. */
+double strayDb (const std::vector<float>& x, double hz, double rate, size_t from, size_t length)
+{
+    constexpr double step = 0.29;
+    double stray = 1.0e-20;
+    for (double at = 1.5; at < 0.46 * rate / hz; at += 1.0)
+        for (double shift = -step; shift <= step; shift += step)
+        {
+            if ((at + shift) * hz < 200.0)
+                continue;
+            const double level = toneLevel (x, (at + shift) * hz, rate, from, from + length);
+            stray = std::max (stray, level * level);
+        }
+    const double main = toneLevel (x, hz, rate, from, from + length);
+    return 10.0 * std::log10 (stray / (main * main));
+}
+
+void testSynthPitchAndAliasing()
+{
+    for (const float wave : { 1.0f, 2.0f, 3.0f })
+        for (const int note : { 28, 40, 60, 84, 103 })
+        {
+            SynthRig rig;
+            rig.program.patch.osc1.wave = wave;
+            const auto t = rig.run (48000 * 2, { { 0, 0x90, uint8_t (note), 100 } });
+            const double hz = tuning::frequencyHz (note);
+            const double cents = 1200.0 * std::log2 (measuredFrequency (t.left, 48000.0, 24000, 96000) / hz);
+            const double stray = strayDb (t.left, hz, 48000.0, 24000, 48000);
+            check (std::abs (cents) < 0.5 && stray < -75.0, "analog wave " + std::to_string (int (wave)) + " at " + std::to_string (note) + " is in tune and does not fold: " + std::to_string (cents) + " cents, " + std::to_string (stray) + " dB");
+        }
+    SynthRig driven;
+    driven.program.patch.ladder.drive = 0.6f;
+    driven.program.patch.ladder.cutoffHz = 9000.0f;
+    const auto t = driven.run (48000 * 2, { { 0, 0x90, 91, 110 } });
+    const double stray = strayDb (t.left, tuning::frequencyHz (91), 48000.0, 24000, 48000);
+    check (stray < -60.0, "a driven ladder stays clean on a high saw: " + std::to_string (stray) + " dB");
+}
+
+void testLadderSlope()
+{
+    const auto levelAt = [] (float cutoff, float resonance, double probe)
+    {
+        SynthRig rig;
+        rig.program.patch.ladder.cutoffHz = cutoff;
+        rig.program.patch.ladder.resonance = resonance;
+        const auto t = rig.run (72000, { { 0, 0x90, 33, 100 } });
+        return 20.0 * std::log10 (toneLevel (t.left, probe, 48000.0, 24000, 72000));
+    };
+    const double open = levelAt (20000.0f, 0.0f, 55.0 * 32) - levelAt (20000.0f, 0.0f, 55.0 * 64);
+    const double closed = levelAt (330.0f, 0.0f, 55.0 * 32) - levelAt (330.0f, 0.0f, 55.0 * 64);
+    check (std::abs (closed - open - 24.0) < 2.0, "the ladder falls 24 dB per octave: " + std::to_string (closed - open));
+    const double lift = levelAt (880.0f, 0.9f, 880.0) - levelAt (880.0f, 0.0f, 880.0);
+    check (lift > 15.0, "resonance rings at the cutoff: +" + std::to_string (lift) + " dB");
+    SynthRig wild;
+    wild.program.patch.ladder.resonance = 1.0f;
+    wild.program.patch.ladder.envOctaves = 8.0f;
+    wild.program.patch.ladder.cutoffHz = 40.0f;
+    wild.program.patch.ladder.motion = 2.0f;
+    wild.program.patch.filterEnv = { 0.0005f, 0.05f, 0.0f, 0.05f };
+    std::vector<MidiEvent> events;
+    for (int i = 0; i < 60; ++i)
+        events.push_back ({ i * 1500, uint8_t (i % 2 == 0 ? 0x90 : 0x80), uint8_t (30 + (i / 2 * 7) % 70), 120 });
+    const auto t = wild.run (120000, events);
+    const float most = std::abs (*std::max_element (t.left.begin(), t.left.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); }));
+    check (std::isfinite (most) && most < 6.0f && most > 0.01f, "full resonance with the fastest sweep stays bounded: " + std::to_string (most));
+}
+
+void testSynthEnvelopesAndClicks()
+{
+    SynthRig rig;
+    rig.program.patch.osc1.wave = 0.0f;
+    rig.program.patch.ampEnv = { 0.005f, 0.3f, 0.0f, 0.2f };
+    const auto pluck = rig.run (96000, { { 0, 0x90, 60, 100 } });
+    check (toneLevel (pluck.left, 261.63, 48000.0, 0, 4800) > 100.0 * toneLevel (pluck.left, 261.63, 48000.0, 24000, 28800), "an envelope without sustain dies on its own while the key is held");
+    check (rig.engine.activeVoices() == 0, "and frees its voice");
+    const auto jump = [] (const std::vector<float>& x)
+    {
+        float most = 0.0f;
+        for (size_t i = 2; i < x.size(); ++i)
+            most = std::max (most, std::abs (x[i] - 2.0f * x[i - 1] + x[i - 2]));
+        return most;
+    };
+    SynthRig sub;
+    sub.program.patch.osc1.level = 0.0f;
+    sub.program.patch.synth.sub = 1.0f;
+    sub.program.patch.synth.subOctave = 0.0f;
+    sub.program.patch.synth.legato = 1.0f;
+    sub.program.patch.ampEnv = { 0.004f, 1.0f, 1.0f, 0.06f };
+    setExtra (sub.engine.parameters, Extra::voiceMode, 1.0f);
+    std::vector<MidiEvent> notes;
+    for (int i = 0; i < 12; ++i)
+    {
+        const auto note = uint8_t (28 + (i * 5) % 12);
+        notes.push_back ({ 9600 * i + 137, 0x90, note, uint8_t (60 + 5 * i) });
+        notes.push_back ({ 9600 * i + 7000, 0x80, note, 0 });
+    }
+    const auto bass = sub.run (130000, notes);
+    check (jump (bass.left) < 0.002f, "a mono bass starts, stops and changes note without a click: " + std::to_string (jump (bass.left)));
+    float apart = 0.0f;
+    for (size_t i = 0; i < bass.left.size(); ++i)
+        apart = std::max (apart, std::abs (bass.left[i] - bass.right[i]));
+    check (apart == 0.0f, "the sub is the same on both sides");
+}
+
+void testLegatoGlide()
+{
+    const auto lead = []
+    {
+        auto rig = std::make_unique<SynthRig>();
+        rig->program.patch.osc1.wave = 0.0f;
+        rig->program.patch.synth.legato = 1.0f;
+        rig->program.patch.ampEnv = { 0.002f, 0.25f, 0.2f, 0.3f };
+        setExtra (rig->engine.parameters, Extra::voiceMode, 1.0f);
+        setExtra (rig->engine.parameters, Extra::glide, 0.2f);
+        auto t = rig->run (96000, { { 0, 0x90, 60, 100 }, { 48000, 0x90, 67, 100 }, { 60000, 0x80, 60, 0 } });
+        return std::pair { std::move (t), std::move (rig) };
+    };
+    const auto level = [] (const Take& t, size_t from, size_t to)
+    {
+        float most = 0.0f;
+        for (size_t i = from; i < to; ++i)
+            most = std::max (most, std::abs (t.left[i]));
+        return most;
+    };
+    const auto [tied, rig] = lead();
+    check (level (tied, 48000, 53000) < 1.2f * level (tied, 40000, 47000), "tied notes do not strike the envelope again");
+    const double middle = measuredFrequency (tied.left, 48000.0, 49000, 51000);
+    const double landed = measuredFrequency (tied.left, 48000.0, 60000, 90000);
+    check (middle > 270.0 && middle < 385.0 && std::abs (1200.0 * std::log2 (landed / tuning::frequencyHz (67))) < 1.0, "they slide and land in tune: " + std::to_string (middle) + ", " + std::to_string (landed) + " Hz");
+    check (rig->engine.activeVoices() == 1, "one voice sings both");
+}
+
+void testSynthLeavesOthersAlone()
+{
+    Engine engine;
+    check (engine.parameters.get (Extra::layerSynth) == 0.0f && std::string (parameterDescriptions.back().id) == "layerSynth", "the level of the new layer is the last parameter and starts neutral");
+    SynthRig rig;
+    setExtra (rig.engine.parameters, Extra::layerSynth, layerOffDb);
+    const auto t = rig.run (24000, { { 0, 0x90, 60, 100 } });
+    check (*std::max_element (t.left.begin(), t.left.end()) == 0.0f, "its knob turns the layer off");
+    watchedAllocations = 0;
+    SynthRig busy;
+    busy.program.patch.synth.unison = 5.0f;
+    busy.program.patch.osc2 = { 1.0f, 3.0f, 12.0f, 4.0f };
+    busy.program.patch.osc3 = { 1.0f, 1.5f, -12.0f, -4.0f };
+    busy.program.patch.synth.formant = 0.5f;
+    busy.program.patch.synth.vibratoCents = 20.0f;
+    std::vector<MidiEvent> chord;
+    for (int i = 0; i < 8; ++i)
+        chord.push_back ({ 10 * i, 0x90, uint8_t (40 + 6 * i), 100 });
+    busy.run (48000, chord);
+    check (watchedAllocations.load() == 0, "it never allocates while it plays");
+}
+
+void testSampleLayerOwnEnvelope()
+{
+    const auto early = [] (float attack)
+    {
+        auto f = sineFixture (69, 440.0, 48000.0, 3.0);
+        f->program.patch.sample.attack = attack;
+        f->program.baseAttack = 1.0f;
+        Engine e;
+        e.parameters.attack = 1.0f;
+        e.prepare (48000.0);
+        e.setEffectsBypassed (true);
+        e.publishProgram (&f->program);
+        waitForProgram (e, 48000.0);
+        return toneLevel (play (e, 24000, { { 0, 0x90, 69, 100 } }).left, 440.0, 48000.0, 2400, 7200);
+    };
+    check (early (0.0f) > 5.0 * early (2.0f), "a recording can open with its own attack");
+}
+
+void testBlendAddsTwoSounds()
+{
+    const auto rig = [] (float wave) { auto r = std::make_unique<SynthRig>(); r->program.patch.osc1.wave = wave; r->program.patch.synth.gainDb = -12.0f; return r; };
+    const std::vector<MidiEvent> notes { { 0, 0x90, 60, 100 }, { 20000, 0x80, 60, 0 } };
+    const auto a = rig (0.0f)->run (48000, notes);
+    const auto b = rig (2.0f)->run (48000, notes);
+    auto first = rig (0.0f);
+    auto second = rig (2.0f);
+    first->engine.publishProgram (&first->program);
+    waitForProgram (first->engine, 48000.0);
+    Blend blend;
+    blend.prepare (48000.0, 100);
+    blend.second.setEffectsBypassed (true);
+    blend.second.parameters.volume = 0.0f;
+    blend.second.publishProgram (&second->program);
+    waitForProgram (blend.second, 48000.0);
+    Take both;
+    both.left.resize (48000);
+    both.right.resize (48000);
+    float apart = 0.0f;
+    for (int start = 0; start < 48000; start += 240)
+    {
+        std::vector<MidiEvent> now;
+        for (auto e : notes)
+            if (e.sample >= start && e.sample < start + 240)
+                now.push_back ({ e.sample - start, e.status, e.data1, e.data2 });
+        first->engine.process (both.left.data() + start, both.right.data() + start, 240, now.data(), int (now.size()));
+        blend.process (first->engine, both.left.data() + start, both.right.data() + start, 240, now.data(), now.size(), true);
+    }
+    for (size_t i = 240; i < both.left.size(); ++i)
+        apart = std::max (apart, std::abs (both.left[i] - a.left[i] - 0.7f * b.left[i]));
+    check (apart < 1.0e-4f, "a blend is the first sound plus the second at the Blend level: " + std::to_string (apart));
+}
+
+/** Runs everything, or one share of it: "2/4" is the second of four, so the shares can run side by side. */
+/** What an independent reading of the synth layer found: each case failed before its fix. */
+void testSynthEdges()
+{
+    {
+        SynthRig rig;
+        rig.program.patch.osc1.wave = 0.0f;
+        rig.program.patch.ampEnv.sustain = 1.0f;
+        const auto take = rig.run (36000, { { 0, 0x90, 45, 100 }, { 24000, 0xB0, 123, 0 } });
+        float usual = 0.0f;
+        float worst = 0.0f;
+        for (size_t i = 12000; i < 23000; ++i)
+            usual = std::max (usual, std::abs (take.left[i] - take.left[i - 1]));
+        for (size_t i = 24000; i < 36000; ++i)
+            worst = std::max (worst, std::abs (take.left[i] - take.left[i - 1]));
+        check (worst < 1.5f * usual, "a cut synth note reaches silence without a step (" + std::to_string (worst / usual) + " of the usual one)");
+    }
+    {
+        SynthRig rig;
+        rig.program.patch.synth.sub = 1.0f;
+        rig.program.patch.synth.subShape = 1.0f;
+        rig.program.patch.synth.subOctave = 0.0f;
+        rig.program.patch.osc1.level = 0.0f;
+        const auto take = rig.run (48000, { { 0, 0x90, 96, 100 } });
+        const double stray = strayDb (take.left, tuning::frequencyHz (96, 0.0), 48000.0, 16000, 24000);
+        check (stray < -75.0, "a shaped sub does not fold back at the top (" + std::to_string (stray) + " dB)");
+    }
+    {
+        SynthRig rig;
+        rig.program.patch.synth.legato = 1.0f;
+        rig.program.patch.synth.gainDb = -40.0f;
+        rig.program.patch.ampEnv.release = 3.0f;
+        rig.program.patch.fm.gainDb = 0.0f;
+        setExtra (rig.engine.parameters, Extra::voiceMode, 1.0f);
+        const auto take = rig.run (96000, { { 0, 0x90, 60, 100 }, { 24000, 0x80, 60, 0 }, { 72000, 0x90, 67, 100 } });
+        const double second = toneLevel (take.left, tuning::frequencyHz (67, 0.0), 48000.0, 74000, 94000);
+        const double first = toneLevel (take.left, tuning::frequencyHz (60, 0.0), 48000.0, 2000, 22000);
+        check (second > 0.3 * first, "a separate legato note strikes the other layers again (" + std::to_string (second / first) + " of the first)");
+    }
+    {
+        SynthRig rig;
+        rig.program.patch.synth.legato = 1.0f;
+        rig.program.patch.osc1.wave = 0.0f;
+        rig.program.patch.ampEnv.sustain = 1.0f;
+        setExtra (rig.engine.parameters, Extra::voiceMode, 1.0f);
+        setExtra (rig.engine.parameters, Extra::mpe, 1.0f);
+        setExtra (rig.engine.parameters, Extra::glide, 0.5f);
+        const auto bend = uint32_t (8192 + 2048);
+        const auto take = rig.run (96000, { { 0, 0xE1, uint8_t (bend & 127u), uint8_t (bend >> 7) },
+                                            { 0, 0x91, 60, 100 },
+                                            { 24000, 0x92, 62, 100 } });
+        const double from = tuning::frequencyHz (72, 0.0);
+        const double start = toneLevel (take.left, from * 0.985, 48000.0, 24050, 24850);
+        const double landed = toneLevel (take.left, tuning::frequencyHz (62, 0.0), 48000.0, 60000, 90000);
+        check (start > 0.4 * landed && landed > 0.01, "a slide between two channels leaves from the bent note (" + std::to_string (start / landed) + ")");
+    }
+}
+
+/** A song may start on its first sample, as an export does: the first note must have the level of the rest. */
+void testFirstNoteHasItsLevel()
+{
+    const std::vector<MidiEvent> events { { 0, 0x90, 60, 100 } };
+    const auto first = [&events] (bool waited)
+    {
+        SynthRig rig;
+        rig.program.patch.master.gainDb = -12.0f;
+        rig.engine.publishProgram (&rig.program);
+        if (waited)
+            waitForProgram (rig.engine, 48000.0);
+        return play (rig.engine, 9600, events);
+    };
+    const auto early = first (false);
+    const auto late = first (true);
+    float difference = 0.0f;
+    for (size_t i = 0; i < early.left.size(); ++i)
+        difference = std::max (difference, std::abs (early.left[i] - late.left[i]));
+    check (difference < 1.0e-4f, "the first note of an export has its level from the first sample (" + std::to_string (difference) + ")");
+}
+
+int main (int argc, char* argv[])
+{
+    std::vector<std::function<void()>> all {
+        testVocalPitchAndFormant, testVocalOctave, testVocalCuts, testVocalPlaying, testChopPatterns, testVocalIsSafe, testVocalSwapsWithoutClicks,
+        testVocalWholeAndAudition, testChopFollowsHostLoops, testChopStepsOnce, testWholeTurnedOffLater, testWholeTurnedOnWhileLooping,
+        testImpossiblePositions, testVocalPatternIsRebuilt, testVocalCancels, testInsertLevel, testSynthPitchAndAliasing, testLadderSlope,
+        testSynthEnvelopesAndClicks, testLegatoGlide, testSynthEdges, testFirstNoteHasItsLevel, testSynthLeavesOthersAlone, testSampleLayerOwnEnvelope, testBlendAddsTwoSounds, testGlideAndMono,
+        testMpeBendsOneNote, testWheelAddsVibrato, testHalfTime, testEqCurves, testEqMute, testEqualizer, testEveryRouteIsSafe, testDrawnWave,
+        testInstantAttack, testModulationIsAudibleAndSmooth, testHumanVariesRepeatedNotes, testLayersAndStudio, testSpaceMatchesDirectConvolution,
+        testSpaceSwitchesWithoutClicks, testFmIsInharmonicTunedAndEnds, testFmStaysBelowNyquist, testEveryEffectIsHeardAndSafe, testEffectsGoIdle,
+        testEchoFollowsTempo, testKnobsMoveSynthLayers, testChoirHasFormants, testLoudChordsStayBelowFullScale, testCurve, testInterpolatorEdges,
+        testNoClicks, testRepeatDoesNotExtendTail, testPedalDuringLoad, testBendRangeChange, testNoAllocations, testVelocityLayers, testProgramSwitch,
+        testInt16Storage, testIdleInSilence, testFullPatchIsStable, testPartialStartsAtPhaseZero, testFeltBypassAboveNyquist, testHaloPairBeatsSlowly,
+        testHaloWidthAndHarmonics, testBellTailRingsAfterRelease, testPadLowsAreMonoAndVoicesEnd, testPadMovesWithoutChangingPitch,
+        testShimmerSurvivesBendAndKeepsPolyphony, testEllipticLowpass, testColorLoudnessMatched, testDegradeSilentInSilence, testColorLevelIsKept,
+        testDenormalGuard,
+    };
     for (double rate : { 44100.0, 48000.0, 96000.0 })
         for (int note : { 57, 69, 70, 84, 100 })
-            testSampleTuning (rate, note, 0.0);
-    testSampleTuning (48000.0, 69, 10.0);
-    testSampleTuning (48000.0, 69, -7.5);
+            all.push_back ([=] { testSampleTuning (rate, note, 0.0); });
+    all.push_back ([] { testSampleTuning (48000.0, 69, 10.0); });
+    all.push_back ([] { testSampleTuning (48000.0, 69, -7.5); });
     for (int note : { 45, 69, 84, 96 })
-        testSynthTuning (note);
-    testInterpolatorEdges();
-    testNoClicks();
-    testRepeatDoesNotExtendTail();
-    testPedalDuringLoad();
-    testBendRangeChange();
-    testNoAllocations();
-    testVelocityLayers();
-    testProgramSwitch();
-    testInt16Storage();
-    testIdleInSilence();
-    testFullPatchIsStable();
-    testPartialStartsAtPhaseZero();
-    testFeltBypassAboveNyquist();
-    testHaloPairBeatsSlowly();
-    testHaloWidthAndHarmonics();
-    testBellTailRingsAfterRelease();
-    testPadLowsAreMonoAndVoicesEnd();
-    testPadMovesWithoutChangingPitch();
-    testShimmerSurvivesBendAndKeepsPolyphony();
-    testEllipticLowpass();
-    testColorLoudnessMatched();
-    testDegradeSilentInSilence();
-    testColorLevelIsKept();
-    testDenormalGuard();
+        all.push_back ([=] { testSynthTuning (note); });
+    int share = 1;
+    int shares = 1;
+    if (argc > 1 && (std::sscanf (argv[1], "%d/%d", &share, &shares) != 2 || shares < 1 || share < 1 || share > shares))
+    {
+        std::printf ("usage: ekaterina_engine_tests [share/shares]\n");
+        return 2;
+    }
+    for (size_t i = size_t (share - 1); i < all.size(); i += size_t (shares))
+        all[i]();
     std::printf ("\n%s: %d failures\n", failures == 0 ? "OK" : "FAILURES", failures);
     return failures == 0 ? 0 : 1;
 }

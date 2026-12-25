@@ -1,3 +1,4 @@
+#include "Blend.h"
 #include "Denormals.h"
 #include "Engine.h"
 #include "Reverb.h"
@@ -25,6 +26,7 @@ struct Options
     bool impulseResponse = false;
     juce::File colorInput;
     juce::File space;
+    juce::File presets;
     std::vector<std::pair<juce::String, float>> settings;
     ekaterina::SampleFormat format = ekaterina::SampleFormat::int16;
 };
@@ -63,6 +65,7 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
         const auto value = args[++i];
         if (key == "--preset") o.preset = argumentPath (value);
         else if (key == "--color-input") o.colorInput = argumentPath (value);
+        else if (key == "--presets") o.presets = argumentPath (value);
         else if (key == "--midi") o.midi = argumentPath (value);
         else if (key == "--out") o.output = argumentPath (value);
         else if (key == "--space") o.space = argumentPath (value);
@@ -99,7 +102,7 @@ bool readOptions (const juce::StringArray& args, Options& o, juce::String& error
     }
     if (o.preset == juce::File() || (o.midi == juce::File() && ! o.impulseResponse && o.colorInput == juce::File()) || o.output == juce::File())
     {
-        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response | --color-input in.wav) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--space ir.flac] [--set parameter=value ...]";
+        error = "usage: ekaterina-render --preset p.json (--midi m.mid | --impulse-response | --color-input in.wav) --out o.wav [--samples dir] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--space ir.flac] [--presets folder of the blended sound] [--set parameter=value ...]";
         return false;
     }
     if (o.rate < 8000.0 || o.rate > 384000.0 || o.block < 1 || o.block > 8192)
@@ -140,6 +143,16 @@ std::vector<ekaterina::MidiEvent> readEvents (const juce::File& file, double rat
     }
     return events;
 }
+}
+
+/** The space a sound asks for with its Reverb Type, as the plugin loads it. */
+std::unique_ptr<ekaterina::SpaceKernel> spaceOf (ekaterina::Engine& engine, const Options& o)
+{
+    const int type = juce::roundToInt (engine.parameters.get (ekaterina::Extra::spaceType));
+    if (type < 1 || type > int (ekaterina::shippedSpaces.size()))
+        return nullptr;
+    const auto file = o.samples.getChildFile ("spaces").getChildFile (juce::String (ekaterina::shippedSpaces[size_t (type - 1)]).toLowerCase() + ".flac");
+    return ekaterina::loadSpace (file, o.rate, juce::String (ekaterina::parameterById (engine.parameters, "spaceLength")->load(), 1).getFloatValue());
 }
 
 bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buffer, double rate)
@@ -258,6 +271,20 @@ int main (int argc, char* argv[])
     if (error.isNotEmpty())
         return fail (error);
 
+    ekaterina::Blend blend;
+    ekaterina::LoadedProgram partner;
+    if (loaded.partner.isNotEmpty() && ! o.dry)
+    {
+        const auto folder = o.presets != juce::File() ? o.presets : o.preset.getParentDirectory();
+        partner = ekaterina::loadPreset (folder.getChildFile (loaded.partner + ".json"), o.samples, o.format, {}, o.samples, ekaterina::studioFromPreset);
+        if (partner.program == nullptr)
+            return fail ("the blended sound cannot be read: " + partner.error);
+        for (const auto& [id, value] : partner.parameters)
+            ekaterina::parameterById (blend.second.parameters, id.toStdString())->store (value);
+        for (size_t i = 0; i < blend.second.waves.size(); ++i)
+            blend.second.waves[i].set (partner.waves[i]);
+    }
+
     ekaterina::Engine engine;
     for (const auto& [id, value] : loaded.parameters)
         ekaterina::parameterById (engine.parameters, id.toStdString())->store (value);
@@ -271,11 +298,25 @@ int main (int argc, char* argv[])
         space = ekaterina::loadSpace (o.space, o.rate, chosen ("spaceLength"));
         if (space == nullptr)
             return fail ("could not read the space " + o.space.getFullPathName());
-        engine.setSpace (space.get());
     }
+    else
+        space = spaceOf (engine, o);
+    if (space != nullptr)
+        engine.setSpace (space.get());
     engine.prepare (o.rate);
     engine.setEffectsBypassed (o.dry);
     engine.publishProgram (loaded.program.get());
+    std::unique_ptr<ekaterina::SpaceKernel> partnerSpace;
+    if (partner.program != nullptr)
+    {
+        if (partner.spaceFile.isNotEmpty())
+            return fail ("the blended sound uses a reverb of the user, which only the plugin can find");
+        partnerSpace = spaceOf (blend.second, o);
+        if (partnerSpace != nullptr)
+            blend.second.setSpace (partnerSpace.get());
+        blend.prepare (o.rate, size_t (o.block));
+        blend.second.publishProgram (partner.program.get());
+    }
 
     const int lastEvent = events.empty() ? 0 : events.back().sample;
     const int maximum = lastEvent + int (o.maxTail * o.rate);
@@ -303,9 +344,10 @@ int main (int argc, char* argv[])
         }
         const auto t0 = std::chrono::steady_clock::now();
         engine.process (blockLeft.data(), blockRight.data(), o.block, inBlock.data(), int (inBlock.size()));
+        blend.process (engine, blockLeft.data(), blockRight.data(), o.block, inBlock.data(), inBlock.size(), partner.program != nullptr);
         const double spent = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
         processSeconds += spent;
-        if (engine.isIdle())
+        if (engine.isIdle() && (partner.program == nullptr || blend.second.isIdle()))
         {
             idleSeconds += spent;
             idleSamples += o.block;

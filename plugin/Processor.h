@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Blend.h"
 #include "Decimator.h"
 #include "Engine.h"
 #include "Scope.h"
@@ -70,6 +71,8 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 20.0; }
 
+    /** The families of the instrument's own sounds, in the order the browser shows them. */
+    static juce::StringArray families();
     int getNumPrograms() override { return std::max (1, hostPrograms); }
     int getCurrentProgram() override;
     void setCurrentProgram (int index) override;
@@ -228,6 +231,7 @@ private:
     void remember();
     bool storeWave (int lfo, const ekaterina::Drawing& drawing);
     const Preset* find (const juce::String& name) const;
+    bool knows (const juce::String& name) const;
 
     juce::AudioProcessorValueTreeState parameters;
     std::array<std::atomic<float>*, ekaterina::parameterDescriptions.size()> rawValues {};
@@ -248,6 +252,7 @@ private:
     };
 
     std::vector<Preset> presets;
+    juce::StringArray hiddenPresets;
     int listVersion = 0;
     int hostPrograms = 0;
     juce::File importRequest;
@@ -262,18 +267,15 @@ private:
     std::atomic<float> pumpNow { 1.0f };
     juce::StringArray missingParameters;
 
-    ekaterina::Engine partner;
-    ekaterina::Limiter mixLimiter;
+    std::unique_ptr<ekaterina::Blend> blend = std::make_unique<ekaterina::Blend>();
+    ekaterina::Engine& partner = blend->second;
     std::array<ekaterina::Decimator, 2> decimator;
-    std::vector<float> partnerLeft, partnerRight, wideLeft, wideRight;
-    std::vector<ekaterina::MidiEvent> partnerEvents, chunkEvents;
+    std::vector<float> wideLeft, wideRight;
+    std::vector<ekaterina::MidiEvent> chunkEvents;
     std::atomic<bool> partnerOn { false };
-    int partnerShift = 0;
-    float blendGain = 0.0f;
     LoadedSound partnerSound;
     std::vector<LoadedSound> retiredPartners;
     uint32_t partnerEdge = 0;
-    bool partnerResting = true;
     juce::String partnerRequest;
     juce::String partnerRecipe;
     int partnerSerial = 0;

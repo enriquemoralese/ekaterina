@@ -1,5 +1,15 @@
 # Progress
 
+## 101 sounds (branch `ekaterina-101`, started 24/12/2026)
+Goal: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass. Enrique approves interface and sounds at the end, before the merge to `main`.
+- [x] Phase 1, engine and measuring. Synth layer (`engine/Synth.h`): three band-limited oscillators, up to 5 unison voices each, drift, 24 dB ladder, filter envelope, sub, vowels, legato glide. New last parameter `layerSynth`. Nine new recorded sets. `blend` and `spaceType` play in the renderer. Browser with seven tabs in two rows. Four sounds hidden (`"hidden": true`); old songs that use them still open. All sounds at -30 LUFS except the hidden ones. The 30 old sounds rendered bit-identical before the drive and gain changes (60 renders).
+- [x] Phase 2, sound map: `docs/SOUNDMAP.md`, 76 cards.
+- [ ] Phase 3, swarm: one agent per card, work in `build/swarm/<name>/`.
+- [ ] Phase 4, judges, three per family.
+- [ ] Phase 5, tests, install, docs, delivery.
+
+Songs saved before 23/12/2026 (no recipe) may change in volume: about -4 dB for most sounds, Ambient Piano -3.9, Soft Piano -2.4, Glass Pad +2.7; Warm Pad and the four hidden ones stay. Velvet Rhodes, Vesper Organ, Dark Toll and Violet Analog also have less drive. Studio instruments follow the tuning curve above C5 now (up to 8 cents higher); no shipped sound used them, an old song that raised Studio may notice.
+
 ## Where we are (23/12/2026)
 30 presets, six pages, on `main`. Public repo: https://github.com/enriquemoralese/ekaterina; the prepared samples are in its release `samples-1`. Bells wait until Enrique asks (`docs/BELLS.md`); flutes are on hold.
 

@@ -2,6 +2,7 @@
  "name": "Smoked Wurli",
  "category": "Keys",
  "description": "Reedy, dirty electric piano through a small amp",
+ "hidden": true,
  "parameters": {
   "release": 0.22,
   "dynamics": 0.45,

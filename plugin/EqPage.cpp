@@ -24,8 +24,8 @@ juce::String bandId (int band, const char* field) { return "eq" + juce::String (
 template <typename Do>
 void forEachKnob (Do&& act)
 {
-    for (size_t i = ekaterina::indexOf (ekaterina::Extra::eq); i < ekaterina::parameterDescriptions.size(); ++i)
-        act (ekaterina::parameterDescriptions[i]);
+    for (size_t i = 0; i < ekaterina::eqKnobCount; ++i)
+        act (ekaterina::parameterDescriptions[ekaterina::indexOf (ekaterina::Extra::eq) + i]);
 }
 
 bool isLowOrHighCut (int band) { return ekaterina::isCut (ekaterina::eqShape (size_t (band))); }

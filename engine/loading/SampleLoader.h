@@ -43,8 +43,12 @@ struct StudioInstrument
     const char* folder;
 };
 
-inline constexpr std::array<StudioInstrument, 5> studioInstruments { { { "Tine", "studio_tine" }, { "Reed", "studio_reed" }, { "Pipe", "studio_pipe" },
-                                                                       { "Strings", "studio_strings" }, { "Voices", "studio_voices" } } };
+inline constexpr std::array<StudioInstrument, 8> studioInstruments { { { "Tine", "studio_tine" }, { "Reed", "studio_reed" }, { "Pipe", "studio_pipe" },
+                                                                       { "Strings", "studio_strings" }, { "Voices", "studio_voices" }, { "Choir", "studio_choir" },
+                                                                       { "Orchestra", "studio_ensemble" }, { "Glass", "studio_glass" } } };
+
+/** The recorded spaces that come with the instrument, in the order of the Reverb Type menu after Cloud. */
+inline constexpr std::array<const char*, 5> shippedSpaces { "Plate", "Room", "Chapel", "Cathedral", "Garage" };
 inline constexpr int noStudio = -1;
 inline constexpr int studioFromPreset = -2;
 

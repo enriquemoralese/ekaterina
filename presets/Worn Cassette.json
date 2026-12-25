@@ -2,6 +2,7 @@
  "name": "Worn Cassette",
  "category": "Keys",
  "description": "Seasick tape piano with drifting pitch",
+ "hidden": true,
  "parameters": {
   "tape": 0.8,
   "tapeAge": 0.75,

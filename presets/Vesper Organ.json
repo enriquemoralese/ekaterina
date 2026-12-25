@@ -8,7 +8,7 @@
   "dynamics": 0.2,
   "chorus": 0.5,
   "chorusRate": 0.82,
-  "drive": 0.3,
+  "drive": 0.06,
   "driveTone": 0.3,
   "space": 0.38,
   "spaceLength": 5,
@@ -57,7 +57,7 @@
    "lowCutHz": 250
   },
   "master": {
-   "gainDb": -4.8
+   "gainDb": -9.3
   }
  }
 }

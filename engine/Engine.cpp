@@ -211,7 +211,7 @@ SampleZone makeMidSideZone (const float* mid, int64_t midLength, const float* si
     return z;
 }
 
-Engine::Engine() : padWaves (PadWaves::shared()) {}
+Engine::Engine() : padWaves (PadWaves::shared()) { SynthWaves::shared(); }
 
 void Engine::prepare (double sampleRate)
 {
@@ -236,7 +236,7 @@ void Engine::prepare (double sampleRate)
     residueLeft = 0.0f;
     residueRight = 0.0f;
     appliedBendRange = -1.0f;
-    smoothedGain = dbToGain (parameters.volume.load());
+    smoothedGain = wantedGain();
     smoothedCutoff = parameters.tone.load();
     for (auto& f : toneFilter)
         f.reset();
@@ -252,7 +252,10 @@ void Engine::resetEnvelopes (Voice& v) noexcept
         *e = Envelope {};
         e->prepare (fs);
     }
+    v.synth.prepare (fs);
 }
+
+float Engine::wantedGain() const noexcept { return dbToGain (parameters.volume.load()) * (current != nullptr ? dbToGain (current->patch.master.gainDb) : 1.0f); }
 
 int Engine::activeVoices() const noexcept
 {
@@ -273,6 +276,7 @@ void Engine::cutVoice (Voice& v, double seconds) noexcept
     v.shimmerEnvelope.cut (seconds);
     v.fmEnvelope.cut (seconds);
     v.studioEnvelope.cut (seconds);
+    v.synth.cut (seconds);
 }
 
 void Engine::cutAllVoices() noexcept
@@ -302,7 +306,10 @@ double Engine::releaseScale() const noexcept
 void Engine::releaseVoice (Voice& v) noexcept
 {
     const double knob = parameters.release.load();
-    v.envelope.release (knob);
+    const float ownRelease = current != nullptr ? current->patch.sample.release : 0.0f;
+    v.envelope.release (ownRelease > 0.0f ? double (ownRelease) * releaseScale() : knob);
+    if (current != nullptr)
+        v.synth.release (current->patch, releaseScale());
     for (auto& e : v.modEnvelope)
         e.release();
     const double studioRelease = current != nullptr && current->studio != nullptr ? current->studio->release : 0.0;
@@ -441,6 +448,8 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
             switchingProgram = false;
             if (current != nullptr)
                 configureMaster (current->patch);
+            if (idle)
+                smoothedGain = wantedGain();
             inUse.store (current, std::memory_order_release);
         }
     }
@@ -466,7 +475,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
             residueLeft = 0.0f;
             residueRight = 0.0f;
         }
-        smoothedGain = dbToGain (parameters.volume.load()) * (current != nullptr ? dbToGain (current->patch.master.gainDb) : 1.0f);
+        smoothedGain = wantedGain();
         modulateMaster (numSamples);
         adoptSpace (numSamples);
         smoothedCutoff = live (indexOf ("tone"), parameters.tone.load());
@@ -555,6 +564,7 @@ void Engine::updatePitch (Voice& v) noexcept
     v.strike.retune (v.fundamentalHz * v.driftRatio, fs);
     v.halo.retune (v.fundamentalHz * v.driftRatio, fs);
     v.subIncrement = phaseStep (v.fundamentalHz, fs);
+    v.synth.retune (v.fundamentalHz);
     if (v.fm.isOn())
         v.fm.retune (v.fundamentalHz, fs);
     const bool hollow = current != nullptr && current->patch.pad.wave > 0.5f;
@@ -774,7 +784,7 @@ void Engine::designVoice (Voice& v) noexcept
     v.panRight = std::sin (angle);
 
     const SampleZone* bodyZone = v.readers[0].zone != nullptr ? v.readers[0].zone : v.readers[1].zone;
-    const bool synthesizedInstrument = patch.bell.gainDb > silentDb || patch.pad.gainDb > silentDb || patch.shimmer.gainDb > silentDb || patch.fm.gainDb > silentDb;
+    const bool synthesizedInstrument = patch.bell.gainDb > silentDb || patch.pad.gainDb > silentDb || patch.shimmer.gainDb > silentDb || patch.fm.gainDb > silentDb || patch.synth.gainDb > silentDb;
     const double modelled = synthesizedInstrument ? 0.0 : inharmonicity (v.note);
     const double stretch = bodyZone != nullptr && bodyZone->inharmonicity > 0.0 ? bodyZone->inharmonicity : modelled;
     v.strike.clear();
@@ -800,6 +810,8 @@ void Engine::designVoice (Voice& v) noexcept
         v.noise.seed (noiseSeed += 0x9E3779B9u);
     }
 
+    if (patch.synth.gainDb > silentDb)
+        v.synth.start (patch, v.velocityGain, vel, f1, noiseSeed += 0x9E3779B9u, attackScale());
     if (patch.bell.gainDb > silentDb)
     {
         designBell (v, stretch);
@@ -989,6 +1001,8 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
 {
     const auto& patch = current->patch;
     const bool mono = parameters.get (Extra::voiceMode) > 0.5f;
+    if (mono && slideTo (note, velocity, channel, overlapping))
+        return;
     if (mono)
         for (auto& v : voices)
             if (v.isActive() && ! v.isReleasing())
@@ -1027,6 +1041,7 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
             v.shimmerEnvelope.release (std::max (repeatReleaseSeconds, double (patch.shimmer.release) * 0.5));
             v.fmEnvelope.release (std::max (repeatReleaseSeconds, double (patch.fm.tailRings) * 1.5));
             v.studioEnvelope.release (std::max (repeatReleaseSeconds, current->studio != nullptr ? 0.5 * current->studio->release : 0.0));
+            v.synth.releaseWithin (std::max (repeatReleaseSeconds, 0.5 * double (patch.ampEnv.release)));
             v.keyReleased = true;
             v.heldByPedal = false;
         }
@@ -1055,6 +1070,8 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
     const bool slides = glide > 0.002 && lastPitch >= 0.0 && (overlapping || ! mono);
     v->glideSeconds = slides ? glide : 0.0;
     v->glideFrom = slides ? lastPitch - note : 0.0;
+    v->glideStart = 0.0;
+    v->glideLands = false;
     lastPitch = note;
     for (auto& e : v->modEnvelope)
         e.start();
@@ -1062,7 +1079,7 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
     v->velocityGain = dbToGain (-rangeDb * (1.0f - float (velocity - 1) / 126.0f));
     v->fundamentalHz = tuning::frequencyHz (note, bendSemitones);
     resetEnvelopes (*v);
-    v->envelope.start (parameters.attack.load() / 1000.0);
+    v->envelope.start (patch.sample.attack > 0.0f ? double (patch.sample.attack) * attackScale() : parameters.attack.load() / 1000.0);
     designVoice (*v);
     if (const auto* studio = current->studio; studio != nullptr)
     {
@@ -1076,6 +1093,63 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
     updatePitch (*v);
     readRoutes();
     modulateVoice (*v, 0, true);
+}
+
+/** One voice that sings from note to note: held notes slide without a new attack, separate ones strike the same voice again. */
+bool Engine::slideTo (int note, int velocity, int channel, bool overlapping) noexcept
+{
+    const auto& patch = current->patch;
+    if (patch.synth.legato <= 0.5f || patch.synth.gainDb <= silentDb)
+        return false;
+    Voice* singing = nullptr;
+    for (auto& v : voices)
+        if (v.synth.isActive() && ! v.synth.isCut() && (singing == nullptr || v.order > singing->order))
+            singing = &v;
+    if (singing == nullptr)
+        return false;
+    Voice& v = *singing;
+    const bool recorded = (current->samples != nullptr && patch.sample.enabled > 0.5f) || current->studio != nullptr;
+    const float others = std::max ({ patch.halo.gainDb, patch.glass.gainDb, patch.body.gainDb, patch.bell.gainDb, patch.air.gainDb, patch.pad.gainDb, patch.shimmer.gainDb, patch.fm.gainDb });
+    const bool alone = ! recorded && others <= silentDb;
+    const bool joined = overlapping && ! v.isReleasing() && ! v.heldByPedal;
+    if (! joined && ! alone)
+        return false;
+    for (auto& other : voices)
+        if (&other != &v && other.isActive() && ! other.isReleasing())
+        {
+            cutVoice (other, monoCutSeconds);
+            other.keyReleased = true;
+            other.heldByPedal = false;
+        }
+    const double slid = v.age - v.glideStart;
+    const double left = slid < v.glideSeconds ? 1.0 - slid / v.glideSeconds : 0.0;
+    const double glide = parameters.get (Extra::glide);
+    v.glideFrom = v.note + v.glideFrom * (v.glideLands ? left * left : left) - note;
+    if (usesChannels())
+        v.glideFrom += (channelBend[size_t (v.channel)] - channelBend[size_t (channel)]) / 8192.0 * mpeBendSemitones;
+    v.glideSeconds = joined && glide > 0.002 ? glide : 0.0;
+    v.glideStart = v.age;
+    v.glideLands = true;
+    if (! joined)
+    {
+        const float rangeDb = 60.0f * parameters.dynamics.load();
+        v.velocity = velocity;
+        v.velocityGain = dbToGain (-rangeDb * (1.0f - float (velocity - 1) / 126.0f));
+        v.synth.strikeAgain (v.velocityGain, float (velocity) / 127.0f);
+        for (auto& e : v.modEnvelope)
+            e.start();
+    }
+    v.note = note;
+    v.channel = channel;
+    v.pressure = 0.0f;
+    v.order = ++orderCounter;
+    v.keyReleased = false;
+    v.heldByPedal = false;
+    lastPitch = note;
+    readRoutes();
+    modulateVoice (v, 0, false);
+    updatePitch (v);
+    return true;
 }
 
 void Engine::noteOff (int note, int channel) noexcept
@@ -1222,7 +1296,7 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
         equalizer.process (l, r, numSamples, eqSettings ([this] (size_t offset) { return parameters.get (Extra::eq, int (offset)); }));
     }
 
-    const float targetGain = dbToGain (parameters.volume.load()) * (current != nullptr ? dbToGain (current->patch.master.gainDb) : 1.0f);
+    const float targetGain = wantedGain();
     for (int i = 0; i < numSamples; ++i)
     {
         smoothedGain = targetGain + (smoothedGain - targetGain) * smoothingCoefficient;
@@ -1294,6 +1368,11 @@ void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) n
     const float formantMix = current != nullptr ? current->patch.pad.formant : 0.0f;
     const bool padFilterReady = v.padGain > 0.0f;
     const float subLevel = padFilterReady && current != nullptr ? current->patch.pad.sub : 0.0f;
+    const bool synthOn = v.synth.isActive() && current != nullptr;
+    std::array<float, internalBlock> synthLeft;
+    std::array<float, internalBlock> synthRight;
+    if (synthOn)
+        v.synth.render (current->patch, synthLeft.data(), synthRight.data(), numSamples);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -1414,6 +1493,12 @@ void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) n
             outR += se * gr;
         }
 
+        if (synthOn)
+        {
+            outL += synthLeft[size_t (i)] * v.layerGain[7];
+            outR += synthRight[size_t (i)] * v.layerGain[7];
+        }
+
         if (v.studioEnvelope.isActive())
         {
             v.studioMix += studioStep;
@@ -1449,12 +1534,17 @@ void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) n
         v.lastRight = outR;
         left[i] += outL;
         right[i] += outR;
-        if (! v.isActive())
+        if (! synthOn && ! v.isActive())
         {
             v.lastLeft = 0.0f;
             v.lastRight = 0.0f;
             break;
         }
+    }
+    if (synthOn && ! v.isActive())
+    {
+        v.lastLeft = 0.0f;
+        v.lastRight = 0.0f;
     }
     v.layerGain = v.layerGoal;
     v.studioMix = v.studioGoal;

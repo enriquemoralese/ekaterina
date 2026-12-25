@@ -1,6 +1,6 @@
 # Ekaterina
 
-VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 30 presets to start: 10 keys, 10 pads, 10 bells (Enrique, 21/12/2026).
+VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 101 sounds in five families: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass (Enrique, 24/12/2026; the map is `docs/SOUNDMAP.md`).
 Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. The 40 presets both mention became 30 on 21/12/2026. Architecture: `docs/PLAN.md`. Sound reference: `docs/OVO40.md`. Effects design and their quality bar: `docs/EFFECTS.md`.
 
 ## At the start of every session
@@ -24,21 +24,23 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 
 ## Commands
 - Build: `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build`
-- Tests: `./build/tests/engine/ekaterina_engine_tests`, `./build/tests/plugin/ekaterina_plugin_tests_artefacts/Release/ekaterina_plugin_tests` (parts `new`, `studio`, `eq`, `projects`, `samples`, `themes`, `motion`, or everything; it reads the installed presets, or a copy of that folder set through `CFFIXED_USER_HOME`; an open FL Studio with an older build rejects newer presets, so install with it closed) and `.venv/bin/python -m pytest -q tests`
+- Tests: `./build/tests/engine/ekaterina_engine_tests [share/shares]` (`1/5` to `5/5` at the same time are the whole suite in a fifth of the time), `./build/tests/plugin/ekaterina_plugin_tests_artefacts/Release/ekaterina_plugin_tests` (parts `core`, `new`, `studio`, `eq`, `projects`, `samples`, `themes`, `motion`, or everything; it reads the installed presets, or a copy of that folder set through `CFFIXED_USER_HOME`; an open FL Studio with an older build rejects newer presets, so install with it closed) and `.venv/bin/python -m pytest -q tests`
 - Approved sounds: `.venv/bin/python -I tools/references.py` fails if a render of an approved sound changes; `--write` only after Enrique approves the change
 - Lint: `uvx ruff@0.17.7 check --no-cache --quiet .`
 - Prepare the soft piano (Accurate, phase-aligned mid/side): `.venv/bin/python -I tools/prepare_piano.py --origin samples/raw/accurate/48khz24bit --sfz samples/raw/accurate/sfz_minimum/Accurate-SalamanderGrandPiano_flat.Recommended.sfz --layers 1,4,8,12 --stereo aligned --side-decimation 2 --name "Accurate soft, aligned mid/side" --credit "Accurate-Salamander V6.3" --out samples/built/accurate_ms` (`--stereo mono` for one channel per note, `--bits 24` for a reference)
 - Build the studio instruments and spaces: `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -I tools/studio.py [--only NAME ...]` (writes `samples/built/studio_*` and `samples/built/spaces`)
+- Build the women's choirs from VocalSet, and the strings, horns, glasses, metal and upright from VCSL and VSCO 2: `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -I tools/choir.py` and the same with `tools/recorded.py [--only NAME ...]`
+- Prepare the dark piano: as the soft piano, from `samples/raw/noct` (`Noct-SalamanderGrandPiano_flat.sfz`) to `samples/built/noct_ms`
 - Build the voices of the Samples page (needs VocalSet in `samples/raw/vocalset`): `.venv/bin/python -I tools/vocals.py [--only NAME ...]` (writes `samples/built/voices`)
 - Play or describe a voice: `build/render/ekaterina_vocal_artefacts/Release/ekaterina_vocal <kit folder | audio file> (--describe | --out o.wav --note 60,0,1 --set vocalFormant=5)`
-- Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--set parameter=value ...] [--space ir.flac]`
+- Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--set parameter=value ...] [--space ir.flac] [--presets folder]` (plays the preset's `blend` partner, looked up in that folder, and its `spaceType`)
 - Gates: `.venv/bin/python -I tools/gates.py --render <ekaterina_render> --preset "presets/Soft Piano.json" --samples samples/built --out build/gates/soft`
 - Reverb probe (ringing, echo density, decay per band): `.venv/bin/python -I tools/reverb_probe.py --render <ekaterina_render> --preset <json> --samples samples/built --out build/ir.wav` (the renderer's `--impulse-response` writes the wet impulse response)
 - Space probe (band balance, width, mono lows, repeating movement): `.venv/bin/python -I tools/space_probe.py --render <ekaterina_render> --samples samples/built --preset <json> [--notes 73]`
 - Listening kit: `.venv/bin/python -I tools/listening_kit.py --config listening/round-03/kit.json --renderer <ekaterina_render> --samples samples/built --kit listening/round-03` (a candidate may name its own `renderer`, used to replay an earlier round exactly)
 - Install and validate: `scripts/install.sh && scripts/validate.sh`
 - UI screenshots: `./build/tools/capture/ekaterina_capture_artefacts/Release/ekaterina_capture build/captures [preset ...]` (idle, playing and effects for each preset; every page for the first one)
-- Catalogue (loudness, peak, CPU, range, bell inharmonicity, nearest neighbour): `.venv/bin/python -I tools/catalog.py [--only NAME ...] [--match]`; `--match` levels every preset that is not locked
+- Catalogue (loudness, peak, CPU, range, tuning, crest, what drive takes, tail, attack, movement, width, clicks, nearest neighbours, a spectrogram per sound): `.venv/bin/python -I tools/catalog.py [--only NAME ...] [--match] [--folder candidates] [--pictures folder] [--save prints.json] [--against prints.json]`; each family plays its own phrase; `--match` levels every preset that is not locked to -30 LUFS, Bass to -24 dB unweighted because LUFS does not hear a sub
 
 ## Layout
 - `engine/`: all DSP in C++20, no UI, no JUCE GUI, tested on its own. `loading/` reads presets and sample maps.
@@ -46,7 +48,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - `render/`: CLI that renders preset + MIDI to WAV with the same engine and prints CPU, RAM and load time.
 - `tools/`: offline Python (analysis, sample preparation, gates, loudness, listening kits). Environment in `.venv` (uv, Python 3.12).
 - `approved/`: locked renders of approved sounds and their list (`approved.json`). `references/` is Enrique's own audio for measuring, out of git.
-- `presets/`: 30 shipped presets with `category` and `description`; Soft Piano, Ambient Piano, Warm Pad and Glass Pad are approved and locked; `presets/lab/` holds comparison presets that are not installed.
+- `presets/`: 101 shipped presets, and four hidden ones (`"hidden": true`: Dust Sampler, Smoked Wurli, Worn Cassette, Lost Signal) that only old songs and blends reach, with `category` and `description`; Soft Piano, Ambient Piano, Warm Pad and Glass Pad are approved and locked; `presets/lab/` holds comparison presets that are not installed.
 - `samples/`: `raw/` (one folder per source), `inbox/`, `downloads/`, `built/` (prepared sets). Out of git.
 - `listening/round-XX/`: listening kits (WAVs out of git).
 
@@ -60,7 +62,10 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Voices are folders with `voice.flac` and `map.json`; shipped ones in `Samples/voices`, the user's in `User/Voices` (a project stores the name, not the audio). A cut with several notes has C5 as its root, so that key plays it as sung. Scale "As sung" keeps each cut's note.
 - Chops: `makeChop` is a pure function of kit, bank, seed, density, key and scale, shared by the player, the drawing and `bounceChop`, which renders two bars twice offline and keeps the second pass so the WAV loops with its tails. It leaves out Blend and the sound itself: only the voice and the effects. The player walks the pattern by the host's position: it counts steps one by one, so each sounds once even if Swing or the tempo moves, and a jump of more than 0.12 steps (loop, count-in, seek) starts again there.
 - Studio layer: five sets computed by `tools/studio.py` (tine, reed, pipe, strings, voices) with two takes per note, loaded only when `studio` is first raised. Spaces: computed impulse responses, or a dropped recording, through a two-stage FFT convolver (256-sample wet delay).
-- Blend: a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export. New instances open with it always on (Enrique, 23/12/2026); it doubles the CPU (Soft Piano, 8 notes: 4.5 to 9.6 % of a core). A saved song keeps the choice it was saved with.
+- Synth layer (24/12/2026, `engine/Synth.h`): three oscillators from band-limited tables (sine, triangle, saw, pulse as two saws), up to five unison voices each, drift, a 24 dB ladder solved without delay, two contour envelopes, mono sub, vowels, late vibrato. With `legato` and Mono, tied notes slide on the same voice. The tables are built in the engine's constructor, never in the audio thread. Its level is `layerSynth`, the last parameter of the list.
+- A held recording (choirs, strings, horns, glasses) opens and closes with `sample.attack` and `sample.release`; at 0 the knobs rule, as before.
+- Studio sources, in this frozen order: Tine, Reed, Pipe, Strings, Voices, Choir, Orchestra, Glass.
+- Blend (`engine/Blend.h`, shared with the renderer): a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export. New instances open with it always on (Enrique, 23/12/2026); it doubles the CPU (Soft Piano, 8 notes: 4.5 to 9.6 % of a core). A saved song keeps the choice it was saved with.
 - Live effects (`engine/Effects.h`): drive, lo-fi, Tone, air, tape, chorus, echo, reverb, pump, width. Echo and pump follow the host tempo. The lo-fi never retunes a running filter: it crossfades to a fresh one, because moving the elliptic filter's coefficients while it ran blew up to 4e7. A peak limiter holds the output at -1 dBFS; below that it does not touch the signal.
 - FM layer (`engine/Fm.h`): three carrier and modulator pairs, each doubled for width, index capped below Nyquist. Bells use non-integer ratios. Choirs are the pad oscillators through three moving formants.
 - The Attack and Release knobs scale every synthesized layer relative to the preset's own values; attacks longer than the preset's grow with a gentle curve so pads never vanish. User sounds are not host programs, because hosts fix the program count at start.
@@ -98,7 +103,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Rule | Enforced by |
 |---|---|
 | Approved sounds never change by accident | `tests/test_references.py` |
-| Ten sounds per family, even level, distinct, mono safe | `tests/test_catalog.py` |
+| The size of every family, even level, distinct, mono safe, drive within 1 dB of crest | `tests/test_catalog.py` |
 | Effects bounded while every control moves | `tests/engine/tests.cpp` |
 | Preset switching and project restore | `tests/plugin/main.cpp` |
 | Routes safe, glide, MPE, Human, convolution exact | `tests/engine/tests.cpp` |
@@ -107,6 +112,10 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Voices in projects, undo, own acapella, two-bar bounce | `tests/plugin/main.cpp` (`samples` part) |
 | Voice kits even, clean at both ends, credited | `tests/test_vocals.py` |
 | Studio instruments in tune, seamless, mono safe | `tests/test_studio.py` |
+| Recorded sets in tune (low notes included), looped without a seam, mono safe | `tests/test_recorded.py` |
+| Synth layer in tune, without aliasing, clicks nor allocations; legato, MPE slides | `tests/engine/tests.cpp` (`testSynth...`, `testLegatoGlide`, `testLadderSlope`) |
+| Hidden sounds stay out of the lists and still open, blend and save | `tests/plugin/main.cpp` (`testRetiredSoundsStillOpen`) |
+| Seven tabs, two rows, whole words | `tests/plugin/main.cpp` (`testBrowserTabs`) |
 | Default is the original window, themes kept, clean edge around the eclipse, 0 ms attack drawn vertical | `tests/plugin/main.cpp` (`themes` part) |
 | Drawn LFOs edited, undone, saved and restored; every knob reaches its steps and both ends | `tests/plugin/main.cpp` (`motion` part) |
 | Text boxes are `TypingField`: nothing keeps the computer keyboard from the host | `tests/plugin/main.cpp` (`testComputerKeyboard`) |

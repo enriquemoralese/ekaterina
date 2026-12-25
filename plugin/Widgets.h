@@ -203,10 +203,17 @@ public:
     void resized() override;
     void setCategory (const juce::String& name);
     void setQuery (const juce::String& text) { search.setText (text); }
+    const juce::String& shownCategory() const { return category; }
+    /** The families, then the player's own sounds and the saved ones. */
+    static juce::StringArray tabs();
+    /** Where each tab is drawn and clicked: four to a row, so the words keep their size. */
+    juce::Rectangle<int> tabCell (int index) const;
 
 private:
     static constexpr int searchHeight = 38;
-    static constexpr int tabsHeight = searchHeight + 46;
+    static constexpr int tabColumns = 4;
+    static constexpr int tabHeight = 38;
+    static constexpr int tabsHeight = searchHeight + 2 * tabHeight + 8;
     static constexpr int rowHeight = 44;
 
     std::vector<const Processor::Preset*> rows() const;

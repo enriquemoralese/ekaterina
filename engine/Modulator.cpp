@@ -25,13 +25,18 @@ constexpr size_t targetOf (std::string_view id)
 
 constexpr size_t targetFilter = targetOf ("filterCutoff");
 constexpr size_t targetReso = targetOf ("filterReso");
-constexpr size_t targetLayers = targetOf ("layerSample");
+constexpr auto targetLayers = []
+{
+    std::array<size_t, layerCount> list {};
+    for (size_t i = 0; i < list.size(); ++i)
+        list[i] = targetOf (parameterDescriptions[indexOf (layerKnobs[i])].id);
+    return list;
+}();
 constexpr size_t targetStudio = targetOf ("studio");
-static_assert (targetFilter > 0 && targetReso > 0 && targetLayers > 0 && targetStudio > 0);
+static_assert (targetFilter > 0 && targetReso > 0 && targetLayers.front() > 0 && targetLayers.back() > 0 && targetStudio > 0);
 
 constexpr int lfoStride = int (Extra::lfo2Shape) - int (Extra::lfo1Shape);
 constexpr int envelopeStride = int (Extra::env2Attack) - int (Extra::env1Attack);
-constexpr double mpeBendSemitones = 48.0;
 constexpr double spaceFadeSeconds = 0.012;
 constexpr double drawnEdgeSeconds = 0.005;
 
@@ -128,8 +133,11 @@ void Engine::modulateVoice (Voice& v, int numSamples, bool snap) noexcept
         v.offset[routes[size_t (i)].target] += routes[size_t (i)].amount * sourceValue (routes[size_t (i)].source, v);
 
     double semitones = 12.0 * double (v.offset[targetPitch]) + v.humanSemitones;
-    if (v.age < v.glideSeconds)
-        semitones += v.glideFrom * (1.0 - v.age / v.glideSeconds);
+    if (const double slid = v.age - v.glideStart; slid < v.glideSeconds)
+    {
+        const double left = 1.0 - slid / v.glideSeconds;
+        semitones += v.glideFrom * (v.glideLands ? left * left : left);
+    }
     if (usesChannels() && v.channel > 0)
         semitones += (channelBend[size_t (v.channel)] - 8192) / 8192.0 * mpeBendSemitones;
     if (std::abs (semitones - v.pitchOffset) > 1.0e-4 || (semitones == 0.0 && v.pitchOffset != 0.0))
@@ -139,10 +147,9 @@ void Engine::modulateVoice (Voice& v, int numSamples, bool snap) noexcept
     }
     v.fm.setDepth (std::exp2 (3.0f * v.offset[targetFmDepth]));
 
-    for (size_t i = 0; i < size_t (layerCount); ++i)
+    for (size_t i = 0; i < layerCount; ++i)
     {
-        const auto index = indexOf (Extra::layerSample) + i;
-        const float db = moved (parameterDescriptions[index], parameters.get (Extra::layerSample, int (i)), v.offset[targetLayers + i]);
+        const float db = moved (parameterDescriptions[indexOf (layerKnobs[i])], parameters.get (layerKnobs[i]), v.offset[targetLayers[i]]);
         if (db != v.layerDb[i] || snap)
         {
             v.layerDb[i] = db;

@@ -17,6 +17,7 @@
 #include "Patch.h"
 #include "Reverb.h"
 #include "Samples.h"
+#include "Synth.h"
 #include "Wavetable.h"
 
 #include <array>
@@ -235,6 +236,7 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "eq8Freq", "EQ High Cut Frequency", { 20.0f, 20000.0f, 16000.0f }, "Hz", true },
     { "eq8Slope", "EQ High Cut Slope", { 0.0f, 3.0f, 1.0f }, "", false, true },
     { "eq8Q", "EQ High Cut Resonance", { 0.5f, 4.0f, 0.7071f }, "", true },
+    { "layerSynth", "Synth Level", { -48.0f, 12.0f, 0.0f }, "dB", false },
 } };
 
 inline std::array<std::atomic<float>*, parameterDescriptions.size()> parameterList (Parameters& p) noexcept
@@ -380,6 +382,7 @@ private:
         Envelope shimmerEnvelope;
         Envelope fmEnvelope;
         FmStack fm;
+        SynthVoice synth;
         StateVariableFilter clickFilter;
         float clickLevel = 0.0f;
         float clickDecay = 0.0f;
@@ -435,6 +438,8 @@ private:
         std::array<float, modulationTargets.size()> offset {};
         double glideFrom = 0.0;
         double glideSeconds = 0.0;
+        double glideStart = 0.0;
+        bool glideLands = false;
         double humanSemitones = 0.0;
         double pitchOffset = 0.0;
         std::array<float, layerCount> layerDb {};
@@ -452,7 +457,7 @@ private:
 
         bool isActive() const noexcept
         {
-            return studioEnvelope.isActive() || envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive() || padEnvelope.isActive() || shimmerEnvelope.isActive()
+            return synth.isActive() || studioEnvelope.isActive() || envelope.isActive() || haloEnvelope.isActive() || airEnvelope.isActive() || padEnvelope.isActive() || shimmerEnvelope.isActive()
                    || fmEnvelope.isActive();
         }
         bool isReleasing() const noexcept
@@ -467,10 +472,12 @@ private:
         }
     };
 
+    float wantedGain() const noexcept;
     void handleEvent (const MidiEvent& e) noexcept;
     void noteOn (int note, int velocity, int channel) noexcept;
     void startVoice (int note, int velocity, int channel, bool overlapping) noexcept;
     void noteOff (int note, int channel) noexcept;
+    bool slideTo (int note, int velocity, int channel, bool overlapping) noexcept;
     void forgetHeld (int note, int channel) noexcept;
     void sustainPedal (bool down) noexcept;
     void releaseVoice (Voice& v) noexcept;

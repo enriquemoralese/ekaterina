@@ -12,6 +12,10 @@ juce::Colour accentFor (const juce::String& category)
         return juce::Colour (0xffd27f8f);
     if (category == "Bells")
         return juce::Colour (0xff8ec9d8);
+    if (category == "Synths")
+        return juce::Colour (0xff9aa3e8);
+    if (category == "Bass")
+        return juce::Colour (0xffd98b5f);
     if (category == "Mine")
         return juce::Colour (0xffb9c79a);
     if (category == "Samples")
@@ -744,6 +748,20 @@ std::vector<const Processor::Preset*> Browser::rows() const
     return list;
 }
 
+juce::StringArray Browser::tabs()
+{
+    auto names = Processor::families();
+    names.addArray ({ "Mine", "Saved" });
+    return names;
+}
+
+juce::Rectangle<int> Browser::tabCell (int index) const
+{
+    const int column = index % tabColumns;
+    const int left = getWidth() * column / tabColumns;
+    return { left, searchHeight + tabHeight * (index / tabColumns), getWidth() * (column + 1) / tabColumns - left, tabHeight };
+}
+
 juce::Rectangle<int> Browser::dropArea() const { return category == "Mine" ? getLocalBounds().removeFromBottom (112).reduced (2, 6) : juce::Rectangle<int>(); }
 
 void Browser::clampScroll()
@@ -781,8 +799,12 @@ void Browser::mouseDown (const juce::MouseEvent& e)
 {
     if (e.y < tabsHeight)
     {
-        search.clear();
-        setCategory (juce::StringArray { "Keys", "Pads", "Bells", "Mine", "Saved" }[juce::jlimit (0, 4, e.x * 5 / std::max (1, getWidth()))]);
+        for (int i = 0; i < tabs().size(); ++i)
+            if (tabCell (i).contains (e.getPosition()))
+            {
+                search.clear();
+                setCategory (tabs()[i]);
+            }
         return;
     }
     const int row = rowAt (e.getPosition());
@@ -831,16 +853,14 @@ void Browser::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDet
 
 void Browser::paint (juce::Graphics& g)
 {
-    const juce::StringArray tabs { "Keys", "Pads", "Bells", "Mine", "Saved" };
-    const float width = float (getWidth()) / 5.0f;
     const bool searching = search.getText().trim().isNotEmpty();
-    for (int i = 0; i < tabs.size(); ++i)
+    for (int i = 0; i < tabs().size(); ++i)
     {
-        const juce::Rectangle<float> cell (width * float (i), float (searchHeight), width, float (tabsHeight - searchHeight) - 8.0f);
-        const bool on = tabs[i] == category && ! searching;
+        const auto cell = tabCell (i).toFloat();
+        const bool on = tabs()[i] == category && ! searching;
         g.setColour (on ? look::text : look::quiet);
         g.setFont (look::font (15.0f, on));
-        g.drawText (tabs[i], cell, juce::Justification::centred);
+        g.drawText (tabs()[i], cell, juce::Justification::centred);
         if (on)
         {
             g.setColour (theme::at (*this, { cell.getCentreX(), cell.getBottom() }, look::accentFor (category)));

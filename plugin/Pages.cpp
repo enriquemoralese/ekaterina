@@ -16,8 +16,8 @@ class LayersPanel final : public Panel
 public:
     explicit LayersPanel (Processor& p) : Panel (p, "Layers")
     {
-        const std::array<std::pair<const char*, const char*>, 7> all { { { "layerSample", "Recording" }, { "layerHalo", "Halo" }, { "layerGlass", "Glass" }, { "layerAir", "Breath" },
-                                                                         { "layerPad", "Pad" }, { "layerShimmer", "Shimmer" }, { "layerFm", "FM" } } };
+        const std::array<std::pair<const char*, const char*>, ekaterina::layerCount> all { { { "layerSample", "Recording" }, { "layerHalo", "Halo" }, { "layerGlass", "Glass" }, { "layerAir", "Breath" },
+                                                                         { "layerPad", "Pad" }, { "layerShimmer", "Shimmer" }, { "layerFm", "FM" }, { "layerSynth", "Synth" } } };
         for (const auto& [id, label] : all)
             addKnob (id, label);
     }
@@ -35,7 +35,7 @@ public:
     void advance (float seconds) override
     {
         Panel::advance (seconds);
-        std::array<bool, 7> now {};
+        std::array<bool, ekaterina::layerCount> now {};
         for (size_t i = 0; i < now.size(); ++i)
             now[i] = owner.hasLayer (i);
         if (now != present)
@@ -53,7 +53,7 @@ public:
     }
 
 private:
-    std::array<bool, 7> present {};
+    std::array<bool, ekaterina::layerCount> present {};
 };
 
 class FilterPanel final : public Panel
@@ -211,7 +211,9 @@ private:
     {
         juce::PopupMenu menu;
         std::vector<juce::String> names;
-        for (const auto* category : { "Keys", "Pads", "Bells", "Mine" })
+        auto categories = Processor::families();
+        categories.add ("Mine");
+        for (const auto& category : categories)
         {
             juce::PopupMenu group;
             for (const auto& preset : owner.presetList())

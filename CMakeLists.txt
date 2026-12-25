@@ -27,6 +27,7 @@ add_library(ekaterina_engine STATIC
     engine/Modulator.cpp
     engine/Convolver.cpp
     engine/Reverb.cpp
+    engine/Synth.cpp
     engine/Wavetable.cpp
     engine/Vocal.cpp)
 target_include_directories(ekaterina_engine PUBLIC engine)
