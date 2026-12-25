@@ -9,7 +9,11 @@ Goal: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass. Enrique approves interface 
   - Proven problems fixed before shipping: random oscillator phases that changed the level of a repeated note by up to 10 dB (Raindrop Pluck, Black Comet, Mercury Lead, Phantom Voice), two octave layers that cancelled (Warm Current), recordings that leaned up to 13 dB to one side, ticks in the bowed glasses, strikes up to 9 dB over their neighbours, a vibraphone note led by a partial, Dusk Harmonium 3.8 from Candle Organ (now it plays the reed set).
   - Every winner was played on every semitone of its register: the largest step against its neighbours is 5.1 dB (Soft Piano has 6.1).
   - Pairs between 4.0 and 5.0, each with its own use: Attic Upright and Cold Hands 4.6, Soft Piano and Two Rooms 4.8, Attic Upright and Old Photographs 4.9, Amber Brass and Tape Garden 4.9, Paper Moon and Two Rooms 4.9.
-- [ ] Phase 5, tests, install, docs, delivery. Enrique has not heard any of the 76 sounds.
+- [x] Phase 5, tests, install and docs. Installed on the Mac on 25/12/2026 from the branch: auval and pluginval 10 pass in AU and VST3, 257 Python tests, engine and plugin suites, references unchanged.
+- [ ] Enrique plays the 76 sounds and looks at the two rows of tabs in FL Studio. Nothing goes to `main` before that.
+- Cost, 8 notes, HQ off, M3 Pro: no sound over 7.3 % of a core (the guide was 15 %); HQ doubles it. Installed: 222 MB (99 before). RAM of the samples: 142 MB with the Accurate piano, 56 MB in Titan, none in Round Sub. Load at most 0.2 s in the five measured.
+- Not checked: how anything sounds, and anything inside FL Studio.
+- Kept as they are: the notes 74 to 77 of the Accurate piano lean up to 13 dB to one side in the new sounds, as the recording of the approved Soft Piano does; Far Horns leans 9 dB at MIDI 72.
 - Open for Enrique: `sample.aligned` 1 would also even the touch of Soft Piano, Ambient Piano, Midnight Echo and Toronto Nights, but it changes approved sounds. The release `samples-1` on GitHub lacks the sets added on 24/12/2026.
 
 Songs saved before 23/12/2026 (no recipe) may change in volume: about -4 dB for most sounds, Ambient Piano -3.9, Soft Piano -2.4, Glass Pad +2.7; Warm Pad and the four hidden ones stay. Velvet Rhodes, Vesper Organ, Dark Toll and Violet Analog also have less drive. Studio instruments follow the tuning curve above C5 now (up to 8 cents higher); no shipped sound used them, an old song that raised Studio may notice.
