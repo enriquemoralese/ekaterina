@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import vocals
 
 RATE = 44100
-KITS = sorted((ROOT / "samples" / "built" / "voices").glob("*/map.json"))
+KITS = [k for k in sorted((ROOT / "samples" / "built" / "voices").glob("*/map.json")) if json.loads(k.read_text()).get("kind") != "Spoken"]
 
 
 def tone(hz: float, seconds: float = 1.0, harmonics: tuple[int, ...] = (1, 2, 3, 4)) -> np.ndarray:

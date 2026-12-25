@@ -1,0 +1,76 @@
+{
+ "name": "Undertow",
+ "category": "Synths",
+ "description": "Dark, slow chords that pull from below",
+ "parameters": {
+  "dynamics": 0.3,
+  "drive": 0,
+  "attack": 5,
+  "release": 1.0,
+  "space": 0.22,
+  "spaceLength": 2.8,
+  "spaceType": 1,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "width": 0.8,
+   "driftCents": 1.0,
+   "sub": 0.15,
+   "subOctave": 1
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.28,
+   "wave": 2,
+   "cents": 7
+  },
+  "ladder": {
+   "drive": 0,
+   "cutoffHz": 680,
+   "resonance": 0.33,
+   "keyTrack": 0.3,
+   "envOctaves": 0.8,
+   "touch": 1.1,
+   "motion": 0.8,
+   "motionSeconds": 3.5
+  },
+  "filterEnv": {
+   "attack": 0.25,
+   "decay": 6,
+   "sustain": 0.65,
+   "release": 1.0
+  },
+  "ampEnv": {
+   "attack": 0.028,
+   "decay": 5,
+   "sustain": 0.94,
+   "release": 1.0
+  },
+  "eq": {
+   "highpassHz": 32,
+   "presenceHz": 3000,
+   "presenceDb": -2
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "dampingHz": 2800,
+   "predelayMs": 25
+  },
+  "master": {
+   "gainDb": -7.7
+  }
+ }
+}

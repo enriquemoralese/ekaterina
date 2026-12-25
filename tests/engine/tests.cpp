@@ -2063,6 +2063,84 @@ void testVocalPlaying()
     check (p.isWaiting() && std::abs (pitchOf (playVocal (p, 0.6, {}).left, 9600, 9600, 48000.0) - 63.0) < 0.06 && ! p.isWaiting(), "clicking a cut plays it as it was sung");
 }
 
+void testSpokenPhrases()
+{
+    const double rate = 48000.0;
+    const auto talk = sung (6.0, rate, [] (double t) { return std::fmod (t, 2.0) < 1.6 ? 62.0 + 4.0 * std::sin (3.0 * t) : -1.0; });
+    auto kit = analyseVocal (talk, rate, { { 0, 81600, "one" }, { 96000, 177600, "two" }, { 192000, 273600, "three" } }, "talk");
+    leaveSpoken (*kit);
+    check (kit->slices.size() == 3 && std::all_of (kit->slices.begin(), kit->slices.end(), [] (const VocalSlice& s) { return s.root < 0.0f && ! s.melody && s.loopEnd == 0; }), "speech has no notes and no loops");
+    VocalPlayer p;
+    p.prepare (rate);
+    p.setKit (kit.get());
+    p.set (Vocal::mode, 1.0f);
+    p.set (Vocal::whole, 1.0f);
+    const auto exact = [&] (const Take& take, size_t from, size_t count, int start)
+    {
+        double cross = 0.0;
+        double a = 1.0e-12;
+        double b = 1.0e-12;
+        for (size_t i = from; i < from + count; ++i)
+        {
+            const double x = double (talk[size_t (start) + i]) - double (talk[size_t (start) + i - 2]);
+            const double y = double (take.left[i]) - double (take.left[i - 2]);
+            cross += x * y;
+            a += x * x;
+            b += y * y;
+        }
+        return cross / std::sqrt (a * b);
+    };
+    const auto first = playVocal (p, 2.0, { press (0.0, 61), lift (0.1, 61) });
+    const double match = exact (first, 4800, 60000, 96000);
+    playVocal (p, 0.2, { { 0, 0xE0, 0, 100 } });
+    const double centred = exact (playVocal (p, 2.0, { { 0, 0xE0, 0, 64 }, press (0.0, 61), lift (0.1, 61) }), 4800, 60000, 96000);
+    check (centred > 0.975, "the wheel back at its centre right before a phrase leaves it as recorded, " + std::to_string (centred));
+    p.set (Vocal::formant, 0.01f);
+    const double rebuilt = exact (playVocal (p, 2.0, { press (0.0, 61), lift (0.1, 61) }), 4800, 60000, 96000);
+    p.set (Vocal::formant, 0.0f);
+    check (match > 0.975 && rebuilt < 0.9 && p.isIdle(), "a phrase plays as it was recorded to its end after the key is lifted, " + std::to_string (match) + ", rebuilt pulse by pulse " + std::to_string (rebuilt));
+
+    const auto bend = [] (const std::vector<float>& x, size_t from, size_t to)
+    {
+        double most = 0.0;
+        for (size_t i = std::max<size_t> (2, from); i < to; ++i)
+            most = std::max (most, std::abs (double (x[i]) - 2.0 * double (x[i - 1]) + double (x[i - 2])));
+        return most;
+    };
+    Take moved;
+    p.audition (0);
+    const auto before = playVocal (p, 0.5, {});
+    p.set (Vocal::formant, 3.0f);
+    const auto after = playVocal (p, 0.5, {});
+    moved.left = before.left;
+    moved.left.insert (moved.left.end(), after.left.begin(), after.left.end());
+    const double seam = bend (moved.left, 23900, 24600);
+    const double usual = std::max (bend (moved.left, 4800, 23900), bend (moved.left, 24600, 48000));
+    check (seam < 1.5 * usual && bandEnergy (moved.left, 26400, 9600, 60.0, 400.0, rate) > 0.0, "turning a knob in the middle of a phrase does not click, " + std::to_string (seam / usual));
+    p.set (Vocal::formant, 0.0f);
+    p.releaseAll();
+    playVocal (p, 0.2, {});
+
+    bool whole = true;
+    for (const double bpm : { 90.0, 122.0, 140.0 })
+        for (const double seconds : { 0.4, 1.7, 3.1, 7.3 })
+        {
+            const double beats = seconds / paceToFit (seconds, bpm) * bpm / 60.0;
+            whole = whole && std::abs (beats - std::round (beats)) < 1.0e-6 && (beats < 1.5 || std::abs (std::fmod (beats, 2.0)) < 1.0e-6);
+        }
+    check (whole, "Fit to tempo gives every phrase whole half bars");
+    p.set (Vocal::fit, 1.0f);
+    p.setTransport (100.0, 0.0, false);
+    const auto fitted = playVocal (p, 4.0, { press (0.0, 60), lift (0.1, 60) });
+    size_t last = 0;
+    for (size_t i = 0; i < fitted.left.size(); ++i)
+        if (std::abs (fitted.left[i]) > 0.003f)
+            last = i;
+    const double talked = double (last) / rate;
+    const double expected = 1.6 / paceToFit (1.7, 100.0);
+    check (std::abs (talked - expected) < 0.06, "a fitted phrase really lasts that long: " + std::to_string (talked) + " s, expected " + std::to_string (expected));
+}
+
 void testChopPatterns()
 {
     const auto kit = analyseVocal (sung (6.0, 44100.0, [] (double t) { return std::fmod (t, 1.0) < 0.8 ? 57.0 + 2.0 * std::floor (t) : -1.0; }), 44100.0, {}, "six");
@@ -2640,7 +2718,9 @@ void testLegatoGlide()
 void testSynthLeavesOthersAlone()
 {
     Engine engine;
-    check (engine.parameters.get (Extra::layerSynth) == 0.0f && std::string (parameterDescriptions.back().id) == "layerSynth", "the level of the new layer is the last parameter and starts neutral");
+    check (engine.parameters.get (Extra::layerSynth) == 0.0f && engine.parameters.get (Extra::spacePlace) == 0.0f && std::string (parameterDescriptions[parameterDescriptions.size() - 2].id) == "layerSynth"
+               && std::string (parameterDescriptions.back().id) == "spacePlace",
+           "the newest parameters close the list and start neutral");
     SynthRig rig;
     setExtra (rig.engine.parameters, Extra::layerSynth, layerOffDb);
     const auto t = rig.run (24000, { { 0, 0x90, 60, 100 } });
@@ -2898,7 +2978,7 @@ void testWaitingNoteKeepsItsVoice()
 int main (int argc, char* argv[])
 {
     std::vector<std::function<void()>> all {
-        testVocalPitchAndFormant, testVocalOctave, testVocalCuts, testVocalPlaying, testChopPatterns, testVocalIsSafe, testVocalSwapsWithoutClicks,
+        testVocalPitchAndFormant, testVocalOctave, testVocalCuts, testVocalPlaying, testSpokenPhrases, testChopPatterns, testVocalIsSafe, testVocalSwapsWithoutClicks,
         testVocalWholeAndAudition, testChopFollowsHostLoops, testChopStepsOnce, testWholeTurnedOffLater, testWholeTurnedOnWhileLooping,
         testImpossiblePositions, testVocalPatternIsRebuilt, testVocalCancels, testInsertLevel, testSynthPitchAndAliasing, testLadderSlope,
         testSynthEnvelopesAndClicks, testLegatoGlide, testSynthEdges, testFirstNoteHasItsLevel, testSynthLeavesOthersAlone, testSampleLayerOwnEnvelope, testBlendAddsTwoSounds, testGlideAndMono,

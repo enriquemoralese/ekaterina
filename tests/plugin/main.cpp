@@ -201,7 +201,7 @@ void testSharedDecode()
 }
 }
 
-const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 27 }, { "Pads", 30 }, { "Bells", 29 }, { "Synths", 10 }, { "Bass", 5 } };
+const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 27 }, { "Pads", 30 }, { "Bells", 29 }, { "Synths", 30 }, { "Bass", 5 } };
 const int shippedSounds = std::accumulate (familySizes.begin(), familySizes.end(), 0, [] (int sum, const auto& family) { return sum + family.second; });
 
 void testCatalogue()
@@ -216,11 +216,15 @@ void testCatalogue()
     }
     p.prepareToPlay (48000.0, 256);
     int ready = 0;
+    bool pairs = true;
     for (const auto& preset : p.presetList())
     {
         p.choosePreset (preset.name);
         ready += waitFor (p, preset.name, 10000) ? 1 : 0;
+        if (preset.category == "Duets")
+            pairs = pairs && p.partnerName().isNotEmpty() && p.partnerName() != preset.name && ! Processor::canBeSecond (preset);
     }
+    check (pairs, "every duet brings its second sound and is not offered as one");
     check (ready == int (p.presetList().size()), "every sound loads: " + juce::String (ready));
 }
 
@@ -288,8 +292,8 @@ void testBrowserTabs()
         browser.mouseDown ({ source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &browser, &browser, juce::Time(), at, juce::Time(), 1, false });
         opened.add (browser.shownCategory());
     }
-    check (opened == juce::StringArray { "Keys", "Pads", "Bells", "Synths", "Bass", "Mine", "Saved" }, "each tab opens its own list: " + opened.joinIntoString (", "));
-    check (apart && fits, "the seven words fit at their usual size without touching");
+    check (opened == juce::StringArray { "Keys", "Pads", "Bells", "Synths", "Bass", "Duets", "Mine", "Saved" }, "each tab opens its own list: " + opened.joinIntoString (", "));
+    check (apart && fits, "the eight words fit at their usual size without touching");
 }
 
 /** The renderer and the plugin share the code that joins two sounds; here the plugin plays the same pair and has to land on the same level. */
@@ -1054,6 +1058,36 @@ void testSpaces()
         const double wet = tail();
         check (wet > 1.5 * dry + 1.0e-3, "space " + p.state().getParameter ("spaceType")->getCurrentValueAsText() + " rings after the note: " + juce::String (wet, 3) + " against " + juce::String (dry, 3));
     }
+    for (const int place : { 1, 13, int (ekaterina::authorSpaces.size()) })
+    {
+        const auto& made = ekaterina::authorSpaces[size_t (place - 1)];
+        p.choosePlace (place);
+        pump (p, 700);
+        const double wet = tail();
+        p.setKnob ("spacePlace", 0.0f);
+        p.setKnob ("spaceType", 0.0f);
+        pump (p, 500);
+        const double cloud = tail();
+        p.choosePlace (place);
+        pump (p, 700);
+        check (std::abs (wet - cloud) > 0.03 * cloud, juce::String (made.name) + " is not the reverb of the engine: " + juce::String (wet, 3) + " against " + juce::String (cloud, 3));
+        check (wet > 1.05 * dry && p.state().getParameter ("spacePlace")->getCurrentValueAsText() == made.name && std::abs (p.knob ("spaceLength") - made.seconds) < 0.06f,
+               juce::String ("the place ") + made.name + " rings with its own length: " + juce::String (wet, 3) + " against " + juce::String (dry, 3));
+    }
+    {
+        juce::MemoryBlock song;
+        p.getStateInformation (song);
+        Processor reopened;
+        reopened.prepareToPlay (48000.0, 256);
+        reopened.setStateInformation (song.getData(), int (song.getSize()));
+        pump (reopened, 700);
+        check (juce::roundToInt (reopened.knob ("spacePlace")) == int (ekaterina::authorSpaces.size()), "a song keeps its place");
+    }
+    p.setKnob ("spaceType", float (Processor::mineSpace - 1));
+    p.choosePlace (0);
+    pump (p, 500);
+    check (p.knob ("spacePlace") == 0.0f && juce::roundToInt (p.knob ("spaceType")) == Processor::mineSpace - 1, "leaving a place returns to the type that was chosen");
+    p.choosePlace (3);
     const auto clap = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Ekaterina test clap.wav");
     clap.deleteFile();
     {
@@ -1069,9 +1103,63 @@ void testSpaces()
     p.importSpace (clap);
     pump (p, 1200);
     check (juce::roundToInt (p.knob ("spaceType")) == Processor::mineSpace && p.spaceName().startsWith ("Ekaterina test clap"), "a recorded clap becomes the space");
+    check (p.knob ("spacePlace") == 0.0f, "a dropped recording takes over from a place");
     check (tail() > 1.5 * dry + 1.0e-3, "the recorded space rings");
     usersounds::spacesFolder().getChildFile (p.spaceName() + ".wav").deleteFile();
     clap.deleteFile();
+}
+
+/** Studio quality doubles the engine's rate: a place keeps its level there, and the first types the one finished songs have. */
+void testPlacesKeepTheirLevelAtEveryRate()
+{
+    const auto folder = ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("spaces");
+    const auto level = [&folder] (int type, int place, double rate)
+    {
+        const auto kernel = ekaterina::loadSpace (folder.getChildFile (ekaterina::shippedSpaceFile (type, place)), rate, 0.0, place > 0);
+        if (kernel == nullptr)
+            return std::nan ("");
+        const int count = int (rate);
+        std::vector<float> left (static_cast<size_t> (count));
+        for (int i = 0; i < count; ++i)
+            for (int k = 0; k < 40; ++k)
+                left[size_t (i)] += float (0.02 * std::sin (juce::MathConstants<double>::twoPi * (230.0 + 61.0 * k) * i / rate + 1.7 * k * k));
+        const auto dry = left;
+        auto right = left;
+        ekaterina::Convolver convolver;
+        convolver.allocate();
+        for (int at = 0; at + 256 <= count; at += 256)
+            convolver.process (left.data() + at, right.data() + at, 256, *kernel, 1.0f);
+        double sum = 0.0;
+        for (int i = count / 2; i < count - 256; ++i)
+            sum += std::pow (double (left[size_t (i)]) - dry[size_t (i)], 2.0) + std::pow (double (right[size_t (i)]) - dry[size_t (i)], 2.0);
+        return 10.0 * std::log10 (sum / rate + 1.0e-20);
+    };
+    int found = 0;
+    for (int place = 1; place <= int (ekaterina::authorSpaces.size()); ++place)
+        found += ekaterina::loadSpace (folder.getChildFile (ekaterina::shippedSpaceFile (0, place)), 48000.0, 0.0, true) != nullptr ? 1 : 0;
+    check (found == int (ekaterina::authorSpaces.size()), "every place of the menu has its recording: " + juce::String (found));
+    const auto tail = [&folder] (double rate, double from)
+    {
+        const auto kernel = ekaterina::loadSpace (folder.getChildFile (ekaterina::shippedSpaceFile (0, 24)), rate, 0.0, true);
+        ekaterina::Convolver convolver;
+        convolver.allocate();
+        std::vector<float> left (static_cast<size_t> ((from + 0.4) * rate) / 256 * 256, 0.0f);
+        left[0] = 1.0f;
+        auto right = left;
+        for (size_t at = 0; at + 256 <= left.size(); at += 256)
+            convolver.process (left.data() + at, right.data() + at, 256, *kernel, 1.0f);
+        double sum = 0.0;
+        for (size_t i = size_t (from * rate); i < left.size(); ++i)
+            sum += double (left[i]) * left[i];
+        return 10.0 * std::log10 (sum + 1.0e-20);
+    };
+    const double late = tail (96000.0, 7.2) - tail (48000.0, 7.2) + 3.0;
+    check (std::abs (late) < 1.5, "the longest place rings to its end at twice the rate: " + juce::String (late, 2) + " dB");
+    check (tail (192000.0, 5.9) < tail (192000.0, 4.6) - 12.0, "at four times the rate the longest place fades before its end");
+    const double place = level (0, 1, 96000.0) - level (0, 1, 48000.0);
+    const double type = level (2, 0, 96000.0) - level (2, 0, 48000.0);
+    check (std::abs (place) < 0.4, "a place is as loud at twice the rate: " + juce::String (place, 2) + " dB");
+    check (std::abs (type - 3.0) < 0.4, "Room keeps the level finished songs have: " + juce::String (type, 2) + " dB");
 }
 
 void testStudioQuality()
@@ -1742,6 +1830,107 @@ void testBounce()
     }
 }
 
+void testSpokenPage()
+{
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    juce::String spoken;
+    for (const auto& v : p.voiceList())
+        if (v.isSpoken() && spoken.isEmpty())
+            spoken = v.name;
+    check (spoken.isNotEmpty() && p.voiceList().front().isSpoken(), "the spoken phrases open the list");
+    p.setKnob ("vocalMode", 2.0f);
+    p.setKnob ("vocalWhole", 0.0f);
+    p.chooseVoice (spoken);
+    check (waitForVoice (p, spoken) && p.voiceKit()->spoken && p.knob ("vocalMode") > 0.5f && p.knob ("vocalMode") < 1.5f && p.knob ("vocalWhole") > 0.5f, "choosing speech puts one whole phrase on every key");
+    p.setKnob ("vocalMode", 0.0f);
+    p.chooseVoice (spoken);
+    check (p.knob ("vocalMode") < 0.5f, "going from one speaker to another keeps the way it is played");
+    std::unique_ptr<juce::AudioProcessorEditor> made (p.createEditor());
+    auto& editor = dynamic_cast<Editor&> (*made);
+    editor.show (Editor::View::samples);
+    editor.tick (0.016f);
+    std::vector<WavePanel*> waves;
+    collect (editor, waves);
+    const auto source = juce::Desktop::getInstance().getMainMouseSource();
+    const auto at = juce::Point<float> (60.0f, 80.0f);
+    waves.front()->mouseDown ({ source, at, juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, waves.front(), waves.front(), juce::Time(), at, juce::Time(), 1, false });
+    pump (p, 60);
+    check (p.slicePlaying() == 0, "clicking a phrase plays it");
+    p.setKnob ("echo", 0.0f);
+    p.setKnob ("space", 0.0f);
+    juce::String error;
+    const auto& slice = p.voiceKit()->slices[1];
+    const double seconds = double (slice.end - slice.start) / p.voiceKit()->rate;
+    const auto file = p.bouncePhrase (1, error);
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+    const double lasts = reader != nullptr ? double (reader->lengthInSamples) / reader->sampleRate : 0.0;
+    check (reader != nullptr && lasts > seconds - 0.05 && lasts < seconds + 3.0, "a phrase dragged to the song is whole: " + juce::String (seconds, 2) + " s in a file of " + juce::String (lasts, 2) + " s, " + file.getFileName());
+    reader.reset();
+    file.deleteFile();
+    p.setKnob ("space", 0.5f);
+    p.setKnob ("spaceType", 0.0f);
+    p.setKnob ("spaceLength", 14.0f);
+    const auto far = p.bouncePhrase (1, error);
+    reader.reset (formats.createReaderFor (far));
+    const double rings = reader != nullptr ? double (reader->lengthInSamples) / reader->sampleRate : 0.0;
+    double ending = 0.0;
+    if (reader != nullptr)
+    {
+        juce::AudioBuffer<float> whole (2, int (reader->lengthInSamples));
+        reader->read (&whole, 0, whole.getNumSamples(), 0, true, true);
+        const int fade = int (0.05 * reader->sampleRate);
+        const float last = whole.getMagnitude (whole.getNumSamples() - 6 * fade, 5 * fade);
+        ending = juce::Decibels::gainToDecibels (last / whole.getMagnitude (0, whole.getNumSamples()), -200.0f);
+    }
+    check (rings > seconds + 5.0 && rings < seconds + 30.0 && ending < -60.0, "a phrase in a long reverb is dragged with its whole tail: " + juce::String (rings, 2) + " s, down to " + juce::String (ending, 1) + " dB");
+    reader.reset();
+    far.deleteFile();
+    p.chooseVoice ("Ruby");
+    check (p.knob ("vocalMode") > 1.5f && p.knob ("vocalWhole") < 0.5f, "leaving speech plays a singer as before");
+    check (p.bouncePhrase (999, error) == juce::File() && error.isNotEmpty(), "a phrase that is not there gives no file");
+    const auto asBefore = [] (const Processor& q) { return q.knob ("vocalMode") > 1.5f && q.knob ("vocalWhole") < 0.5f; };
+    p.chooseVoice (spoken);
+    juce::MemoryBlock song;
+    p.getStateInformation (song);
+    Processor reopened;
+    reopened.prepareToPlay (48000.0, 256);
+    reopened.setStateInformation (song.getData(), int (song.getSize()));
+    reopened.openVoices();
+    check (! asBefore (reopened), "a song saved with speech opens with it");
+    reopened.chooseVoice ("Ruby");
+    check (asBefore (reopened), "leaving speech in a song opened again plays a singer as before");
+    Processor steps;
+    steps.prepareToPlay (48000.0, 256);
+    steps.openVoices();
+    steps.chooseVoice ("Ruby");
+    steps.setKnob ("vocalMode", 2.0f);
+    steps.setKnob ("vocalWhole", 0.0f);
+    pump (steps, 20);
+    steps.chooseVoice (spoken);
+    pump (steps, 20);
+    steps.chooseVoice ("Ruby");
+    pump (steps, 20);
+    steps.undo();
+    check (steps.voiceName() == spoken && ! asBefore (steps), "undo returns to speech");
+    steps.chooseVoice ("Ivory");
+    check (asBefore (steps), "leaving speech after an undo plays a singer as before");
+    steps.chooseVoice (spoken);
+    const auto own = writeAcapella ("Own take after speech");
+    steps.importVoice (own);
+    const auto limit = juce::Time::getMillisecondCounter() + 20000;
+    while (steps.voiceName() == spoken && juce::Time::getMillisecondCounter() < limit)
+        pump (steps, 5);
+    pump (steps, 20);
+    check (steps.voiceName() != spoken && asBefore (steps), "an own recording dropped over speech is played as a singer");
+    if (steps.voiceName() != spoken)
+        steps.deleteVoice (steps.voiceName());
+    own.deleteFile();
+}
+
 void testSamplesPage()
 {
     Processor p;
@@ -1984,7 +2173,7 @@ void testKnobSteps()
     for (auto* raw : p.getParameters())
     {
         auto* parameter = dynamic_cast<juce::RangedAudioParameter*> (raw);
-        if (parameter == nullptr || parameter->paramID.startsWith ("mod") || parameter->paramID == "vocalSeed" || parameter->paramID == "vocalSlice")
+        if (parameter == nullptr || parameter->paramID.startsWith ("mod") || parameter->paramID == "vocalSeed" || parameter->paramID == "vocalSlice" || parameter->paramID == "spacePlace")
             continue;
         const auto& range = parameter->getNormalisableRange();
         const auto steps = Steps::of (*parameter);
@@ -2580,6 +2769,7 @@ int main (int argc, char* argv[])
         testOwnVoice();
         testBounce();
         testSamplesPage();
+        testSpokenPage();
     }
     if (part == "studio" || part == "all")
     {
@@ -2588,6 +2778,7 @@ int main (int argc, char* argv[])
         testUndoAndSides();
         testSaveBlendStudio();
         testSpaces();
+        testPlacesKeepTheirLevelAtEveryRate();
         testStudioQuality();
     }
     if (part == "eq" || part == "all")

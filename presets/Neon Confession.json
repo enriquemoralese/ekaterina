@@ -1,0 +1,92 @@
+{
+ "name": "Neon Confession",
+ "category": "Synths",
+ "description": "Lead that opens slowly from oo to ah",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.07,
+  "attack": 5,
+  "release": 0.35,
+  "dynamics": 0.3,
+  "drive": 0,
+  "echo": 0.12,
+  "echoTime": 4,
+  "echoRepeats": 0.28,
+  "space": 0.15,
+  "spaceLength": 2.4,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 4,
+   "width": 0.4,
+   "formant": 0.54,
+   "vowel": 0.07,
+   "vowelEnv": 0.43,
+   "vibratoCents": 13,
+   "vibratoHz": 4.9,
+   "vibratoDelay": 0.9,
+   "sub": 0,
+   "subOctave": 0,
+   "pulseWidth": 0.13,
+   "pulseMotion": 0.03,
+   "pulseHz": 0.13
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2.6
+  },
+  "ladder": {
+   "cutoffHz": 380,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.2,
+   "envOctaves": 3.2,
+   "touch": 1.9,
+   "motion": 0.09,
+   "motionSeconds": 5
+  },
+  "filterEnv": {
+   "attack": 0.38,
+   "decay": 4,
+   "sustain": 0.94,
+   "release": 0.5
+  },
+  "ampEnv": {
+   "attack": 0.015,
+   "decay": 5,
+   "sustain": 0.92,
+   "release": 0.4
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3200,
+   "presenceDb": -3,
+   "presenceQ": 0.7,
+   "highShelfHz": 1100,
+   "highShelfDb": 2.5,
+   "lowShelfHz": 450,
+   "lowShelfDb": 5
+  },
+  "reverb": {
+   "predelayMs": 22,
+   "dampingHz": 4200,
+   "size": 1.0,
+   "modulation": 0.5,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": -3.4
+  }
+ }
+}

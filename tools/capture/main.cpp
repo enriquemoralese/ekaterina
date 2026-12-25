@@ -35,7 +35,10 @@ bool captureSamples (Processor& p, Editor& e, const juce::File& folder)
 {
     bool saved = true;
     e.show (Editor::View::samples);
-    for (const auto& [voice, mode, title] : std::initializer_list<std::tuple<const char*, float, const char*>> { { "Ruby", 0.0f, "Samples keys.png" }, { "Pearl Words", 1.0f, "Samples slices.png" }, { "Coral", 2.0f, "Samples chop.png" } })
+    std::vector<std::tuple<juce::String, float, const char*>> pages { { "Ruby", 0.0f, "Samples keys.png" }, { "Pearl Words", 1.0f, "Samples slices.png" }, { "Coral", 2.0f, "Samples chop.png" } };
+    if (const auto& first = p.voiceList().front(); first.isSpoken())
+        pages.emplace_back (first.name, 1.0f, "Samples spoken.png");
+    for (const auto& [voice, mode, title] : pages)
     {
         p.chooseVoice (voice);
         p.setKnob ("vocalMode", mode);

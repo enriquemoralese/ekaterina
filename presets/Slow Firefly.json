@@ -1,0 +1,137 @@
+{
+ "name": "Slow Firefly",
+ "category": "Synths",
+ "description": "Small pluck whose light returns slowly",
+ "parameters": {
+  "attack": 2,
+  "release": 2.5,
+  "dynamics": 0.4,
+  "drive": 0,
+  "echo": 0.0,
+  "space": 0.32,
+  "spaceLength": 4.2,
+  "spaceType": 0,
+  "width": 1.1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "highShelfHz": 6000,
+   "highShelfDb": -2,
+   "lowShelfHz": 260,
+   "lowShelfDb": -2.5
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 5.5,
+   "predelayMs": 30,
+   "dampingHz": 5000,
+   "size": 1.5,
+   "modulation": 0.6,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": 2.7
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "driftCents": 2,
+   "freePhase": 0,
+   "width": 0.3,
+   "pulseWidth": 0.36,
+   "pulseMotion": 0.25,
+   "pulseHz": 0.13
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.25,
+   "wave": 1
+  },
+  "ladder": {
+   "cutoffHz": 520,
+   "resonance": 0.36,
+   "drive": 0,
+   "keyTrack": 0.75,
+   "envOctaves": 3.0,
+   "touch": 1.3,
+   "motion": 0.2,
+   "motionSeconds": 9
+  },
+  "filterEnv": {
+   "attack": 0.003,
+   "decay": 0.62,
+   "sustain": 0,
+   "release": 0.4
+  },
+  "ampEnv": {
+   "attack": 0.003,
+   "decay": 0.56,
+   "sustain": 0,
+   "release": 0.5
+  },
+  "fm": {
+   "gainDb": -7.6,
+   "attack": 1.35,
+   "release": 3,
+   "tailRings": 1,
+   "touch": 0.5,
+   "detuneCents": 0.3,
+   "width": 0.8,
+   "tremolo": 0.13,
+   "tremoloHz": 0.27
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 1,
+   "index": 1.65,
+   "indexDecay": 8,
+   "indexSustain": 0.5,
+   "decay": 10
+  },
+  "fm2": {
+   "level": 0.3,
+   "ratio": 2,
+   "modRatio": 1,
+   "index": 1.2,
+   "indexDecay": 8,
+   "indexSustain": 0.5,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0,
+   "ratio": 1,
+   "modRatio": 1,
+   "index": 0,
+   "indexDecay": 1,
+   "indexSustain": 0,
+   "decay": 1
+  },
+  "pad": {
+   "gainDb": -32,
+   "attack": 1.3,
+   "release": 6,
+   "shape": 0.35,
+   "cutoffHz": 1300,
+   "q": 0.6,
+   "detuneCents": 9,
+   "driftCents": 4,
+   "motion": 0.6,
+   "motionSeconds": 4,
+   "width": 0.6,
+   "sub": 0.25
+  }
+ }
+}

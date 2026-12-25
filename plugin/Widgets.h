@@ -334,6 +334,11 @@ public:
     std::function<bool (int)> allowed;
     std::function<bool (int)> listed;
     juce::String whenOff;
+    /** Another menu under the values, with its own numbers from `firstExtra`. It names what is chosen in it, or nothing. */
+    static constexpr int firstExtra = 1000;
+    std::function<juce::String()> extraName;
+    std::function<void (juce::PopupMenu&)> addExtras;
+    std::function<void (int)> chooseExtra;
 
 private:
     juce::RangedAudioParameter& parameter;

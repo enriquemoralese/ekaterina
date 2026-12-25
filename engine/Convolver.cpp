@@ -35,7 +35,7 @@ void Fourier::multiplyAdd (const float* a, const float* b, float* sum, int half)
 
 SpaceKernel::SpaceKernel (const float* left, const float* right, int samples)
 {
-    length = std::min (samples, longBlock * (2 + maxLongParts));
+    length = std::min (samples, longest);
     longParts = std::max (0, (length - 2 * longBlock + longBlock - 1) / longBlock);
     const Fourier small (9);
     const Fourier large (13);

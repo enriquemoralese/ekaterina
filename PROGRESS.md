@@ -1,5 +1,13 @@
 # Progress
 
+## Phrases, spaces, synths, duets (branch `phrases-spaces-synths-duets`, started 25/12/2026)
+Enrique is away and asked for the four parts in a row, without stops. He reviews at the end; nothing goes to `main` before that.
+- [x] 1. Spoken bank: 150 whole phrases (conversations, interviews, radio, old films) for deep house, in the Samples page. The 14 voices of today stay. Only public domain or free licences, each phrase with its source.
+- [x] 2. About 25 author reverbs, besides the five of today.
+- [x] 3. 20 sounds: 10 plucks and 10 synths that do not feel like a piano. Faded Summer rebuilt, because it sounds like one.
+- [ ] 4. Duets: about 60 new sounds in their own category, two existing sounds each. The existing ones are not touched.
+- Authorised by him on 25/12/2026: up to 10 GB of public archive audio, deleted at the end; a local transcription program inside the project; the Duets tab and a phrases section in Samples, in the design of today.
+
 ## 101 sounds (24/12/2026, on `main` since 25/12/2026)
 Goal: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass. Enrique approved the merge on 25/12/2026 after playing some of them.
 - [x] Phase 1, engine and measuring. Synth layer (`engine/Synth.h`): three band-limited oscillators, up to 5 unison voices each, drift, 24 dB ladder, filter envelope, sub, vowels, legato glide. New last parameter `layerSynth`. Nine new recorded sets. `blend` and `spaceType` play in the renderer. Browser with seven tabs in two rows. Four sounds hidden (`"hidden": true`); old songs that use them still open. All sounds at -30 LUFS except the hidden ones. The 30 old sounds rendered bit-identical before the drive and gain changes (60 renders).

@@ -89,6 +89,11 @@ juce::String valueText (const ekaterina::ParameterDescription& d, float value)
     }
     if (id == "spaceType")
         return spaceNames()[juce::roundToInt (value)];
+    if (id == "spacePlace")
+    {
+        const int place = juce::roundToInt (value);
+        return place == 0 ? juce::String ("None") : place <= int (ekaterina::authorSpaces.size()) ? juce::String (ekaterina::authorSpaces[size_t (place - 1)].name) : juce::String ("-");
+    }
     if (id.startsWith ("layer"))
         return value <= ekaterina::layerOffDb + 0.05f ? juce::String ("Off") : (value > 0.05f ? "+" : "") + juce::String (value, 1) + " dB";
     if (id == "blendOctave")
@@ -179,7 +184,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
         if (i >= eq && i < eq + ekaterina::eqKnobCount)
             texts = texts.withValueFromStringFunction ([d] (const juce::String& text) { return eqValue (d, text); });
         layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : i < eq ? 5 : i < eq + ekaterina::eqKnobCount ? 6 : 7 },
+            juce::ParameterID { d.id, isOriginal (d.id) ? 1 : i < ekaterina::namedCount ? 2 : i < halfTime ? 3 : i < eq ? 5 : i < eq + ekaterina::eqKnobCount ? 6 : i < ekaterina::indexOf (ekaterina::Extra::spacePlace) ? 7 : 8 },
             d.name,
             rangeOf (d),
             d.range.defaultValue,
@@ -187,16 +192,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
     };
     for (size_t i = 0; i < halfTime; ++i)
         addKnob (i);
-    for (const auto& d : ekaterina::vocalDescriptions)
+    const auto addVocal = [&layout] (const ekaterina::VocalDescription& d, int version)
     {
         juce::NormalisableRange<float> range (d.minimum, d.maximum, d.stepped ? 1.0f : 0.0f);
         if (d.logarithmic)
             range.setSkewForCentre (std::sqrt (d.minimum * d.maximum));
-        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { d.id, 4 }, d.name, range, d.initial,
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { d.id, version }, d.name, range, d.initial,
                                                                  juce::AudioParameterFloatAttributes {}.withStringFromValueFunction ([d] (float value, int) { return vocalText (d, value); })));
-    }
+    };
+    constexpr auto fit = size_t (ekaterina::Vocal::fit);
+    for (size_t i = 0; i < fit; ++i)
+        addVocal (ekaterina::vocalDescriptions[i], 4);
     for (size_t i = halfTime; i < ekaterina::parameterDescriptions.size(); ++i)
         addKnob (i);
+    addVocal (ekaterina::vocalDescriptions[fit], 8);
     return layout;
 }
 }
@@ -391,7 +400,9 @@ Processor::~Processor()
     loaderThread->stopThread (5000);
 }
 
-juce::StringArray Processor::families() { return { "Keys", "Pads", "Bells", "Synths", "Bass" }; }
+juce::StringArray Processor::families() { return { "Keys", "Pads", "Bells", "Synths", "Bass", "Duets" }; }
+
+bool Processor::canBeSecond (const Preset& preset) { return ! preset.pair; }
 
 void Processor::scanPresets()
 {
@@ -409,7 +420,7 @@ void Processor::scanPresets()
             if (bool (json["hidden"]))
                 away.add (name);
             else if (std::none_of (found.begin(), found.end(), [&name] (const Preset& p) { return p.name == name; }))
-                found.push_back ({ name, order.contains (category) ? category : juce::String ("Mine"), json["description"].toString() });
+                found.push_back ({ name, order.contains (category) ? category : juce::String ("Mine"), json["description"].toString(), json["blend"].toString().isNotEmpty() });
         }
     const auto rank = [&] (const Preset& p) { return order.indexOf (p.category) * 100 + (first.contains (p.name) ? first.indexOf (p.name) : 50); };
     std::sort (found.begin(), found.end(), [&rank] (const Preset& a, const Preset& b)
@@ -582,6 +593,7 @@ void Processor::handleAsyncUpdate()
     if (voicesChanged.exchange (false))
     {
         scanVoices();
+        leaveSpeech();
         setKnob ("vocalSlice", 0.0f);
         if (samplesMode() == 0)
             setKnob ("vocalOn", 1.0f);
@@ -615,6 +627,7 @@ void Processor::handleAsyncUpdate()
             setWave (i, drawn[size_t (i)]);
     if (spaceArrived.exchange (false))
     {
+        setKnob ("spacePlace", 0.0f);
         setKnob ("spaceType", float (mineSpace));
         if (knob ("space") < 0.05f)
             setKnob ("space", 0.3f);
@@ -650,7 +663,8 @@ Processor::ExportInputs Processor::exportInputs() const
     const auto value = [this] (size_t i) { return rawValues[i]->load(); };
     const juce::ScopedLock lock (messageLock);
     return { requestSerial, studioWanted(), voiceSerial, partnerSerial,
-             { juce::roundToInt (value (ekaterina::indexOf (ekaterina::Extra::spaceType))), juce::roundToInt (10.0f * value (ekaterina::indexOf ("spaceLength"))), samplesMode() > 0 ? 1 : 0, juce::roundToInt (engineRate.load()) },
+             { juce::roundToInt (value (ekaterina::indexOf (ekaterina::Extra::spaceType))), juce::roundToInt (10.0f * value (ekaterina::indexOf ("spaceLength"))), samplesMode() > 0 ? 1 : 0, juce::roundToInt (engineRate.load()),
+               juce::roundToInt (value (ekaterina::indexOf (ekaterina::Extra::spacePlace))) },
              voiceRequest, spaceFile };
 }
 
@@ -956,6 +970,13 @@ void Processor::getStateInformation (juce::MemoryBlock& destData)
         saved.setProperty ("recipe", recipe, nullptr);
         saved.setProperty ("blend", partnerRequest, nullptr);
         saved.setProperty ("blendRecipe", partnerRecipe, nullptr);
+        for (const auto* id : { "sungMode", "sungWhole" })
+            saved.removeProperty (id, nullptr);
+        if (sungSettings.has_value())
+        {
+            saved.setProperty ("sungMode", sungSettings->first, nullptr);
+            saved.setProperty ("sungWhole", sungSettings->second, nullptr);
+        }
     }
     saved.setProperty ("spaceFile", spaceName(), nullptr);
     saved.setProperty ("voice", voiceName(), nullptr);
@@ -1023,6 +1044,11 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         spaceFile = isPlainPresetName (place) ? place : juce::String();
         const auto singer = restored.getProperty ("voice").toString();
         voiceRequest = isPlainPresetName (singer) ? singer : defaultVoice;
+        const float mode = float (restored.getProperty ("sungMode", -1.0f));
+        const float whole = float (restored.getProperty ("sungWhole", -1.0f));
+        sungSettings.reset();
+        if (mode >= 0.0f && mode <= 2.0f && whole >= 0.0f && whole <= 1.0f)
+            sungSettings = std::pair (mode, whole);
     }
     if (needsLoading)
         requestPreset (preset, false, kept);
@@ -1156,21 +1182,31 @@ void Processor::importSpace (const juce::File& file)
     loaderThread->notify();
 }
 
-juce::File Processor::spaceSource (int type, const juce::String& mine) const
+void Processor::choosePlace (int place)
 {
-    if (type == mineSpace)
-        return mine.isNotEmpty() ? usersounds::spacesFolder().getChildFile (mine + ".wav") : juce::File();
-    if (type < 1 || type > mineSpace)
-        return {};
-    return ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("spaces").getChildFile (spaceNames()[type].toLowerCase() + ".flac");
+    if (place > int (ekaterina::authorSpaces.size()))
+        return;
+    setKnob ("spacePlace", float (std::max (0, place)));
+    if (place > 0)
+        setKnob ("spaceLength", ekaterina::authorSpaces[size_t (place - 1)].seconds);
+    gestureEnded = true;
+    triggerAsyncUpdate();
 }
 
-void Processor::updateSpace (SpaceSlot& slot, ekaterina::Engine& target, const juce::File& file, float length, bool force)
+Processor::SpaceSource Processor::spaceSource (int type, int place, const juce::String& mine) const
+{
+    if (type == mineSpace && place == 0)
+        return { mine.isNotEmpty() ? usersounds::spacesFolder().getChildFile (mine + ".wav") : juce::File(), false };
+    const auto name = ekaterina::shippedSpaceFile (type, place);
+    return { name.isEmpty() ? juce::File() : ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("spaces").getChildFile (name), place > 0 };
+}
+
+void Processor::updateSpace (SpaceSlot& slot, ekaterina::Engine& target, const SpaceSource& source, float length, bool force)
 {
     if (blockHasEnded (slot.edge) && target.spaceInUse() == slot.kernel.get())
         slot.retired.clear();
     const double rate = engineRate.load();
-    const auto key = file == juce::File() ? juce::String() : file.getFullPathName() + "|" + juce::String (length, 1) + "|" + juce::String (rate, 0);
+    const auto key = source.file == juce::File() ? juce::String() : source.file.getFullPathName() + "|" + juce::String (length, 1) + "|" + juce::String (rate, 0);
     if (key == slot.key)
         return;
     if (! force && slot.retired.size() > 3)
@@ -1178,7 +1214,7 @@ void Processor::updateSpace (SpaceSlot& slot, ekaterina::Engine& target, const j
         spaceWaiting = true;
         return;
     }
-    auto fresh = key.isEmpty() ? nullptr : ekaterina::loadSpace (file, rate, length);
+    auto fresh = key.isEmpty() ? nullptr : ekaterina::loadSpace (source.file, rate, length, source.isPlace);
     slot.key = key;
     slot.retired.push_back (std::move (slot.kernel));
     slot.kernel = std::move (fresh);
@@ -1191,19 +1227,19 @@ void Processor::buildSpace (bool force)
     const juce::ScopedLock lock (spaceLock);
     spaceWaiting = false;
     const auto typeOf = [] (float value) { return juce::roundToInt (value); };
-    updateSpace (mainSpace, engine, spaceSource (typeOf (rawValues[ekaterina::indexOf (ekaterina::Extra::spaceType)]->load()), spaceName()), rawValues[ekaterina::indexOf ("spaceLength")]->load(), force);
+    updateSpace (mainSpace, engine, spaceSource (typeOf (rawValues[ekaterina::indexOf (ekaterina::Extra::spaceType)]->load()), typeOf (rawValues[ekaterina::indexOf (ekaterina::Extra::spacePlace)]->load()), spaceName()), rawValues[ekaterina::indexOf ("spaceLength")]->load(), force);
     juce::String mine;
     {
         const juce::ScopedLock names (messageLock);
         mine = partnerSpaceFile;
     }
-    const auto place = partnerOn ? spaceSource (typeOf (partner.parameters.get (ekaterina::Extra::spaceType)), mine) : juce::File();
+    const auto place = partnerOn ? spaceSource (typeOf (partner.parameters.get (ekaterina::Extra::spaceType)), typeOf (partner.parameters.get (ekaterina::Extra::spacePlace)), mine) : SpaceSource();
     updateSpace (partnerSpace, partner, place, ekaterina::parameterList (partner.parameters)[ekaterina::indexOf ("spaceLength")]->load(), force);
 }
 
 void Processor::scanVoices()
 {
-    const juce::StringArray order { "Chops", "Oohs & Aahs", "Phrases", "Textures", "Mine" };
+    const juce::StringArray order { "Spoken", "Chops", "Oohs & Aahs", "Phrases", "Textures", "Mine" };
     std::vector<ekaterina::VocalInfo> found;
     for (const auto& place : { ekaterina::installedDataFolder().getChildFile ("Samples").getChildFile ("voices"), usersounds::voicesFolder() })
         for (const auto& folder : place.findChildFiles (juce::File::findDirectories, false))
@@ -1278,14 +1314,47 @@ void Processor::loadVoice (const juce::String& name, const std::function<bool()>
     voiceEdge = currentEdge();
 }
 
-void Processor::chooseVoice (const juce::String& name)
+void Processor::leaveSpeech()
 {
+    std::optional<std::pair<float, float>> sung;
     {
         const juce::ScopedLock lock (messageLock);
-        if (std::none_of (voices.begin(), voices.end(), [&name] (const auto& v) { return v.name == name; }))
+        if (std::any_of (voices.begin(), voices.end(), [this] (const auto& v) { return v.name == voiceRequest && v.isSpoken(); }))
             return;
+        std::swap (sung, sungSettings);
+    }
+    if (! sung.has_value())
+        return;
+    setKnob ("vocalMode", sung->first);
+    setKnob ("vocalWhole", sung->second);
+}
+
+void Processor::chooseVoice (const juce::String& name)
+{
+    bool speaks = false;
+    bool spoke = false;
+    {
+        const juce::ScopedLock lock (messageLock);
+        const auto named = [this] (const juce::String& wanted) { return std::find_if (voices.begin(), voices.end(), [&wanted] (const auto& v) { return v.name == wanted; }); };
+        const auto next = named (name);
+        if (next == voices.end())
+            return;
+        const auto last = named (voiceRequest);
+        speaks = next->isSpoken();
+        spoke = last != voices.end() && last->isSpoken();
         voiceRequest = name;
     }
+    if (speaks && ! spoke)
+    {
+        {
+            const juce::ScopedLock lock (messageLock);
+            sungSettings = std::pair (knob ("vocalMode"), knob ("vocalWhole"));
+        }
+        setKnob ("vocalMode", 1.0f);
+        setKnob ("vocalWhole", 1.0f);
+    }
+    else
+        leaveSpeech();
     setKnob ("vocalSlice", 0.0f);
     if (samplesMode() == 0)
         setKnob ("vocalOn", 1.0f);
@@ -1358,7 +1427,11 @@ void Processor::leaveSamplesOnly()
         setKnob ("vocalOn", 0.0f);
 }
 
-juce::File Processor::bounceChop (juce::String& error)
+juce::File Processor::bounceChop (juce::String& error) { return bounceVoice (-1, error); }
+
+juce::File Processor::bouncePhrase (int slice, juce::String& error) { return bounceVoice (slice, error); }
+
+juce::File Processor::bounceVoice (int slice, juce::String& error)
 {
     std::shared_ptr<const ekaterina::VocalKit> kit;
     LoadedSound sound;
@@ -1367,11 +1440,12 @@ juce::File Processor::bounceChop (juce::String& error)
         kit = voice;
         sound = current;
     }
-    if (kit == nullptr || sound.program == nullptr)
+    if (kit == nullptr || sound.program == nullptr || slice >= int (kit->slices.size()))
     {
         error = "The voice is still loading";
         return {};
     }
+    const bool phrase = slice >= 0;
     std::shared_ptr<ekaterina::SpaceKernel> place;
     const double rate = engineRate.load();
     {
@@ -1380,7 +1454,14 @@ juce::File Processor::bounceChop (juce::String& error)
     }
     const double bpm = hostTempo.load();
     const int step = doubled ? 2 : 1;
-    const int length = int (std::lround (8.0 * 60.0 / bpm * rate / step));
+    const int bars = int (std::lround (8.0 * 60.0 / bpm * rate / step));
+    const double spoken = phrase ? double (kit->slices[size_t (slice)].end - kit->slices[size_t (slice)].start) / kit->rate : 0.0;
+    const double speed = double (knob ("vocalSpeed"));
+    const double lasts = spoken / (knob ("vocalFit") > 0.5f ? speed * ekaterina::paceToFit (spoken / speed, bpm) : speed);
+    const int length = phrase ? int (std::lround ((lasts + longestTail) * rate / step)) : bars;
+    const int first = phrase ? 0 : length;
+    const int shortest = phrase ? int (std::lround (lasts * rate / step)) : length;
+    int quietSince = shortest;
     constexpr int block = 512;
     auto stage = std::make_unique<ekaterina::Engine>();
     auto singer = std::make_unique<ekaterina::VocalPlayer>();
@@ -1391,28 +1472,31 @@ juce::File Processor::bounceChop (juce::String& error)
         stage->waves[i].set (wave (int (i)));
     for (size_t i = 0; i < ekaterina::vocalCount; ++i)
         singer->set (i, vocalValues[i]->load());
-    singer->set (ekaterina::Vocal::mode, 2.0f);
+    singer->set (ekaterina::Vocal::mode, phrase ? 1.0f : 2.0f);
     stage->prepare (rate);
     stage->publishProgram (sound.program.get());
     stage->setSpace (place.get());
     singer->prepare (rate);
     singer->setKit (kit.get());
+    if (phrase)
+        singer->audition (slice);
     std::array<ekaterina::Decimator, 2> thin;
     for (auto& d : thin)
         d.reset();
     juce::AudioBuffer<float> voiceBuffer (2, 2 * block);
     juce::AudioBuffer<float> wide (2, 2 * block);
     juce::AudioBuffer<float> made (2, length);
+    made.clear();
     juce::AudioBuffer<float> out (2, block);
     const int late = doubled ? ekaterina::Decimator::latency : 0;
     const ekaterina::MidiEvent press { 0, 0x90, 60, 110 };
-    for (int at = 0; at < 2 * length + late;)
+    for (int at = 0; at < first + length + late;)
     {
-        const int count = std::min (block, 2 * length + late - at);
-        const double beat = double (at) / double (length) * 8.0;
+        const int count = std::min (block, first + length + late - at);
+        const double beat = double (at) / double (bars) * 8.0;
         stage->setTransport (bpm, beat, true);
         singer->setTransport (bpm, beat, true);
-        singer->process (voiceBuffer.getWritePointer (0), voiceBuffer.getWritePointer (1), step * count, &press, at == 0 ? 1 : 0);
+        singer->process (voiceBuffer.getWritePointer (0), voiceBuffer.getWritePointer (1), step * count, &press, at == 0 && ! phrase ? 1 : 0);
         stage->setInsert (voiceBuffer.getReadPointer (0), voiceBuffer.getReadPointer (1));
         stage->process (wide.getWritePointer (0), wide.getWritePointer (1), step * count, nullptr, 0);
         for (int c = 0; c < 2; ++c)
@@ -1422,18 +1506,32 @@ juce::File Processor::bounceChop (juce::String& error)
             else
                 out.copyFrom (c, 0, wide, c, 0, count);
             for (int i = 0; i < count; ++i)
-                if (const int to = at + i - length - late; to >= 0)
+                if (const int to = at + i - first - late; to >= 0)
                     made.setSample (c, to, out.getSample (c, i));
         }
         at += count;
+        if (out.getMagnitude (0, count) >= 1.0e-4f)
+            quietSince = std::max (shortest, at);
+        if (phrase && at - quietSince > int (quietEnd * rate / step))
+            break;
     }
     if (! (made.getMagnitude (0, length) > 1.0e-5f))
     {
-        error = "This chop is silent";
+        error = phrase ? "This phrase is silent" : "This chop is silent";
         return {};
     }
+    int kept = length;
+    if (phrase)
+    {
+        while (kept > shortest && std::max (std::abs (made.getSample (0, kept - 1)), std::abs (made.getSample (1, kept - 1))) < 1.0e-4f)
+            --kept;
+        const int closing = std::min (kept, int (0.02 * rate / step));
+        made.applyGainRamp (kept - closing, closing, 1.0f, 0.0f);
+    }
     const auto folder = usersounds::chopsFolder();
-    const auto file = folder.getNonexistentChildFile (voiceName() + " chop " + juce::String (juce::roundToInt (bpm)) + " bpm " + juce::String (juce::roundToInt (knob ("vocalSeed"))), ".wav", false);
+    const auto words = phrase ? juce::File::createLegalFileName (juce::String (kit->slices[size_t (slice)].name)).substring (0, 40).trim() : juce::String (juce::roundToInt (knob ("vocalSeed")));
+    const auto pulse = juce::String (juce::roundToInt (bpm)) + " bpm";
+    const auto file = folder.getNonexistentChildFile (phrase ? voiceName() + " - " + words + (knob ("vocalFit") > 0.5f ? " " + pulse : juce::String()) : voiceName() + " chop " + pulse + " " + words, ".wav", false);
     juce::WavAudioFormat wav;
     if (! folder.createDirectory())
     {
@@ -1442,7 +1540,7 @@ juce::File Processor::bounceChop (juce::String& error)
     }
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
     auto writer = wav.createWriterFor (stream, juce::AudioFormatWriterOptions {}.withSampleRate (rate / step).withNumChannels (2).withBitsPerSample (24));
-    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (made, 0, length))
+    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (made, 0, kept))
     {
         error = "Could not write to the Ekaterina folder";
         return {};
@@ -1567,6 +1665,7 @@ Processor::Snapshot Processor::capture() const
         s.partner = partnerRequest;
         s.partnerRecipe = partnerRecipe;
         s.recipe = recipe;
+        s.sung = sungSettings;
     }
     s.spaceFile = spaceName();
     s.voice = voiceName();
@@ -1606,6 +1705,7 @@ void Processor::apply (const Snapshot& s)
     {
         const juce::ScopedLock lock (messageLock);
         voiceRequest = s.voice;
+        sungSettings = s.sung;
         returnToPartner (s.partner, s.partnerRecipe);
         spaceFile = s.spaceFile;
     }

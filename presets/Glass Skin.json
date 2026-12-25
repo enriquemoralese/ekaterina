@@ -1,0 +1,105 @@
+{
+ "name": "Glass Skin",
+ "category": "Synths",
+ "description": "Clear liquid drop with a lot of room",
+ "parameters": {
+  "attack": 0.5,
+  "release": 0.5,
+  "dynamics": 0.42,
+  "drive": 0,
+  "space": 0.27,
+  "spaceLength": 2.6,
+  "spaceType": 0,
+  "echo": 0.1,
+  "echoTime": 4,
+  "echoRepeats": 0.3,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 80,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6,
+   "highShelfHz": 7000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "predelayMs": 24,
+   "dampingHz": 5500,
+   "size": 1.1,
+   "modulation": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -2.4
+  },
+  "fm": {
+   "gainDb": -4.5,
+   "attack": 0.0008,
+   "release": 0.25,
+   "tailRings": 0,
+   "touch": 1,
+   "detuneCents": 1.5,
+   "width": 0.6
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 3,
+   "index": 3.0,
+   "indexDecay": 0.62,
+   "indexSustain": 0,
+   "decay": 0.85
+  },
+  "synth": {
+   "gainDb": 4,
+   "unison": 1,
+   "driftCents": 0,
+   "freePhase": 0,
+   "pitchEnv": -0.4,
+   "pitchTime": 0.045
+  },
+  "osc1": {
+   "level": 0.9,
+   "wave": 1.6
+  },
+  "ladder": {
+   "cutoffHz": 250,
+   "resonance": 0.46,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "envOctaves": 3.5,
+   "touch": 1.8,
+   "motion": 0.05
+  },
+  "filterEnv": {
+   "attack": 0.001,
+   "decay": 1.9,
+   "sustain": 0,
+   "release": 0.7
+  },
+  "ampEnv": {
+   "attack": 0.003,
+   "decay": 3.6,
+   "sustain": 0,
+   "release": 0.6
+  },
+  "halo": {
+   "gainDb": -17,
+   "attack": 0.12,
+   "sustain": 1.6,
+   "release": 0.9,
+   "detuneCents": 6,
+   "brightness": 0.25,
+   "harmonics": 2,
+   "width": 0.9
+  }
+ }
+}

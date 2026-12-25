@@ -217,7 +217,7 @@ private:
         {
             juce::PopupMenu group;
             for (const auto& preset : owner.presetList())
-                if (preset.category == category && preset.name != owner.presetName())
+                if (preset.category == category && preset.name != owner.presetName() && Processor::canBeSecond (preset))
                 {
                     names.push_back (preset.name);
                     group.addItem (int (names.size()), preset.name, true, preset.name == owner.partnerName());

@@ -35,7 +35,11 @@ struct SpaceKernel
     static constexpr int shortBlock = 256;
     static constexpr int longBlock = 4096;
     static constexpr int shortParts = 2 * longBlock / shortBlock;
-    static constexpr int maxLongParts = 160;
+    /** Twelve seconds at 96 kHz. */
+    static constexpr int maxLongParts = 280;
+    /** Where the types and the dropped recordings end since the first version, so finished songs keep their tails. */
+    static constexpr int firstLongest = 162 * longBlock;
+    static constexpr int longest = (2 + maxLongParts) * longBlock;
 
     SpaceKernel (const float* left, const float* right, int length);
 

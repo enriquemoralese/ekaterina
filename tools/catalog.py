@@ -65,7 +65,7 @@ def part_of(info: dict) -> str:
     """Which phrase and register a preset is measured with."""
     if info["category"] == "Bass":
         return "bass"
-    return "lead" if info["category"] == "Synths" and info.get("parameters", {}).get("voiceMode", 0) == MONO else "chords"
+    return "lead" if info["category"] in ("Synths", "Duets") and info.get("parameters", {}).get("voiceMode", 0) == MONO else "chords"
 
 
 def flat_level(audio: np.ndarray, sr: int) -> float:

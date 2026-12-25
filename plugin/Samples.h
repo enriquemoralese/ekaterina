@@ -47,7 +47,7 @@ private:
     juce::Colour accent { 0xffb79ce0 };
 };
 
-/** The recording with its cuts. Click one to hear it. */
+/** The recording with its cuts. Click one to hear it. Speech is a list of phrases, each one dragged to the song on its own. */
 class WavePanel final : public Panel
 {
 public:
@@ -57,6 +57,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
 
@@ -71,6 +72,9 @@ private:
     };
 
     void arrange();
+    void arrangePhrases (int first, int last);
+    void paintPhrase (juce::Graphics&, const Tile&, bool under) const;
+    int tileAt (juce::Point<float>) const;
     void turnBank (int direction);
     int banks() const;
     int bank() const { return chosen / ekaterina::bankSize; }
@@ -87,6 +91,7 @@ private:
     juce::String notice;
     juce::String trouble;
     bool byPhrase = false;
+    bool dragging = false;
     int version = -1;
     ArrowButton before;
     ArrowButton after;
@@ -139,6 +144,7 @@ private:
     std::array<float, 5> patternFor {};
     float step = -1.0f;
     int mode = -1;
+    bool speech = false;
 };
 
 class SamplesPage final : public Page

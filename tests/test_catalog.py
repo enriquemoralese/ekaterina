@@ -17,7 +17,7 @@ import catalog
 EVERY = [json.loads(p.read_text()) for p in sorted((ROOT / "presets").glob("*.json"))]
 PRESETS = [p for p in EVERY if not p.get("hidden")]
 RETIRED = {"Dust Sampler", "Smoked Wurli", "Worn Cassette", "Lost Signal"}
-FAMILIES = {"Keys": 27, "Pads": 30, "Bells": 29, "Synths": 10, "Bass": 5}
+FAMILIES = {"Keys": 27, "Pads": 30, "Bells": 29, "Synths": 30, "Bass": 5}
 SR = 48000
 EFFECTS = ("drive", "lofi", "tape", "chorus", "echo", "pump")
 
@@ -112,6 +112,7 @@ def test_bass_level_counts_the_sub_in_full():
 def test_each_family_plays_its_own_register():
     assert catalog.part_of({"category": "Bass"}) == "bass"
     assert catalog.part_of({"category": "Synths", "parameters": {"voiceMode": 1}}) == "lead"
+    assert catalog.part_of({"category": "Duets", "parameters": {"voiceMode": 1}}) == "lead"
     assert catalog.part_of({"category": "Synths", "parameters": {}}) == catalog.part_of({"category": "Keys"}) == "chords"
     assert all(28 <= n.note <= 52 for n in catalog.bass_phrase())
 

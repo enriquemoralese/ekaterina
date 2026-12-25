@@ -49,6 +49,26 @@ inline constexpr std::array<StudioInstrument, 8> studioInstruments { { { "Tine",
 
 /** The recorded spaces that come with the instrument, in the order of the Reverb Type menu after Cloud. */
 inline constexpr std::array<const char*, 5> shippedSpaces { "Plate", "Room", "Chapel", "Cathedral", "Garage" };
+
+/** A computed place of the author, the family it belongs to in the menu and the length it was made with. */
+struct AuthorSpace
+{
+    const char* name;
+    const char* family;
+    float seconds;
+};
+
+/** In the order of the Reverb Place parameter, counted from 1. The order is frozen: songs store the number. */
+inline constexpr std::array<AuthorSpace, 25> authorSpaces { {
+    { "Velvet Booth", "Close", 0.4f }, { "Bedroom", "Close", 0.5f }, { "Wooden Attic", "Close", 0.9f }, { "Tiled Bath", "Close", 1.2f }, { "Stairwell", "Close", 2.1f },
+    { "Music Room", "Halls", 1.4f }, { "Old Theatre", "Halls", 2.1f }, { "Ballroom", "Halls", 2.7f }, { "Monastery", "Halls", 3.9f }, { "Marble Palace", "Halls", 4.3f },
+    { "Empty Warehouse", "Large and Dark", 3.2f }, { "Subway Tunnel", "Large and Dark", 3.6f }, { "Indoor Pool", "Large and Dark", 3.6f }, { "Deep Cave", "Large and Dark", 5.5f }, { "Next Door Club", "Large and Dark", 1.1f },
+    { "Night Street", "Outside", 1.7f }, { "Rooftop", "Outside", 1.0f }, { "Pine Forest", "Outside", 1.7f }, { "Canyon", "Outside", 5.2f }, { "Snowfield", "Outside", 0.9f },
+    { "Halo", "Dreams", 6.6f }, { "Slow Bloom", "Dreams", 5.7f }, { "Underwater", "Dreams", 4.4f }, { "Black Lake", "Dreams", 9.7f }, { "Northern Sky", "Dreams", 9.7f }
+} };
+
+/** The file of the chosen reverb inside the spaces folder. A place wins over a type; empty when neither is a recording. */
+juce::String shippedSpaceFile (int type, int place);
 inline constexpr int noStudio = -1;
 inline constexpr int studioFromPreset = -2;
 
@@ -77,8 +97,9 @@ LoadedProgram loadRecipe (const juce::String& recipe, const juce::File& samplesF
 LoadedProgram loadPreset (const juce::File& presetFile, const juce::File& samplesFolder, SampleFormat format,
                           const std::function<bool()>& shouldCancel = {}, const juce::File& studioFolder = {}, int studioSource = noStudio);
 
-/** An impulse response at the wanted rate, reshaped to a decay time and levelled. Zero seconds keeps its own decay. */
-std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds);
+/** An impulse response at the wanted rate, reshaped to a decay time and levelled. Zero seconds keeps its own decay.
+    The places are as loud at every rate; the first types keep the level finished songs were made with, 3 dB more at twice the rate. */
+std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds, bool isPlace);
 
 juce::File installedDataFolder();
 }

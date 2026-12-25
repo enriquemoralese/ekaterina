@@ -619,3 +619,179 @@ One card per sound, written before building it. The brief: 27 Keys, 30 Pads, 29 
 - **Layers:** Deep with a warm chest around 100 to 300 Hz, long sustain.
 - **Attack:** 5 ms. **Brightness:** Low, warm. **Movement:** Very slow swell. **Space:** Dry, mono. **Register:** MIDI 28 to 52.
 - **Next to Round Sub:** a chest above the sub. **Next to Warm Current:** heavier, longer, still.
+
+# Second round: 20 new synths and a new Faded Summer (25/12/2026)
+
+Synths must not feel like a piano: they have a front of their own, hold, and move while they hold. Plucks show the filter, vowel or index as it closes.
+
+## Held synths
+
+### Faded Summer
+- **Emotion:** A holiday video from before phones.
+- **Use:** Nostalgic chords and simple hooks that sing and hold.
+- **Source:** Synth layer: narrow pulse with pulse-width motion and a triangle an octave up, light tape, chorus.
+- **Layers:** An old polysynth that keeps sounding while the key is down: the filter opens slightly after the note starts and stays breathing.
+- **Attack:** 25 to 45 ms, no strike. **Brightness:** Faded but clearly a synth: harmonics 2 to 8 present while held. **Movement:** Pulse width, slow wow under 8 cents. **Space:** Medium, soft. **Register:** MIDI 48 to 86.
+- **Next to Honey Poly:** aged, hollow and wistful. **Next to Tape Garden:** played, present, with a front.
+
+### Rose Static
+- **Emotion:** Lipstick on a glass, the radio between two stations.
+- **Use:** Wide string-machine chords for house breakdowns and slow trap.
+- **Source:** Synth layer: two saws an octave apart with slow ensemble chorus, no filter envelope.
+- **Layers:** The even, silky shimmer of a string machine: every voice at one level, organ-like hold, soft end.
+- **Attack:** 40 to 70 ms. **Brightness:** Middle, silky, top rolled over 6 kHz. **Movement:** Ensemble movement of two different speeds. **Space:** Hall, short. **Register:** MIDI 45 to 86.
+- **Next to Amber Brass:** even and silky, no brass swell. **Next to Golden Hour:** played and forward, not a pad.
+
+### Hologram
+- **Emotion:** A face made of light that turns slowly.
+- **Use:** Modern held chords and high counter melodies.
+- **Source:** FM pairs with sustained index plus a sine in the synth layer.
+- **Layers:** Glassy digital tone that holds: the index rises after the front and keeps moving, no bell decay.
+- **Attack:** 15 to 30 ms. **Brightness:** Clear, cold but smooth, nothing hard at 3 to 5 kHz. **Movement:** Index and beating move slowly and irregularly. **Space:** Medium, wide, airy. **Register:** MIDI 50 to 90.
+- **Next to Prism:** holds like a voice, it is not struck. **Next to Glass Pad:** a played synth with a front.
+
+### Blue Hour
+- **Emotion:** The last light before the street lamps.
+- **Use:** Singing legato lead for sunset house and slow melodies.
+- **Source:** Mono synth layer: pulse with slow width motion, ladder half open, legato.
+- **Layers:** Round hollow lead, one oscillator leading, a quiet triangle an octave below.
+- **Attack:** 10 ms. **Brightness:** Middle, hollow, warm. **Movement:** Pulse width, late vibrato, short slides between tied notes. **Space:** Dotted echo low, plate. **Register:** MIDI 52 to 88, voiceMode 1, glide 0.06 to 0.1 s.
+- **Next to Mercury Lead:** hollow and calm, not brassy. **Next to Silk Lead:** it has body and harmonics.
+
+### Glider
+- **Emotion:** A car with the windows down and nobody talking.
+- **Use:** The sliding trap lead that connects every note.
+- **Source:** Mono synth layer: soft saw through a gentle filter, long glide.
+- **Layers:** Long slides, smooth top, sub octave felt underneath.
+- **Attack:** 8 ms. **Brightness:** Middle dark, no fizz. **Movement:** The slide itself, slow filter breathing. **Space:** Wide plate low, echo very low. **Register:** MIDI 48 to 84, voiceMode 1, glide 0.14 to 0.25 s.
+- **Next to Mercury Lead:** slides for longer, darker, less vibrato. **Next to Black Comet:** light and melodic, not a threat.
+
+### Open Window
+- **Emotion:** Curtains moving in a room with nobody in it.
+- **Use:** Airy held melodies and chords over a beat.
+- **Source:** Synth layer: triangle with tuned breath noise (air layer) and a soft high octave.
+- **Layers:** A breathing synth: air enters first, the tone follows, both hold.
+- **Attack:** 50 to 90 ms, air first. **Brightness:** Soft tone, clear air on top, no hiss. **Movement:** Air and tone swell separately. **Space:** Large and light. **Register:** MIDI 52 to 88.
+- **Next to Silk Lead:** polyphonic and full of air. **Next to First Light:** a playable front, it answers the key at once.
+
+### Low Sun
+- **Emotion:** The floor still warm after everybody went home.
+- **Use:** Steady deep house chords that stop when you let go.
+- **Source:** Synth layer: sine and triangle drawbar-like stack with a rounded pulse, constant level.
+- **Layers:** Flat hold from the first moment to the release, warm middle, soft key click absent.
+- **Attack:** 6 to 12 ms. **Brightness:** Warm, closed, second and third harmonic clear. **Movement:** Very slow filter drift and a gentle chorus. **Space:** Room, small. **Register:** MIDI 41 to 79.
+- **Next to Honey Poly:** flat hold and rounder, no decay. **Next to Basement Organ:** a chord sound for the middle register.
+
+### Undertow
+- **Emotion:** Something pulling gently from below.
+- **Use:** Dark sustained chords and low melodies for melodic trap.
+- **Source:** Synth layer: two saws slightly apart, dark ladder that opens and closes by itself.
+- **Layers:** Thick, slow beating, sub in mono, never aggressive.
+- **Attack:** 20 ms. **Brightness:** Dark with a moving edge around 800 Hz. **Movement:** Beating between saws and a slow filter wave. **Space:** Dark plate, low. **Register:** MIDI 36 to 72.
+- **Next to Black Comet:** polyphonic, soft and slow. **Next to Dark pads of the catalogue:** it is played and has a clear note.
+
+### Neon Confession
+- **Emotion:** Saying it at four in the morning.
+- **Use:** A lead that speaks, for the hook under a voice.
+- **Source:** Synth layer with formants: saw through vowels, mono legato.
+- **Layers:** The vowel travels from oo to ah while the note holds, harder touch opens it.
+- **Attack:** 15 ms. **Brightness:** Middle, vocal, never nasal. **Movement:** Vowel travel, late vibrato, small slides. **Space:** Plate, dotted echo low. **Register:** MIDI 50 to 79, voiceMode 1, glide 0.05 to 0.1 s.
+- **Next to Phantom Voice:** mono, saw body and clear vowel travel. **Next to Mercury Lead:** it speaks instead of opening a filter.
+
+### Vapor Trail
+- **Emotion:** A plane crossing a pink sky without a sound.
+- **Use:** Slow high lines and chords that leave a line behind.
+- **Source:** Synth layer: two soft detuned triangles and a quiet saw, long release, echo.
+- **Layers:** Slow front, wide middle, long release that thins as it leaves.
+- **Attack:** 60 to 120 ms. **Brightness:** Middle, opens slowly for two seconds. **Movement:** Slow opening and drift, wide. **Space:** Long, light, echo in quarters low. **Register:** MIDI 55 to 91.
+- **Next to Rose Static:** opens slowly and leaves a trail. **Next to Open Window:** harmonic and wide, no breath.
+
+### Slow Voltage
+- **Emotion:** An old machine waking up in a good mood.
+- **Use:** Emotional poly chords for the big moment, still soft.
+- **Source:** Synth layer: saw and pulse, ladder opened by a slow envelope, light resonance.
+- **Layers:** The filter blooms for half a second after the chord and stays open: classic analog swell.
+- **Attack:** 15 ms, brightness arrives after 300 to 700 ms. **Brightness:** From dark to warm and open. **Movement:** Filter bloom, drift of each voice. **Space:** Hall, medium. **Register:** MIDI 43 to 81.
+- **Next to Amber Brass:** slower bloom, wide and tender, no lip. **Next to Honey Poly:** it opens after the note instead of closing.
+
+## Plucks
+
+### Salt Air
+- **Emotion:** Feet in the water, music from the bar behind.
+- **Use:** The sunset deep house pluck: offbeats and short melodies.
+- **Source:** Synth layer: saw and triangle, ladder closing in 180 to 300 ms.
+- **Layers:** Round front, filter closes with a clear downward sweep, dotted echo.
+- **Attack:** Instant, no click. **Brightness:** Middle, warm. **Movement:** Filter sweep, different on every touch. **Space:** Echo dotted eighths and plate. **Register:** MIDI 50 to 86.
+- **Next to Raindrop Pluck:** full harmonics and a filter you can hear closing. **Next to Terrace Chord:** single notes, brighter, not a stab.
+
+### Neon Rain
+- **Emotion:** City lights running down the windshield.
+- **Use:** Bright melodic trap pluck for the main loop.
+- **Source:** Synth layer: two saws a few cents apart and a pulse, quick filter.
+- **Layers:** Wide, juicy front with body for half a second and a clean end.
+- **Attack:** Instant. **Brightness:** Open but smooth over 6 kHz. **Movement:** Slight detune, filter snap. **Space:** Plate, medium. **Register:** MIDI 52 to 88.
+- **Next to Night Runner:** wide, longer, made for melodies. **Next to Salt Air:** brighter, wider, urban.
+
+### Glass Skin
+- **Emotion:** Water on a mirror.
+- **Use:** Clean liquid melodies, minimal beats.
+- **Source:** FM pair with harmonic ratios and a fast index drop, triangle under it.
+- **Layers:** A liquid drop: the brightness falls in 60 ms, a round tone stays for a second.
+- **Attack:** Instant. **Brightness:** Clear start, pure end. **Movement:** Index drop and slight pitch settle. **Space:** Medium, clean. **Register:** MIDI 55 to 91.
+- **Next to Raindrop Pluck:** digital, liquid front. **Next to Pearl:** short and harmonic, never a bell.
+
+### Velvet Knock
+- **Emotion:** Someone at the door, very softly.
+- **Use:** Low muted pluck for dark trap patterns and house grooves.
+- **Source:** Synth layer: triangle and pulse, dark ladder, very short envelope.
+- **Layers:** Short round knock with a clear pitch, a little room.
+- **Attack:** Instant and soft. **Brightness:** Dark. **Movement:** Touch opens it a little. **Space:** Room, small. **Register:** MIDI 40 to 72.
+- **Next to Terrace Chord:** muted, single, low. **Next to Night Runner:** dark and rounder, no width.
+
+### Slow Firefly
+- **Emotion:** It lights up, goes dark, and lights up again somewhere else.
+- **Use:** Sparse notes that leave light behind, intros.
+- **Source:** Synth layer pluck and a pad layer that blooms behind it.
+- **Layers:** Small pluck in front, 300 ms later a soft light grows and fades for two seconds.
+- **Attack:** Instant front, late bloom. **Brightness:** Soft front, warm bloom. **Movement:** The bloom swells and drifts. **Space:** Large, soft. **Register:** MIDI 52 to 88.
+- **Next to Raindrop Pluck:** it blooms after the note. **Next to Star Dust:** it is a synth and the bloom has pitch and body.
+
+### Tidewater
+- **Emotion:** The sea taking its time.
+- **Use:** Hypnotic house lines, slow repeating figures.
+- **Source:** Synth layer: pulse, ladder with moderate resonance whose envelope opens and then closes.
+- **Layers:** A small wah: the filter opens for 40 to 80 ms and closes slowly, round resonance that follows the note.
+- **Attack:** Quick, liquid. **Brightness:** Middle, resonant but never whistling. **Movement:** Filter opens and closes, slow drift between repeats. **Space:** Plate and echo low. **Register:** MIDI 43 to 79.
+- **Next to Salt Air:** it opens before it closes. **Next to Blue Motor:** tonal and round, a pluck and not metal.
+
+### Small Talk
+- **Emotion:** Two friends laughing in the next room.
+- **Use:** Vocal pluck for answers between phrases.
+- **Source:** Synth layer with formants: short vowels.
+- **Layers:** A short sung syllable made by a synth: the vowel moves from ah to oo as it fades.
+- **Attack:** 8 ms. **Brightness:** Middle, vocal. **Movement:** Vowel travel on every note. **Space:** Plate, short echo. **Register:** MIDI 52 to 81.
+- **Next to Phantom Voice:** short, it answers and leaves. **Next to Tidewater:** vowel instead of resonance.
+
+### Paper Lantern
+- **Emotion:** A light that somebody let go into the sky.
+- **Use:** Floating hollow pluck for ambient trap.
+- **Source:** Synth layer: hollow square and sine with tuned breath, slow release.
+- **Layers:** Soft hollow front, hollow tone that floats up into a long tail.
+- **Attack:** 4 to 8 ms, soft. **Brightness:** Soft, odd harmonics. **Movement:** Slow drift, tail longer than the note. **Space:** Long, airy. **Register:** MIDI 55 to 91.
+- **Next to Raindrop Pluck:** hollow and breathy with a floating tail. **Next to Paper Moon:** no key and no hammer at all.
+
+### Silver Rail
+- **Emotion:** A night train seen from far away.
+- **Use:** Fast repeating lines and arps with width.
+- **Source:** Synth layer: thin pulse with width motion, tight envelope.
+- **Layers:** Slim, precise, wide; stays out of the way of a voice.
+- **Attack:** Instant. **Brightness:** Thin and clear, no fizz. **Movement:** Pulse width moves between notes. **Space:** Short, echo in eighths low. **Register:** MIDI 52 to 93.
+- **Next to Night Runner:** thin and silver instead of full. **Next to Neon Rain:** slim, quick, for repetition.
+
+### Lowlight
+- **Emotion:** A lamp on the floor, the rest of the room dark.
+- **Use:** Low melodic pluck that carries the bass line and the melody at once.
+- **Source:** Synth layer: saw and mono sub, ladder with a round fall, body of a second.
+- **Layers:** Warm low pluck with weight, clear pitch down to 36.
+- **Attack:** Instant, round. **Brightness:** Dark warm. **Movement:** Filter fall and touch. **Space:** Dry, small room. **Register:** MIDI 33 to 67.
+- **Next to Velvet Knock:** full, with sub and a longer body. **Next to Deep Body:** a pluck with harmonics that speaks on small speakers.

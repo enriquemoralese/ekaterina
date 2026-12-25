@@ -237,6 +237,7 @@ inline constexpr std::array<ParameterDescription, namedCount + extraCount> param
     { "eq8Slope", "EQ High Cut Slope", { 0.0f, 3.0f, 1.0f }, "", false, true },
     { "eq8Q", "EQ High Cut Resonance", { 0.5f, 4.0f, 0.7071f }, "", true },
     { "layerSynth", "Synth Level", { -48.0f, 12.0f, 0.0f }, "dB", false },
+    { "spacePlace", "Reverb Place", { 0.0f, 64.0f, 0.0f }, "", false, true },
 } };
 
 inline std::array<std::atomic<float>*, parameterDescriptions.size()> parameterList (Parameters& p) noexcept

@@ -88,6 +88,8 @@ std::unique_ptr<VocalKit> loadVocal (const juce::File& folder, juce::String& err
         error = "No voice found in that recording";
         return nullptr;
     }
+    if (info.isSpoken())
+        leaveSpoken (*kit);
     return kit;
 }
 

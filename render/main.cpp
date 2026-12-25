@@ -149,10 +149,11 @@ std::vector<ekaterina::MidiEvent> readEvents (const juce::File& file, double rat
 std::unique_ptr<ekaterina::SpaceKernel> spaceOf (ekaterina::Engine& engine, const Options& o)
 {
     const int type = juce::roundToInt (engine.parameters.get (ekaterina::Extra::spaceType));
-    if (type < 1 || type > int (ekaterina::shippedSpaces.size()))
+    const int place = juce::roundToInt (engine.parameters.get (ekaterina::Extra::spacePlace));
+    const auto name = ekaterina::shippedSpaceFile (type, place);
+    if (name.isEmpty())
         return nullptr;
-    const auto file = o.samples.getChildFile ("spaces").getChildFile (juce::String (ekaterina::shippedSpaces[size_t (type - 1)]).toLowerCase() + ".flac");
-    return ekaterina::loadSpace (file, o.rate, juce::String (ekaterina::parameterById (engine.parameters, "spaceLength")->load(), 1).getFloatValue());
+    return ekaterina::loadSpace (o.samples.getChildFile ("spaces").getChildFile (name), o.rate, juce::String (ekaterina::parameterById (engine.parameters, "spaceLength")->load(), 1).getFloatValue(), place > 0);
 }
 
 bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buffer, double rate)
@@ -295,7 +296,7 @@ int main (int argc, char* argv[])
     std::unique_ptr<ekaterina::SpaceKernel> space;
     if (o.space != juce::File())
     {
-        space = ekaterina::loadSpace (o.space, o.rate, chosen ("spaceLength"));
+        space = ekaterina::loadSpace (o.space, o.rate, chosen ("spaceLength"), false);
         if (space == nullptr)
             return fail ("could not read the space " + o.space.getFullPathName());
     }

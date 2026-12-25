@@ -23,11 +23,12 @@ public:
             addKnob (id, label);
         addSwitch ("vocalTape", "Tape pitch");
         addSwitch ("vocalWhole", "Play whole");
+        addSwitch ("vocalFit", "Fit to tempo");
     }
     void resized() override
     {
-        switches[0]->setBounds (16, 48, 104, 30);
-        switches[1]->setBounds (16, 86, 104, 30);
+        for (int i = 0; i < int (switches.size()); ++i)
+            switches[size_t (i)]->setBounds (16, 38 + 28 * i, 104, 25);
         placeKnobs (getLocalBounds().withTrimmedTop (18).withTrimmedBottom (12).withTrimmedLeft (134).withTrimmedRight (8));
     }
     void advance (float seconds) override
@@ -240,6 +241,11 @@ void WavePanel::arrange()
         return;
     const int first = bank() * ekaterina::bankSize;
     const int last = std::min (int (kit->slices.size()), first + ekaterina::bankSize);
+    if (kit->spoken)
+    {
+        arrangePhrases (first, last);
+        return;
+    }
     const auto area = getLocalBounds().toFloat().withTrimmedTop (76.0f).withTrimmedBottom (14.0f).reduced (14.0f, 0.0f);
     double total = 0.0;
     std::vector<double> shares;
@@ -281,6 +287,35 @@ void WavePanel::arrange()
         tiles.push_back (std::move (tile));
         x += width + space;
     }
+}
+
+void WavePanel::arrangePhrases (int first, int last)
+{
+    const auto area = getLocalBounds().toFloat().withTrimmedTop (72.0f).withTrimmedBottom (10.0f).reduced (14.0f, 0.0f);
+    constexpr float space = 4.0f;
+    const int lines = std::max (5, (last - first + 1) / 2);
+    const float width = 0.5f * (area.getWidth() - space);
+    const float height = area.getHeight() / float (lines);
+    for (int i = first; i < last; ++i)
+    {
+        const auto& s = kit->slices[size_t (i)];
+        const int at = i - first;
+        Tile tile;
+        tile.slice = i;
+        tile.area = { area.getX() + float (at / lines) * (width + space), area.getY() + float (at % lines) * height, width, height - space };
+        tile.name = juce::String::fromUTF8 (s.name.c_str());
+        if (mode == 1)
+            tile.key = keyName (ekaterina::VocalPlayer::firstPad + at);
+        tiles.push_back (std::move (tile));
+    }
+}
+
+int WavePanel::tileAt (juce::Point<float> at) const
+{
+    for (size_t i = 0; i < tiles.size(); ++i)
+        if (tiles[i].area.contains (at))
+            return int (i);
+    return -1;
 }
 
 void WavePanel::advance (float seconds)
@@ -336,10 +371,7 @@ void WavePanel::advance (float seconds)
 
 void WavePanel::mouseMove (const juce::MouseEvent& e)
 {
-    int now = -1;
-    for (size_t i = 0; i < tiles.size(); ++i)
-        if (tiles[i].area.contains (e.position))
-            now = int (i);
+    const int now = tileAt (e.position);
     if (now != hovered)
     {
         hovered = now;
@@ -356,9 +388,50 @@ void WavePanel::mouseExit (const juce::MouseEvent&)
 
 void WavePanel::mouseDown (const juce::MouseEvent& e)
 {
-    for (const auto& tile : tiles)
-        if (tile.area.contains (e.position))
-            owner.playSlice (tile.slice);
+    dragging = false;
+    if (const int tile = tileAt (e.position); tile >= 0)
+        owner.playSlice (tiles[size_t (tile)].slice);
+}
+
+void WavePanel::mouseDrag (const juce::MouseEvent& e)
+{
+    const int tile = tileAt (e.mouseDownPosition);
+    if (dragging || kit == nullptr || ! kit->spoken || tile < 0 || e.getDistanceFromDragStart() < 6)
+        return;
+    dragging = true;
+    juce::String error;
+    const auto file = owner.bouncePhrase (tiles[size_t (tile)].slice, error);
+    if (file == juce::File())
+        owner.showNotice (error);
+    else
+        juce::DragAndDropContainer::performExternalDragDropOfFiles ({ file.getFullPathName() }, false, this);
+}
+
+void WavePanel::paintPhrase (juce::Graphics& g, const Tile& tile, bool under) const
+{
+    const bool on = tile.slice == chosen;
+    const bool sounds = tile.slice == playing;
+    const auto& s = kit->slices[size_t (tile.slice)];
+    g.setFillType (on ? theme::ink (*this, tile.area, accent, 0.2f + 0.1f * theme::strength()) : juce::FillType (juce::Colour (under ? 0xff2a2430 : 0xff1e1a22)));
+    g.fillRoundedRectangle (tile.area, 6.0f);
+    if (sounds)
+    {
+        const float along = juce::jlimit (0.0f, 1.0f, (place - float (s.start)) / float (std::max (1, s.end - s.start)));
+        const juce::Graphics::ScopedSaveState clip (g);
+        g.reduceClipRegion (tile.area.withWidth (along * tile.area.getWidth()).getSmallestIntegerContainer());
+        g.setFillType (theme::ink (*this, tile.area, accent, 0.35f));
+        g.fillRoundedRectangle (tile.area, 6.0f);
+    }
+    auto text = tile.area.reduced (10.0f, 0.0f);
+    g.setColour (theme::at (*this, tile.area.getCentre(), accent));
+    g.setFont (look::font (12.0f, true));
+    g.drawText (tile.key, text.removeFromLeft (34.0f), juce::Justification::centredLeft);
+    g.setColour (look::quiet);
+    g.setFont (look::font (12.0f));
+    g.drawText (juce::String (double (s.end - s.start) / kit->rate, 1) + " s", text.removeFromRight (36.0f), juce::Justification::centredRight);
+    g.setColour (on || sounds || under ? look::text : look::text.withAlpha (0.82f));
+    g.setFont (look::font (13.0f));
+    g.drawFittedText (tile.name, text.toNearestInt(), juce::Justification::centredLeft, 2, 0.85f);
 }
 
 void WavePanel::paint (juce::Graphics& g)
@@ -369,11 +442,16 @@ void WavePanel::paint (juce::Graphics& g)
     g.drawText (name, 18, 10, 420, 32, juce::Justification::centredLeft);
     g.setColour (notice.isNotEmpty() ? look::text : look::quiet);
     g.setFont (look::font (13.5f));
-    const auto count = kit != nullptr ? juce::String (kit->slices.size()) + (kit->slices.size() == 1 ? " cut" : " cuts") + (banks() > 1 ? ", bank " + juce::String (bank() + 1) + " of " + juce::String (banks()) : juce::String()) : trouble.isNotEmpty() ? trouble : juce::String ("Loading");
+    const auto count = kit != nullptr && kit->spoken ? juce::String ("Click a phrase to hear it, drag it to your song.") : kit != nullptr ? juce::String (kit->slices.size()) + (kit->slices.size() == 1 ? " cut" : " cuts") + (banks() > 1 ? ", bank " + juce::String (bank() + 1) + " of " + juce::String (banks()) : juce::String()) : trouble.isNotEmpty() ? trouble : juce::String ("Loading");
     g.drawText (notice.isNotEmpty() ? notice : description + (description.isNotEmpty() ? ".  " : "") + count, 18, 42, getWidth() - 40, 22, juce::Justification::centredLeft);
     for (size_t i = 0; i < tiles.size(); ++i)
     {
         const auto& tile = tiles[i];
+        if (kit != nullptr && kit->spoken)
+        {
+            paintPhrase (g, tile, int (i) == hovered);
+            continue;
+        }
         const bool on = tile.slice == chosen;
         const bool sounds = tile.slice == playing;
         g.setFillType (on ? theme::ink (*this, tile.area, accent, 0.2f + 0.1f * theme::strength()) : juce::FillType (juce::Colour (int (i) == hovered ? 0xff2a2430 : 0xff1e1a22)));
@@ -500,18 +578,20 @@ void ModePanel::advance (float seconds)
     Panel::advance (seconds);
     modes.refresh();
     const int now = setting (owner, "vocalMode");
-    if (now != mode)
+    const auto spoken = owner.voiceKit();
+    if (const bool talks = spoken != nullptr && spoken->spoken; now != mode || talks != speech)
     {
         mode = now;
+        speech = talks;
         roll.setVisible (mode == 2);
         handle.setVisible (mode == 2);
         for (auto& knob : knobs)
             knob->setVisible (mode == 2);
         for (auto& choice : choices)
-            choice->setVisible (mode > 0);
+            choice->setVisible (mode > 0 && ! speech);
         repaint();
     }
-    choices[0]->setVisible (mode > 0 && setting (owner, "vocalScale") < 2);
+    choices[0]->setVisible (mode > 0 && ! speech && setting (owner, "vocalScale") < 2);
     if (mode != 2)
         return;
     const auto latest = owner.voiceKit();
@@ -538,10 +618,10 @@ void ModePanel::paint (juce::Graphics& g)
         const auto area = getLocalBounds().withTrimmedTop (56).withTrimmedBottom (12).reduced (18, 0);
         g.setColour (look::text);
         g.setFont (look::font (15.0f));
-        g.drawText (mode == 0 ? "The chosen cut sings every key you play. Hold a key and long notes keep going." : "Every key plays a different cut, starting at C5. The name of its key is under each cut.", area.withHeight (24), juce::Justification::centredLeft);
+        g.drawText (speech ? (mode == 0 ? "The chosen phrase on every key. C5 plays it as it was recorded, the rest higher or lower." : "Every key plays a different phrase, starting at C5.") : mode == 0 ? "The chosen cut sings every key you play. Hold a key and long notes keep going." : "Every key plays a different cut, starting at C5. The name of its key is under each cut.", area.withHeight (24), juce::Justification::centredLeft);
         g.setColour (look::quiet);
         g.setFont (look::font (13.5f));
-        g.drawText (mode == 0 ? "Whole lines play as they were sung on C5." : "Choose Minor or Major and the key of your song, and every cut moves to its nearest note.", area.withTrimmedTop (26).withHeight (22), juce::Justification::centredLeft);
+        g.drawText (speech ? "Fit to tempo makes each phrase last whole half bars of your song. Play whole lets it finish when you lift the key." : mode == 0 ? "Whole lines play as they were sung on C5." : "Choose Minor or Major and the key of your song, and every cut moves to its nearest note.", area.withTrimmedTop (26).withHeight (22), juce::Justification::centredLeft);
         return;
     }
     const auto area = grid();

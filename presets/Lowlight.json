@@ -1,0 +1,82 @@
+{
+ "name": "Lowlight",
+ "category": "Synths",
+ "description": "Round low pluck that shuts like a gate",
+ "parameters": {
+  "attack": 1.5,
+  "release": 0.35,
+  "dynamics": 0.45,
+  "drive": 0,
+  "space": 0.08,
+  "spaceLength": 0.9,
+  "spaceType": 2,
+  "width": 1.15
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 30,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "lowCutHz": 240,
+   "predelayMs": 8,
+   "dampingHz": 3800
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": -0.2
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 2,
+   "width": 0,
+   "sub": 0.38,
+   "subOctave": 0,
+   "pulseWidth": 0.8,
+   "pulseMotion": 0.05,
+   "pulseHz": 0.11
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 2,
+   "semitones": 12,
+   "cents": 2
+  },
+  "ladder": {
+   "cutoffHz": 205,
+   "resonance": 0.36,
+   "drive": 0,
+   "keyTrack": 0.65,
+   "envOctaves": 4.4,
+   "touch": 1.2,
+   "motion": 0.25,
+   "motionSeconds": 9
+  },
+  "filterEnv": {
+   "attack": 0.016,
+   "decay": 2.6,
+   "sustain": 0,
+   "release": 0.35
+  },
+  "ampEnv": {
+   "attack": 0.003,
+   "decay": 3.4,
+   "sustain": 0,
+   "release": 0.4
+  }
+ }
+}

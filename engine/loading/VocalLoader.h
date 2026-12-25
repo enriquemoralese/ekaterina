@@ -16,6 +16,8 @@ struct VocalInfo
     juce::String kind;
     juce::String description;
     juce::File folder;
+
+    bool isSpoken() const { return kind == "Spoken"; }
 };
 
 inline constexpr double longestVoice = 300.0;

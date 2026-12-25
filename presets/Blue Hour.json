@@ -1,0 +1,84 @@
+{
+ "name": "Blue Hour",
+ "category": "Synths",
+ "description": "Round hollow lead that glows and slides",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.08,
+  "dynamics": 0.3,
+  "drive": 0,
+  "echo": 0.14,
+  "echoTime": 4,
+  "echoRepeats": 0.3,
+  "space": 0.23,
+  "spaceLength": 2.4,
+  "spaceType": 0,
+  "width": 1.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "unison": 1,
+   "freePhase": 0,
+   "width": 0.3,
+   "driftCents": 3,
+   "pulseWidth": 0.45,
+   "pulseMotion": 0.2,
+   "pulseHz": 0.17,
+   "vibratoCents": 9,
+   "vibratoHz": 4.7,
+   "vibratoDelay": 0.7
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc3": {
+   "level": 0.2,
+   "wave": 1,
+   "semitones": -12
+  },
+  "ladder": {
+   "cutoffHz": 560,
+   "resonance": 0.4,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "envOctaves": 1.6,
+   "touch": 1.2,
+   "motion": 0.4,
+   "motionSeconds": 7
+  },
+  "filterEnv": {
+   "attack": 0.14,
+   "decay": 2.5,
+   "sustain": 0.8,
+   "release": 0.5
+  },
+  "ampEnv": {
+   "attack": 0.014,
+   "decay": 4,
+   "sustain": 0.94,
+   "release": 0.4
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3000,
+   "presenceDb": -1.5
+  },
+  "reverb": {
+   "lowCutHz": 250,
+   "dampingHz": 4200,
+   "predelayMs": 25
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -2.5
+  }
+ }
+}

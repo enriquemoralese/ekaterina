@@ -25,6 +25,7 @@ enum class Extra : size_t
     halfTime = routes + 3 * routeCount, halfTimeLength,
     eq, eqLevel, eqBands,
     layerSynth = eqBands + 4 * eqBandCount,
+    spacePlace,
     count
 };
 

@@ -16,6 +16,8 @@ juce::Colour accentFor (const juce::String& category)
         return juce::Colour (0xff9aa3e8);
     if (category == "Bass")
         return juce::Colour (0xffd98b5f);
+    if (category == "Duets")
+        return juce::Colour (0xff86c9ab);
     if (category == "Mine")
         return juce::Colour (0xffb9c79a);
     if (category == "Samples")
@@ -447,6 +449,29 @@ void Segments::paint (juce::Graphics& g)
     }
 }
 
+namespace
+{
+/** The author reverbs in one submenu per family. */
+void addPlaces (juce::PopupMenu& menu, int chosen)
+{
+    menu.addSeparator();
+    const auto& places = ekaterina::authorSpaces;
+    for (size_t i = 0; i < places.size();)
+    {
+        juce::PopupMenu family;
+        const juce::String name (places[i].family);
+        bool inside = false;
+        for (; i < places.size() && name == places[i].family; ++i)
+        {
+            const bool on = int (i) + 1 == chosen;
+            family.addItem (ChoiceButton::firstExtra + int (i), places[i].name, true, on);
+            inside = inside || on;
+        }
+        menu.addSubMenu (name, family, true, nullptr, inside);
+    }
+}
+}
+
 EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const std::vector<std::pair<juce::String, juce::String>>& controls)
     : owner (p), kind (k), title (t)
 {
@@ -460,6 +485,10 @@ EffectModule::EffectModule (Processor& p, Kind k, const juce::String& t, const s
     {
         selector = std::make_unique<ChoiceButton> (p, "spaceType", Processor::mineSpace + 1);
         selector->allowed = [this] (int choice) { return choice != Processor::mineSpace || owner.spaceName().isNotEmpty(); };
+        selector->extraName = [this] { return owner.knob ("spacePlace") > 0.5f ? find (owner, "spacePlace").getCurrentValueAsText() : juce::String(); };
+        selector->addExtras = [this] (juce::PopupMenu& menu) { addPlaces (menu, juce::roundToInt (owner.knob ("spacePlace"))); };
+        selector->chooseExtra = [this] (int place) { owner.choosePlace (place + 1); };
+        selector->refresh();
         addAndMakeVisible (*selector);
     }
     if (isWide())
@@ -812,11 +841,12 @@ void Browser::mouseDown (const juce::MouseEvent& e)
         return;
     const auto name = rows()[size_t (row)]->name;
     const bool mine = rows()[size_t (row)]->category == "Mine";
+    const bool second = Processor::canBeSecond (*rows()[size_t (row)]);
     if (e.mods.isPopupMenu())
     {
         juce::PopupMenu menu;
         menu.addItem (1, owner.isFavorite (name) ? "Remove from Saved" : "Add to Saved");
-        menu.addItem (2, "Blend with the current sound", name != owner.presetName());
+        menu.addItem (2, "Blend with the current sound", second && name != owner.presetName());
         if (mine)
             menu.addItem (3, "Move to Trash");
         menu.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Browser> (this), name] (int choice)
@@ -1192,7 +1222,10 @@ ChoiceButton::ChoiceButton (Processor& p, const juce::String& id, int count, con
 
 void ChoiceButton::refresh()
 {
-    if (const auto now = parameter.getCurrentValueAsText(); now != shown)
+    auto now = extraName != nullptr ? extraName() : juce::String();
+    if (now.isEmpty())
+        now = parameter.getCurrentValueAsText();
+    if (now != shown)
     {
         shown = now;
         repaint();
@@ -1208,15 +1241,21 @@ void ChoiceButton::paint (juce::Graphics& g)
 void ChoiceButton::mouseDown (const juce::MouseEvent&)
 {
     juce::PopupMenu menu;
-    const int current = juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue()));
+    const bool elsewhere = extraName != nullptr && extraName().isNotEmpty();
+    const int current = elsewhere ? -1 : juce::roundToInt (parameter.convertFrom0to1 (parameter.getValue()));
     for (int i = 0; i < choices; ++i)
         if (listed == nullptr || listed (i) || i == current)
             menu.addItem (i + 1, parameter.getText (parameter.convertTo0to1 (float (i)), 40), allowed == nullptr || allowed (i), i == current);
+    if (addExtras != nullptr)
+        addExtras (menu);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()), [safe = juce::Component::SafePointer<ChoiceButton> (this)] (int choice)
     {
         if (safe == nullptr || choice == 0)
             return;
-        setWithGesture (safe->parameter, float (choice - 1));
+        if (safe->chooseExtra != nullptr)
+            safe->chooseExtra (choice >= firstExtra ? choice - firstExtra : -1);
+        if (choice < firstExtra)
+            setWithGesture (safe->parameter, float (choice - 1));
         safe->refresh();
     });
 }

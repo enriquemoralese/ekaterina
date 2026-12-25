@@ -1,0 +1,109 @@
+{
+ "name": "Slow Voltage",
+ "category": "Synths",
+ "description": "Hollow, wide synth that wakes up slowly",
+ "parameters": {
+  "attack": 5,
+  "release": 0.9,
+  "dynamics": 0.3,
+  "drive": 0,
+  "space": 0.3,
+  "spaceLength": 3.0,
+  "spaceType": 0,
+  "width": 1.55,
+  "chorus": 0,
+  "chorusRate": 0.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "width": 1,
+   "driftCents": 3,
+   "pulseWidth": 0.3,
+   "pulseMotion": 0.15,
+   "pulseHz": 0.13
+  },
+  "ladder": {
+   "cutoffHz": 400,
+   "resonance": 0.14,
+   "drive": 0,
+   "keyTrack": 0.75,
+   "envOctaves": 3.7,
+   "touch": 1.5,
+   "motion": 0.25,
+   "motionSeconds": 7
+  },
+  "filterEnv": {
+   "attack": 1.1,
+   "decay": 5,
+   "sustain": 0.88,
+   "release": 1.2
+  },
+  "ampEnv": {
+   "attack": 0.018,
+   "decay": 5,
+   "sustain": 1,
+   "release": 1.1
+  },
+  "eq": {
+   "highpassHz": 55,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "reverb": {
+   "predelayMs": 24,
+   "dampingHz": 4500,
+   "lowCutHz": 240,
+   "size": 1.2,
+   "modulation": 0.5
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3,
+   "semitones": 0,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.22,
+   "wave": 2,
+   "semitones": 12,
+   "cents": 3
+  },
+  "osc3": {
+   "level": 0.22,
+   "wave": 1,
+   "semitones": -12,
+   "cents": 0
+  },
+  "fm": {
+   "gainDb": -8,
+   "attack": 0.8,
+   "release": 1.2,
+   "touch": 0.6,
+   "detuneCents": 5,
+   "width": 1
+  },
+  "fm1": {
+   "level": 0.4,
+   "ratio": 2,
+   "modRatio": 2.0,
+   "index": 0.7,
+   "indexDecay": 2,
+   "indexSustain": 1,
+   "decay": 0
+  },
+  "master": {
+   "gainDb": -9.3
+  }
+ }
+}

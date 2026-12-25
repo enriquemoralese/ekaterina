@@ -1,0 +1,101 @@
+{
+ "name": "Low Sun",
+ "category": "Synths",
+ "description": "Warm, steady chords that hold until release",
+ "parameters": {
+  "attack": 5,
+  "release": 0.4,
+  "dynamics": 0.25,
+  "drive": 0,
+  "chorus": 0.09,
+  "chorusRate": 0.15,
+  "space": 0.16,
+  "spaceLength": 1.0,
+  "spaceType": 0,
+  "width": 1.5
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 1.5,
+   "width": 0.9,
+   "pulseWidth": 0.49,
+   "pulseMotion": 0.08,
+   "pulseHz": 0.11
+  },
+  "ladder": {
+   "cutoffHz": 1100,
+   "resonance": 0.2,
+   "drive": 0,
+   "keyTrack": 0.65,
+   "envOctaves": 0,
+   "touch": 1.1,
+   "motion": 0.9,
+   "motionSeconds": 5
+  },
+  "ampEnv": {
+   "attack": 0.01,
+   "decay": 1,
+   "sustain": 1,
+   "release": 0.4
+  },
+  "eq": {
+   "highpassHz": 50,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "dampingHz": 3800,
+   "predelayMs": 10,
+   "size": 0.6,
+   "modulation": 0.4,
+   "lowCutHz": 260
+  },
+  "master": {
+   "gainDb": -10.7
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3,
+   "semitones": 0,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.6,
+   "wave": 1,
+   "semitones": 12,
+   "cents": 0
+  },
+  "osc3": {
+   "level": 0.13,
+   "wave": 0,
+   "semitones": 24,
+   "cents": 0
+  },
+  "pad": {
+   "gainDb": -31,
+   "attack": 0.12,
+   "release": 0.45,
+   "shape": 0.4,
+   "wave": 1,
+   "cutoffHz": 1100,
+   "detuneCents": 9,
+   "driftCents": 4,
+   "motion": 0.5,
+   "motionSeconds": 9,
+   "sub": 0,
+   "octave": 0,
+   "width": 1
+  }
+ }
+}

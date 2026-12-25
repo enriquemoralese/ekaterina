@@ -461,7 +461,14 @@ LoadedProgram loadRecipe (const juce::String& recipe, const juce::File& samplesF
     return loaded;
 }
 
-std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds)
+juce::String shippedSpaceFile (int type, int place)
+{
+    if (place > 0)
+        return place <= int (authorSpaces.size()) ? juce::String (authorSpaces[size_t (place - 1)].name).toLowerCase() + ".flac" : juce::String();
+    return type > 0 && type <= int (shippedSpaces.size()) ? juce::String (shippedSpaces[size_t (type - 1)]).toLowerCase() + ".flac" : juce::String();
+}
+
+std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRate, double seconds, bool isPlace)
 {
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
@@ -474,7 +481,9 @@ std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRat
         return nullptr;
 
     const double ratio = reader->sampleRate / sampleRate;
-    const int wanted = int (length / ratio);
+    const int whole = int (length / ratio);
+    const int wanted = isPlace ? std::min (whole, SpaceKernel::longest) : whole;
+    const double fade = (wanted < whole ? 1.0 : 0.05) * sampleRate;
     juce::AudioBuffer<float> impulse (2, wanted);
     impulse.clear();
     if (std::abs (ratio - 1.0) < 1.0e-9)
@@ -512,14 +521,15 @@ std::unique_ptr<SpaceKernel> loadSpace (const juce::File& file, double sampleRat
         auto* x = impulse.getWritePointer (c);
         for (int i = 0; i < wanted; ++i)
         {
-            const double closing = std::min (1.0, double (wanted - i) / (0.05 * sampleRate));
+            const double closing = std::min (1.0, double (wanted - i) / fade);
             x[i] *= float (std::exp (rate * i / sampleRate) * closing);
             energy += double (x[i]) * double (x[i]);
         }
     }
     if (! (energy > 1.0e-12) || ! std::isfinite (energy))
         return nullptr;
-    impulse.applyGain (float (spaceLevel / std::sqrt (0.5 * energy)));
-    return std::make_unique<SpaceKernel> (impulse.getReadPointer (0), impulse.getReadPointer (1), wanted);
+    const double perSample = isPlace ? 48000.0 / sampleRate : 1.0;
+    impulse.applyGain (float (spaceLevel * std::sqrt (perSample / (0.5 * energy))));
+    return std::make_unique<SpaceKernel> (impulse.getReadPointer (0), impulse.getReadPointer (1), isPlace ? wanted : std::min (wanted, SpaceKernel::firstLongest));
 }
 }

@@ -15,6 +15,7 @@ constexpr double lowestHz = 65.0;
 constexpr double highestHz = 1050.0;
 constexpr double breathSeconds = 0.005;
 constexpr double chokeSeconds = 0.008;
+constexpr double partingSeconds = 0.008;
 constexpr int controlBlock = 16;
 constexpr int auditionKey = -2;
 constexpr double sameMoment = 0.12;
@@ -559,6 +560,23 @@ float nearestInKey (float midi, int key, int scale) noexcept
     return best;
 }
 
+void leaveSpoken (VocalKit& kit) noexcept
+{
+    kit.spoken = true;
+    for (auto& s : kit.slices)
+    {
+        s.root = -1.0f;
+        s.melody = false;
+        s.loopStart = s.loopEnd = 0;
+    }
+}
+
+double paceToFit (double seconds, double bpm) noexcept
+{
+    const double beats = seconds * bpm / 60.0;
+    return beats / (beats < 1.5 ? 1.0 : 2.0 * std::max (1.0, std::round (0.5 * beats)));
+}
+
 int shiftToKey (const VocalKit& kit, int key, int scale) noexcept
 {
     if (scale > 1)
@@ -657,7 +675,7 @@ ChopPattern makeChop (const VocalKit& kit, int bank, int seed, float density, in
                 const float around = root >= 0.0f ? root : 60.0f;
                 float note = float (key + degrees[size_t (walk)]);
                 note += 12.0f * std::round ((around - note) / 12.0f);
-                s.note = kit.slices[size_t (s.slice)].melody ? float (60 + shift) : note;
+                s.note = kit.spoken ? 60.0f : kit.slices[size_t (s.slice)].melody ? float (60 + shift) : note;
                 s.formant = dice.roll() < 0.15f ? (dice.roll() < 0.5f ? 4.0f : -4.0f) : 0.0f;
                 s.level = weight[size_t (step % 16)] > 0.5f ? 1.0f : 0.8f;
             }
@@ -758,7 +776,10 @@ void VocalPlayer::handle (const MidiEvent& e) noexcept
                     letGo (v);
     }
     else if (type == 0xE0)
+    {
         wheel = double (int (e.data1) + 128 * int (e.data2) - 8192) / 8192.0;
+        bend = wheel * double (bendRange);
+    }
     else if (type == 0xB0 && (e.data1 == 120 || e.data1 == 123))
         releaseAll();
 }
@@ -867,7 +888,20 @@ void VocalPlayer::sing (int key, int slice, double note, double formant, float l
         who.wait = i == 0 ? 0.0 : (i == 1 ? 0.013 : 0.021) * fs;
         who.left = share * (i == 0 ? 1.0f : i == 1 ? 1.35f * side : 0.25f * side);
         who.right = share * (i == 0 ? 1.0f : i == 1 ? 0.25f * side : 1.35f * side);
+        who.untouched = isUntouched (v, who);
     }
+}
+
+double VocalPlayer::pace (const VocalSlice& s) const noexcept
+{
+    const double speed = double (get (Vocal::speed));
+    return get (Vocal::fit) > 0.5f ? speed * paceToFit (double (s.end - s.start) / kit->rate / speed, tempo) : speed;
+}
+
+bool VocalPlayer::isUntouched (const Voice& v, const Singer& who) const noexcept
+{
+    constexpr double near = 1.0e-3;
+    return kit->spoken && std::abs (v.note + bend + who.detune - 60.0) < near && std::abs (double (get (Vocal::formant)) + v.formant + who.formant) < near && std::abs (pace (kit->slices[size_t (v.slice)]) - 1.0) < near;
 }
 
 void VocalPlayer::layGrain (Voice& v, Singer& who) noexcept
@@ -908,7 +942,7 @@ void VocalPlayer::layGrain (Voice& v, Singer& who) noexcept
             break;
         }
     who.untilNext += spacing;
-    who.position += who.direction * double (get (Vocal::speed)) * spacing / toOut;
+    who.position += who.direction * pace (s) * spacing / toOut;
     if (v.loops && ! v.released && get (Vocal::whole) < 0.5f)
     {
         if (who.direction > 0.0 && who.position >= s.loopEnd)
@@ -926,7 +960,7 @@ float VocalPlayer::readTape (Voice& v, Singer& who) noexcept
 {
     const auto& s = kit->slices[size_t (v.slice)];
     const double root = s.root >= 0.0f ? double (s.root) : 60.0;
-    const double shift = std::exp2 ((v.note + bend + who.detune - root) / 12.0) * double (get (Vocal::speed));
+    const double shift = std::exp2 ((v.note + bend + who.detune - root) / 12.0) * pace (s);
     const auto& source = shift > 1.12 ? kit->soft : kit->audio;
     const auto index = int64_t (who.position);
     const float edge = float (std::clamp ((double (s.end) - who.position) / (0.008 * kit->rate), 0.0, 1.0));
@@ -943,6 +977,15 @@ void VocalPlayer::renderVoice (Voice& v, float* left, float* right, int numSampl
     const float attackStep = float (1.0 / (std::max (0.001, double (get (Vocal::attack))) * fs));
     const float* source = kit->audio.data() + VocalKit::padding;
     const double limit = double (kit->length());
+    const float parting = float (1.0 / (partingSeconds * fs));
+    for (int k = 0; k < v.singers; ++k)
+        if (auto& who = v.singer[size_t (k)]; who.untouched && ! tape && ! isUntouched (v, who))
+        {
+            who.untouched = false;
+            who.leaving = who.position;
+            who.farewell = 1.0f;
+            who.untilNext = 0.0;
+        }
     for (int i = 0; i < numSamples; ++i)
     {
         if (v.remaining >= 0.0 && ! v.released && (v.remaining -= 1.0) < 0.0)
@@ -969,7 +1012,7 @@ void VocalPlayer::renderVoice (Voice& v, float* left, float* right, int numSampl
                 continue;
             }
             float y = 0.0f;
-            if (tape)
+            if (tape || who.untouched)
             {
                 if (! who.finished)
                 {
@@ -1006,6 +1049,14 @@ void VocalPlayer::renderVoice (Voice& v, float* left, float* right, int numSampl
                     }
                     g.place += g.step;
                     g.active = g.place < g.half;
+                }
+                if (who.farewell > 0.0f)
+                {
+                    const auto index = int64_t (who.leaving);
+                    if (who.leaving < limit)
+                        y += who.farewell * interpolator.read (source, index, float (who.leaving - double (index)));
+                    who.leaving += kit->rate / fs;
+                    who.farewell -= parting;
                 }
             }
             l += who.left * y;
@@ -1081,12 +1132,12 @@ bool VocalPlayer::process (float* left, float* right, int numSamples, const Midi
             inUse.store (latest);
         }
     }
+    bend = wheel * double (bendRange);
     if (const int slice = wanted.exchange (-1); slice >= 0 && kit != nullptr && slice < int (kit->slices.size()))
     {
         const auto& s = kit->slices[size_t (slice)];
-        sing (auditionKey, slice, s.root >= 0.0f ? std::round (double (s.root)) : 60.0, 0.0, 0.8f, double (s.end - s.start) / kit->rate / double (get (Vocal::speed)) + 0.1, true);
+        sing (auditionKey, slice, s.root >= 0.0f ? std::round (double (s.root)) : 60.0, 0.0, 0.8f, double (s.end - s.start) / kit->rate / pace (s) + 0.1, true);
     }
-    bend = wheel * double (bendRange);
     bool sounded = false;
     const bool chopping = get (Vocal::mode) > 1.5f;
     int next = 0;

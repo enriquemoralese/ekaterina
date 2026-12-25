@@ -1,0 +1,118 @@
+{
+ "name": "Hologram",
+ "category": "Synths",
+ "description": "Cold, clear light that brightens while held",
+ "parameters": {
+  "release": 1.4,
+  "dynamics": 0.3,
+  "space": 0.32,
+  "spaceLength": 3.8,
+  "spaceType": 0,
+  "width": 1.12
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3700,
+   "presenceDb": -3.5,
+   "presenceQ": 0.6,
+   "highShelfHz": 6000,
+   "highShelfDb": -4
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "dampingHz": 6500,
+   "predelayMs": 24,
+   "size": 1.3,
+   "modulation": 0.6
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 1.5,
+   "width": 0.8
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0
+  },
+  "osc2": {
+   "level": 0.75,
+   "wave": 1.6,
+   "semitones": 12,
+   "cents": 1
+  },
+  "osc3": {
+   "level": 0,
+   "wave": 0
+  },
+  "ampEnv": {
+   "attack": 0.022,
+   "decay": 6,
+   "sustain": 0.88,
+   "release": 1.1
+  },
+  "ladder": {
+   "resonance": 0.1,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "cutoffHz": 620,
+   "envOctaves": 1.1,
+   "touch": 1.3,
+   "motion": 0.5,
+   "motionSeconds": 3
+  },
+  "filterEnv": {
+   "attack": 0.5,
+   "decay": 6,
+   "sustain": 0.82,
+   "release": 1.3
+  },
+  "fm": {
+   "gainDb": -2.5,
+   "attack": 0.4,
+   "release": 1.4,
+   "tailRings": 0,
+   "touch": 1.0,
+   "detuneCents": 1.6,
+   "width": 0.85
+  },
+  "fm1": {
+   "level": 0.36,
+   "ratio": 3,
+   "modRatio": 2.0007,
+   "index": 0.75,
+   "indexDecay": 2.0,
+   "indexSustain": 1.0,
+   "decay": 0
+  },
+  "fm2": {
+   "level": 0.17,
+   "ratio": 4,
+   "modRatio": 4.001,
+   "index": 1.0,
+   "indexDecay": 2.0,
+   "indexSustain": 1.0,
+   "decay": 0
+  },
+  "fm3": {
+   "level": 0.1,
+   "ratio": 5,
+   "modRatio": 1.0005,
+   "index": 0.9,
+   "indexDecay": 2.0,
+   "indexSustain": 1.0,
+   "decay": 0
+  },
+  "master": {
+   "gainDb": -10.8
+  }
+ }
+}

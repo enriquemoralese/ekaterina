@@ -31,6 +31,7 @@ public:
         juce::String name;
         juce::String category;
         juce::String description;
+        bool pair = false;
     };
 
     struct Snapshot
@@ -42,9 +43,10 @@ public:
         std::array<ekaterina::Drawing, 2> waves;
         std::array<float, ekaterina::parameterDescriptions.size()> values {};
         std::array<float, ekaterina::vocalCount> vocal {};
+        std::optional<std::pair<float, float>> sung;
         juce::String recipe;
         juce::String partnerRecipe;
-        /** The recipes follow the names and arrive with the load, so they are not a change of their own. */
+        /** The recipes follow the names and arrive with the load, and `sung` follows the voice, so they are not a change of their own. */
         bool operator== (const Snapshot& o) const
         {
             return preset == o.preset && partner == o.partner && spaceFile == o.spaceFile && voice == o.voice && waves == o.waves && values == o.values && vocal == o.vocal;
@@ -73,6 +75,9 @@ public:
 
     /** The families of the instrument's own sounds, in the order the browser shows them. */
     static juce::StringArray families();
+
+    /** A sound that already plays two is not offered as the second one of a blend: only its first half would be heard. */
+    static bool canBeSecond (const Preset& preset);
     int getNumPrograms() override { return std::max (1, hostPrograms); }
     int getCurrentProgram() override;
     void setCurrentProgram (int index) override;
@@ -103,6 +108,8 @@ public:
     void choosePartner (const juce::String& name);
     juce::String partnerName() const;
     void importSpace (const juce::File& file);
+    /** An author reverb counted from 1, with the length it was made with. Zero goes back to Reverb Type. */
+    void choosePlace (int place);
     juce::String spaceName() const;
     juce::String saveSound (const juce::String& wantedName);
     bool deleteSound (const juce::String& name);
@@ -124,6 +131,9 @@ public:
     juce::String voiceTrouble() const;
     void openVoices();
     void chooseVoice (const juce::String& name);
+
+    /** Plays a singer the way the last one was played, once the voice chosen no longer speaks. */
+    void leaveSpeech();
     void importVoice (const juce::File& file);
     bool deleteVoice (const juce::String& name);
     void cutVoice (const juce::String& name, bool byPhrase);
@@ -137,6 +147,8 @@ public:
     double tempo() const noexcept { return hostTempo.load(); }
     /** Two bars of the current chop with its effects, as a WAV that loops. */
     juce::File bounceChop (juce::String& error);
+    /** One cut from beginning to end, with the effects and their tail. */
+    juce::File bouncePhrase (int slice, juce::String& error);
 
     void setQuality (Quality q);
     Quality quality() const noexcept { return Quality (qualityChoice.load()); }
@@ -191,7 +203,7 @@ private:
         int studio = 0;
         int voiceSerial = 0;
         int partnerSerial = 0;
-        std::array<int, 4> spaces {};
+        std::array<int, 5> spaces {};
         juce::String voice, space;
         bool operator== (const ExportInputs&) const = default;
     };
@@ -212,6 +224,9 @@ private:
     void renderWhole (float* left, float* right, int numSamples, const std::vector<ekaterina::MidiEvent>& list);
     void loadVoice (const juce::String& name, const std::function<bool()>& shouldCancel);
     void scanVoices();
+    juce::File bounceVoice (int slice, juce::String& error);
+    static constexpr double longestTail = 30.0;
+    static constexpr double quietEnd = 3.0;
     juce::File voiceFolder (const juce::String& name) const;
     void loadPartner (const juce::String& name, const juce::String& withRecipe, int serial);
     int studioWanted() const;
@@ -224,8 +239,13 @@ private:
         uint32_t edge = 0;
     };
     void buildSpace (bool force);
-    juce::File spaceSource (int type, const juce::String& mine) const;
-    void updateSpace (SpaceSlot&, ekaterina::Engine&, const juce::File&, float length, bool force);
+    struct SpaceSource
+    {
+        juce::File file;
+        bool isPlace = false;
+    };
+    SpaceSource spaceSource (int type, int place, const juce::String& mine) const;
+    void updateSpace (SpaceSlot&, ekaterina::Engine&, const SpaceSource&, float length, bool force);
     Snapshot capture() const;
     void apply (const Snapshot& s);
     void remember();
@@ -324,6 +344,8 @@ private:
     std::array<bool, 2> sideFilled {};
     int side = 0;
     std::atomic<bool> gestureEnded { false };
+    /** How the last singer was played (`vocalMode`, `vocalWhole`), kept while a spoken voice is chosen. */
+    std::optional<std::pair<float, float>> sungSettings;
     std::atomic<bool> projectRestored { false };
     std::atomic<bool> spaceArrived { false };
     std::vector<ekaterina::MidiEvent> monoEvents;

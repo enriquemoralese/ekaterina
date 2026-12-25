@@ -33,6 +33,7 @@ enum class Vocal
     density,
     swing,
     level,
+    fit,
     count
 };
 
@@ -67,6 +68,7 @@ inline constexpr std::array<VocalDescription, vocalCount> vocalDescriptions { {
     { "vocalDensity", "Busy", 0.0f, 1.0f, 0.45f },
     { "vocalSwing", "Swing", 0.0f, 0.5f, 0.12f },
     { "vocalLevel", "Sample Level", -24.0f, 12.0f, 0.0f },
+    { "vocalFit", "Fit to Tempo", 0.0f, 1.0f, 0.0f, true },
 } };
 
 /** A cut of a recording. Root is the MIDI pitch it is sung at, or negative when it has none. A melody of several notes takes C5 as its root, so that key plays it as it was sung. */
@@ -92,7 +94,7 @@ struct PitchMark
     float steady = -1.0f;
 };
 
-/** One recording with the pulses of the voice marked, and its cuts. */
+/** One recording with the pulses of the voice marked, and its cuts. A spoken one has no notes: C5 plays it exactly as it was recorded. */
 struct VocalKit
 {
     static constexpr int padding = 64;
@@ -102,6 +104,7 @@ struct VocalKit
     double rate = 44100.0;
     int key = 0;
     int scale = 0;
+    bool spoken = false;
     std::vector<float> audio;
     std::vector<float> soft;
     std::vector<PitchMark> marks;
@@ -126,6 +129,12 @@ enum class VocalCutting
 /** Reads the pitch and marks every pulse. Without cuts it finds them by itself. An empty slice list means nothing usable, or that it was cancelled. */
 std::unique_ptr<VocalKit> analyseVocal (const std::vector<float>& mono, double rate, const std::vector<VocalCut>& cuts, const std::string& name, VocalCutting cutting = VocalCutting::notes,
                                         const std::function<bool()>& shouldCancel = {});
+
+/** Takes the notes and loops out of a kit of speech. */
+void leaveSpoken (VocalKit&) noexcept;
+
+/** Speed that makes a cut last a whole number of half bars, or one beat when it is shorter than that. */
+double paceToFit (double seconds, double bpm) noexcept;
 
 /** Semitones from a kit's own key to another one, never more than six. */
 int shiftToKey (const VocalKit&, int key, int scale) noexcept;
@@ -213,6 +222,9 @@ private:
         float left = 1.0f;
         float right = 1.0f;
         bool finished = false;
+        bool untouched = false;
+        double leaving = 0.0;
+        float farewell = 0.0f;
     };
 
     struct Voice
@@ -244,6 +256,8 @@ private:
     void renderVoice (Voice&, float* left, float* right, int numSamples) noexcept;
     void layGrain (Voice&, Singer&) noexcept;
     float readTape (Voice&, Singer&) noexcept;
+    double pace (const VocalSlice&) const noexcept;
+    bool isUntouched (const Voice&, const Singer&) const noexcept;
     void runPattern (int numSamples) noexcept;
     void refreshPattern() noexcept;
 

@@ -1,0 +1,85 @@
+{
+ "name": "Salt Air",
+ "category": "Synths",
+ "description": "Bright, wet pluck for offbeats and sunsets",
+ "parameters": {
+  "attack": 2,
+  "release": 0.7,
+  "dynamics": 0.38,
+  "drive": 0,
+  "echo": 0.3,
+  "echoTime": 4,
+  "echoRepeats": 0.5,
+  "space": 0.18,
+  "spaceLength": 2.2,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "driftCents": 1.5,
+   "freePhase": 0,
+   "width": 0.5,
+   "noise": 0.06
+  },
+  "osc1": {
+   "level": 0.9,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.25,
+   "wave": 1,
+   "semitones": 0
+  },
+  "ladder": {
+   "cutoffHz": 215,
+   "resonance": 0.48,
+   "drive": 0,
+   "keyTrack": 0.52,
+   "envOctaves": 4.45,
+   "touch": 1.6,
+   "motion": 0.24,
+   "motionSeconds": 6
+  },
+  "filterEnv": {
+   "attack": 0.012,
+   "decay": 1.4,
+   "sustain": 0,
+   "release": 1.4
+  },
+  "ampEnv": {
+   "attack": 0.003,
+   "decay": 1.9,
+   "sustain": 0,
+   "release": 0.8
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "predelayMs": 24,
+   "dampingHz": 5000
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": 1.8
+  },
+  "osc3": {
+   "level": 0.3,
+   "wave": 2,
+   "semitones": 12,
+   "cents": 0
+  }
+ }
+}
