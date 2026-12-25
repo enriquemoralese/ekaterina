@@ -1,0 +1,55 @@
+{
+ "name": "Afterhours",
+ "category": "Keys",
+ "description": "Dark electric piano after closing time",
+ "samples": "noct_ms/map.json",
+ "parameters": {
+  "release": 0.4,
+  "dynamics": 0.5,
+  "chorus": 0.32,
+  "chorusRate": 0.12,
+  "drive": 0,
+  "space": 0.22,
+  "spaceLength": 2.2,
+  "spaceType": 1,
+  "attack": 6,
+  "studio": 0.53,
+  "studioSource": 0
+ },
+ "patch": {
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 160,
+   "lowShelfDb": 2,
+   "highShelfHz": 3500,
+   "highShelfDb": -7,
+   "presenceHz": 2800,
+   "presenceDb": -3
+  },
+  "reverb": {
+   "mix": 0.22,
+   "decay": 2.2,
+   "predelayMs": 22,
+   "dampingHz": 3800,
+   "size": 0.9,
+   "modulation": 0.6,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "sample": {
+   "gainDb": -4,
+   "aligned": 1
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 6,
+   "hardCutoff": 26,
+   "minimumHz": 450
+  },
+  "master": {
+   "gainDb": -11.8
+  }
+ }
+}

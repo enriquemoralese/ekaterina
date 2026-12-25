@@ -1,0 +1,88 @@
+{
+ "name": "Mercury Lead",
+ "category": "Synths",
+ "description": "Singing lead that slides between tied notes",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.1,
+  "dynamics": 0.3,
+  "echo": 0.15,
+  "echoTime": 5,
+  "echoRepeats": 0.25,
+  "space": 0.2,
+  "spaceLength": 2.8,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "driftCents": 4,
+   "width": 0.3,
+   "pulseWidth": 0.36,
+   "pulseMotion": 0.15,
+   "pulseHz": 0.17,
+   "sub": 0.1,
+   "subOctave": 1,
+   "vibratoCents": 16,
+   "vibratoHz": 4.8,
+   "vibratoDelay": 0.65,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3,
+   "semitones": 0,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.35,
+   "wave": 2,
+   "semitones": 0,
+   "cents": -3
+  },
+  "osc3": {
+   "level": 0.12,
+   "wave": 2,
+   "semitones": -12,
+   "cents": 2
+  },
+  "ladder": {
+   "cutoffHz": 680,
+   "resonance": 0.3,
+   "drive": 0.05,
+   "envOctaves": 2.2,
+   "keyTrack": 0.6,
+   "touch": 1.5,
+   "motion": 0.2
+  },
+  "filterEnv": {
+   "attack": 0.12,
+   "decay": 2.2,
+   "sustain": 0.6,
+   "release": 0.5
+  },
+  "ampEnv": {
+   "attack": 0.012,
+   "decay": 3,
+   "sustain": 0.88,
+   "release": 0.35
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 300,
+   "lowShelfDb": 1.5,
+   "presenceDb": -2,
+   "presenceHz": 3000
+  },
+  "reverb": {
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -2.0
+  }
+ }
+}

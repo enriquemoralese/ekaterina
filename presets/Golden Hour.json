@@ -1,0 +1,86 @@
+{
+ "name": "Golden Hour",
+ "category": "Pads",
+ "description": "Warm analog chords that open like evening",
+ "parameters": {
+  "attack": 5,
+  "release": 1.6,
+  "dynamics": 0.3,
+  "chorus": 0.22,
+  "chorusRate": 0.2,
+  "space": 0.26,
+  "spaceLength": 3.2,
+  "spaceType": 0,
+  "width": 1.4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 0.8,
+   "driftCents": 3,
+   "freePhase": 1,
+   "sub": 0.07,
+   "subOctave": 1
+  },
+  "osc1": {
+   "level": 0.8,
+   "wave": 1.8,
+   "cents": -3
+  },
+  "osc2": {
+   "level": 0.8,
+   "wave": 1.8,
+   "cents": 3
+  },
+  "osc3": {
+   "level": 1.0,
+   "wave": 1
+  },
+  "ladder": {
+   "cutoffHz": 560,
+   "resonance": 0.12,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "envOctaves": 2.7,
+   "touch": 0.7,
+   "motion": 0.35,
+   "motionSeconds": 11
+  },
+  "filterEnv": {
+   "attack": 7,
+   "decay": 25,
+   "sustain": 0.9,
+   "release": 2.5
+  },
+  "ampEnv": {
+   "attack": 0.5,
+   "decay": 10,
+   "sustain": 0.85,
+   "release": 3.4
+  },
+  "eq": {
+   "highpassHz": 55,
+   "lowShelfHz": 220,
+   "lowShelfDb": -1.5,
+   "presenceHz": 3000,
+   "presenceDb": -2
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "dampingHz": 4500,
+   "predelayMs": 25,
+   "lowCutHz": 240,
+   "modulation": 0.5,
+   "size": 1.1
+  },
+  "master": {
+   "gainDb": -9.3
+  }
+ }
+}

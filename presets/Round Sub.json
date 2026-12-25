@@ -1,0 +1,71 @@
+{
+ "name": "Round Sub",
+ "category": "Bass",
+ "description": "Pure, round low note, only the floor",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.05,
+  "space": 0,
+  "dynamics": 0.15,
+  "drive": 0,
+  "attack": 6,
+  "release": 0.12
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "width": 0,
+   "driftCents": 0,
+   "freePhase": 0,
+   "unison": 1,
+   "sub": 1,
+   "subOctave": 0,
+   "subShape": 0
+  },
+  "osc1": {
+   "level": 0,
+   "wave": 0.15
+  },
+  "ladder": {
+   "cutoffHz": 420,
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0,
+   "touch": 0.8,
+   "motion": 0
+  },
+  "ampEnv": {
+   "attack": 0.006,
+   "decay": 1,
+   "sustain": 1,
+   "release": 0.12
+  },
+  "eq": {
+   "highpassHz": 15
+  },
+  "reverb": {
+   "mix": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "master": {
+   "gainDb": -1.6
+  },
+  "osc2": {
+   "level": 0.24,
+   "wave": 0.3,
+   "semitones": 12
+  },
+  "osc3": {
+   "level": 0.1,
+   "wave": 0,
+   "semitones": 19,
+   "cents": 1.955
+  }
+ }
+}

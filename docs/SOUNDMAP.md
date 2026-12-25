@@ -135,8 +135,8 @@ One card per sound, written before building it. The brief: 27 Keys, 30 Pads, 29 
 ### Dusk Harmonium
 - **Emotion:** A village chapel at the end of summer.
 - **Use:** Held nostalgic chords, slow endings.
-- **Source:** Studio Pipe and Reed ideas: held reeds, slow bellows.
-- **Layers:** Held pipes softened, a second detuned rank, breath noise very low.
+- **Source:** held recorded reeds, slow bellows, a pulse rank from the synth layer.
+- **Layers:** Held reeds softened, a second detuned rank, breath noise very low.
 - **Attack:** Slow bellows, 80 ms. **Brightness:** Warm, woody. **Movement:** Bellows swell, slow. **Space:** Small chapel. **Register:** MIDI 40 to 80.
 - **Next to Vesper Organ:** a small wooden instrument with breath, not a church organ with a rotor. **Next to Candle Organ:** played as keys, close and small.
 
@@ -347,7 +347,7 @@ One card per sound, written before building it. The brief: 27 Keys, 30 Pads, 29 
 ### Moon Chimes
 - **Emotion:** A tide pulling very slowly.
 - **Use:** Slow lead over dark chords.
-- **Source:** hand_chimes recording with choir_ooh or formant pad sustaining.
+- **Source:** FM chime with choir_ooh sustaining.
 - **Layers:** Round chime, closed voices bloom behind.
 - **Attack:** Round, soft. **Brightness:** Medium. **Movement:** Slow voices. **Space:** Large, soft. **Register:** MIDI 60 to 92.
 - **Next to Saint Bell:** round chime and closed vowel, darker and simpler. **Next to Pearl:** voices behind it, larger.
@@ -475,7 +475,7 @@ One card per sound, written before building it. The brief: 27 Keys, 30 Pads, 29 
 ### Blue Motor
 - **Emotion:** A hotel lobby at night.
 - **Use:** Slow chords and soft lead.
-- **Source:** vibraphone struck plus bowed_vibes sustaining (blend or two layers).
+- **Source:** FM struck bars into the bowed_vibes recording.
 - **Layers:** Struck bars fade into bowed bars.
 - **Attack:** Soft, then bow. **Brightness:** Medium. **Movement:** Bow swell. **Space:** Long plate. **Register:** MIDI 55 to 88.
 - **Next to Velvet Vibes:** the bow keeps the note alive, colder. **Next to Bowed Moon:** starts with a hit, plays melodies.

@@ -1,0 +1,72 @@
+{
+ "name": "Bowed Moon",
+ "category": "Pads",
+ "description": "Lonely bowed metal, one held note",
+ "samples": "bowed_vibes/map.json",
+ "parameters": {
+  "release": 3.0,
+  "dynamics": 0.3,
+  "drive": 0,
+  "space": 0.34,
+  "spaceLength": 6.5,
+  "spaceType": 1,
+  "width": 0.7
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 1.2,
+   "release": 2.6
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 270,
+   "lowShelfDb": 4,
+   "presenceHz": 3200,
+   "presenceDb": -0.5,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "reverb": {
+   "dampingHz": 3200,
+   "predelayMs": 35,
+   "size": 1.4,
+   "modulation": 0.5,
+   "lowCutHz": 240
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 1.35,
+   "hardCutoff": 3.6,
+   "minimumHz": 250
+  },
+  "synth": {
+   "gainDb": -17,
+   "unison": 1,
+   "driftCents": 0.9,
+   "width": 0.2
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0,
+   "semitones": 0
+  },
+  "osc2": {
+   "level": 0.1,
+   "wave": 0,
+   "semitones": -12
+  },
+  "ampEnv": {
+   "attack": 1.4,
+   "decay": 1,
+   "sustain": 1,
+   "release": 3
+  },
+  "master": {
+   "gainDb": -3.1
+  }
+ }
+}

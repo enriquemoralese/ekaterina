@@ -1,0 +1,90 @@
+{
+ "name": "Tape Garden",
+ "category": "Pads",
+ "description": "Sun-bleached synth with a slow wander",
+ "parameters": {
+  "release": 1.3,
+  "dynamics": 0.3,
+  "tape": 0.22,
+  "tapeAge": 0.7,
+  "space": 0.2,
+  "spaceLength": 1.8,
+  "spaceType": 2,
+  "chorus": 0.12,
+  "chorusRate": 0.1,
+  "width": 1.3
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -8.5
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 1,
+   "driftCents": 6,
+   "pulseWidth": 0.42,
+   "pulseMotion": 0.18,
+   "pulseHz": 0.09
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.22,
+   "wave": 1,
+   "semitones": 12,
+   "cents": 3
+  },
+  "osc3": {
+   "level": 0.2,
+   "wave": 1,
+   "cents": -3
+  },
+  "ladder": {
+   "cutoffHz": 750,
+   "resonance": 0.06,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "envOctaves": 1.0,
+   "touch": 0.8,
+   "motion": 0.5,
+   "motionSeconds": 5
+  },
+  "filterEnv": {
+   "attack": 0.45,
+   "decay": 4,
+   "sustain": 0.4,
+   "release": 1.5
+  },
+  "ampEnv": {
+   "attack": 0.42,
+   "decay": 5,
+   "sustain": 0.75,
+   "release": 1.4
+  },
+  "eq": {
+   "highpassHz": 55,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "mix": 0.2,
+   "decay": 1.8,
+   "predelayMs": 15,
+   "dampingHz": 3500,
+   "size": 0.8,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  }
+ }
+}

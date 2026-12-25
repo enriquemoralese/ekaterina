@@ -201,7 +201,7 @@ void testSharedDecode()
 }
 }
 
-const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 7 }, { "Pads", 10 }, { "Bells", 9 }, { "Synths", 0 }, { "Bass", 0 } };
+const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 27 }, { "Pads", 30 }, { "Bells", 29 }, { "Synths", 10 }, { "Bass", 5 } };
 const int shippedSounds = std::accumulate (familySizes.begin(), familySizes.end(), 0, [] (int sum, const auto& family) { return sum + family.second; });
 
 void testCatalogue()

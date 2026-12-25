@@ -1,0 +1,67 @@
+{
+ "name": "Whispered Choir",
+ "category": "Pads",
+ "description": "Breathy voices in a large empty room",
+ "samples": "choir_breath/map.json",
+ "parameters": {
+  "dynamics": 0.3,
+  "space": 0.38,
+  "spaceLength": 6.5,
+  "spaceType": 3,
+  "width": 1
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.75,
+   "release": 2.2
+  },
+  "air": {
+   "gainDb": -8,
+   "attack": 0.6,
+   "decay": 20,
+   "q": 7
+  },
+  "halo": {
+   "gainDb": -20,
+   "attack": 0.6,
+   "sustain": 60,
+   "release": 3,
+   "detuneCents": 3,
+   "brightness": 0.2,
+   "width": 0.8,
+   "harmonics": 3
+  },
+  "shimmer": {
+   "gainDb": -22,
+   "attack": 2,
+   "sustain": 60,
+   "release": 4,
+   "brightness": 0.15,
+   "motion": 1,
+   "motionSeconds": 8,
+   "width": 0.9
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 250,
+   "lowShelfDb": -5,
+   "presenceHz": 3200,
+   "presenceDb": -3,
+   "highShelfHz": 6500,
+   "highShelfDb": -7
+  },
+  "reverb": {
+   "lowCutHz": 300,
+   "dampingHz": 5000,
+   "predelayMs": 35,
+   "modulation": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 170
+  },
+  "master": {
+   "gainDb": -6.8
+  }
+ }
+}

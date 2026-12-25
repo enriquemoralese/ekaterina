@@ -1,0 +1,83 @@
+{
+ "name": "Old Town",
+ "category": "Bells",
+ "description": "Old bronze heard through the rain",
+ "samples": "tubular_bells/map.json",
+ "parameters": {
+  "release": 2.6,
+  "dynamics": 0.4,
+  "space": 0.4,
+  "spaceLength": 7,
+  "spaceType": 0,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -25
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 1.5,
+   "hardCutoff": 3.5,
+   "minimumHz": 250
+  },
+  "fm": {
+   "gainDb": -7,
+   "attack": 0.007,
+   "release": 4,
+   "tailRings": 1,
+   "touch": 0.5,
+   "detuneCents": 3,
+   "width": 0.5
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 0.25,
+   "indexDecay": 2,
+   "indexSustain": 0.1,
+   "decay": 15
+  },
+  "fm2": {
+   "level": 0.3,
+   "ratio": 0.5,
+   "modRatio": 1.4,
+   "index": 0.3,
+   "indexDecay": 3,
+   "indexSustain": 0.1,
+   "decay": 11
+  },
+  "pad": {
+   "gainDb": -27,
+   "attack": 0.8,
+   "release": 4,
+   "cutoffHz": 600,
+   "detuneCents": 8,
+   "width": 0.8
+  },
+  "eq": {
+   "highpassHz": 40,
+   "lowShelfHz": 250,
+   "lowShelfDb": 1.5,
+   "highShelfHz": 5000,
+   "highShelfDb": -5,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 35,
+   "dampingHz": 3500,
+   "size": 1.6,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 140
+  },
+  "master": {
+   "gainDb": -3.4
+  }
+ }
+}

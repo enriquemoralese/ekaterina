@@ -1,0 +1,102 @@
+{
+ "name": "Basement Organ",
+ "category": "Bass",
+ "description": "Short, hollow organ for off-beat lines",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0,
+  "attack": 5,
+  "release": 0.12,
+  "dynamics": 0.2,
+  "space": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 18,
+   "presenceDb": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "reverb": {
+   "mix": 0,
+   "decay": 0.5,
+   "predelayMs": 4,
+   "dampingHz": 3000,
+   "size": 0.5,
+   "lowCutHz": 300
+  },
+  "master": {
+   "gainDb": 4.0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 0,
+   "width": 0,
+   "driftCents": 0,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0.0,
+   "semitones": 0,
+   "cents": 0.0
+  },
+  "osc2": {
+   "level": 0.42,
+   "wave": 0.0,
+   "semitones": 12,
+   "cents": 0.0
+  },
+  "osc3": {
+   "level": 0.8,
+   "wave": 0,
+   "semitones": 19,
+   "cents": 1.955
+  },
+  "ladder": {
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0.8,
+   "envOctaves": 0,
+   "motion": 0,
+   "cutoffHz": 1900,
+   "touch": 1.4
+  },
+  "ampEnv": {
+   "attack": 0.004,
+   "decay": 1.2,
+   "sustain": 0.1,
+   "release": 0.12
+  },
+  "fm": {
+   "attack": 0.002,
+   "release": 0.05,
+   "touch": 0.8,
+   "detuneCents": 0,
+   "width": 0,
+   "gainDb": -17
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 6,
+   "modRatio": 1,
+   "index": 0,
+   "indexDecay": 0.1,
+   "indexSustain": 0,
+   "decay": 0.22
+  },
+  "fm2": {
+   "level": 0.5,
+   "ratio": 8,
+   "modRatio": 1,
+   "index": 0,
+   "indexDecay": 0.1,
+   "indexSustain": 0,
+   "decay": 0.07
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "name": "Sisters",
+ "category": "Pads",
+ "description": "Close, intimate humming voices",
+ "samples": "choir_ooh/map.json",
+ "parameters": {
+  "release": 0.9,
+  "dynamics": 0.3,
+  "space": 0.14,
+  "spaceLength": 1.3,
+  "spaceType": 0,
+  "width": 0.6,
+  "studio": 0.14,
+  "studioSource": 4
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.15,
+   "release": 0.9
+  },
+  "eq": {
+   "highpassHz": 130,
+   "lowShelfHz": 220,
+   "lowShelfDb": -2,
+   "highShelfHz": 4000,
+   "highShelfDb": -3,
+   "presenceHz": 2800,
+   "presenceDb": -3
+  },
+  "reverb": {
+   "mix": 0.14,
+   "decay": 1.3,
+   "predelayMs": 8,
+   "dampingHz": 3500,
+   "size": 0.6,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -5.9
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 1.6,
+   "hardCutoff": 9,
+   "minimumHz": 400
+  }
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "name": "Choir Above",
+ "category": "Pads",
+ "description": "Women singing high in the light",
+ "samples": "studio_choir/map.json",
+ "parameters": {
+  "dynamics": 0.3,
+  "width": 0.88,
+  "release": 1.8,
+  "space": 0.4,
+  "spaceLength": 6,
+  "spaceType": 3
+ },
+ "patch": {
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.6,
+   "release": 1.8
+  },
+  "shimmer": {
+   "gainDb": -8,
+   "attack": 1.9,
+   "sustain": 0,
+   "release": 3,
+   "brightness": 0.5,
+   "motion": 0.9,
+   "motionSeconds": 8,
+   "width": 1
+  },
+  "eq": {
+   "highpassHz": 230,
+   "lowShelfHz": 260,
+   "lowShelfDb": -4,
+   "presenceHz": 3000,
+   "presenceDb": -4.5,
+   "highShelfHz": 6500,
+   "highShelfDb": 0
+  },
+  "reverb": {
+   "mix": 0.4,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 7000,
+   "size": 1.5,
+   "modulation": 0.6,
+   "lowCutHz": 300
+  },
+  "master": {
+   "gainDb": -6.9
+  }
+ }
+}

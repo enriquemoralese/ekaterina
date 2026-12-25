@@ -1,0 +1,86 @@
+{
+ "name": "Eclipse Strings",
+ "category": "Pads",
+ "description": "Low strings that swell like a fading sun",
+ "samples": "studio_ensemble/map.json",
+ "parameters": {
+  "release": 1.6,
+  "dynamics": 0.3,
+  "space": 0.3,
+  "spaceLength": 4.5,
+  "spaceType": 3,
+  "width": 1.15
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.75,
+   "release": 1.6
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 40,
+   "minimumHz": 700
+  },
+  "synth": {
+   "gainDb": -7,
+   "driftCents": 5,
+   "width": 0.2
+  },
+  "osc1": {
+   "level": 0.8,
+   "wave": 0.6
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 1.6,
+   "cents": 3
+  },
+  "ladder": {
+   "cutoffHz": 130,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0.1,
+   "envOctaves": 0.7,
+   "motion": 0.4,
+   "motionSeconds": 11
+  },
+  "filterEnv": {
+   "attack": 2.2,
+   "decay": 5,
+   "sustain": 0.6,
+   "release": 2
+  },
+  "ampEnv": {
+   "attack": 0.2,
+   "decay": 2,
+   "sustain": 1,
+   "release": 2.2
+  },
+  "eq": {
+   "highpassHz": 32,
+   "lowShelfHz": 160,
+   "lowShelfDb": 0,
+   "highShelfHz": 2600,
+   "highShelfDb": -7,
+   "presenceHz": 3000,
+   "presenceDb": -3
+  },
+  "reverb": {
+   "mix": 0.3,
+   "decay": 4.5,
+   "predelayMs": 35,
+   "dampingHz": 2800,
+   "size": 1.5,
+   "modulation": 0.4,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -6.3
+  }
+ }
+}

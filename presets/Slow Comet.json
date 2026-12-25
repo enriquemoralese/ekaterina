@@ -1,0 +1,92 @@
+{
+ "name": "Slow Comet",
+ "category": "Pads",
+ "description": "Hollow pad that opens slowly overhead",
+ "parameters": {
+  "attack": 200,
+  "release": 3.0,
+  "dynamics": 0.3,
+  "chorus": 0.35,
+  "chorusRate": 0.15,
+  "space": 0.36,
+  "spaceLength": 6.5,
+  "spaceType": 0,
+  "width": 1.4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 1,
+   "driftCents": 3,
+   "pulseWidth": 0.36,
+   "pulseMotion": 0.45,
+   "pulseHz": 0.07
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3,
+   "cents": -3
+  },
+  "osc2": {
+   "level": 0.5,
+   "wave": 3,
+   "cents": 4,
+   "semitones": 12
+  },
+  "ladder": {
+   "cutoffHz": 360,
+   "resonance": 0.55,
+   "drive": 0,
+   "keyTrack": 0.65,
+   "envOctaves": 3.6,
+   "touch": 0.6,
+   "motion": 0.4,
+   "motionSeconds": 12
+  },
+  "filterEnv": {
+   "attack": 10,
+   "decay": 30,
+   "sustain": 0.6,
+   "release": 5
+  },
+  "ampEnv": {
+   "attack": 0.8,
+   "decay": 4,
+   "sustain": 0.9,
+   "release": 3.2
+  },
+  "eq": {
+   "highpassHz": 45,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "mix": 0.36,
+   "decay": 6.5,
+   "predelayMs": 30,
+   "dampingHz": 4500,
+   "size": 1.6,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": -9.2
+  },
+  "shimmer": {
+   "gainDb": -24,
+   "attack": 6,
+   "brightness": 0.25,
+   "motionSeconds": 9,
+   "release": 4
+  }
+ }
+}

@@ -1,0 +1,57 @@
+{
+ "name": "Slow Snow",
+ "category": "Keys",
+ "description": "Clear piano with glasses singing in cold air",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "studioSource": 7,
+  "dynamics": 0.5,
+  "studio": 0.21,
+  "release": 2.8,
+  "width": 0.9,
+  "space": 0.34,
+  "spaceLength": 6
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "minimumHz": 350,
+   "softCutoff": 5,
+   "hardCutoff": 140
+  },
+  "eq": {
+   "highpassHz": 85,
+   "lowShelfHz": 250,
+   "lowShelfDb": -2,
+   "highShelfHz": 2500,
+   "highShelfDb": 2,
+   "presenceDb": 0,
+   "presenceHz": 3000
+  },
+  "reverb": {
+   "mix": 0.34,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 7500,
+   "size": 1.4,
+   "modulation": 0.7,
+   "lowCutHz": 240
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -3.9
+  },
+  "glass": {
+   "gainDb": -24,
+   "ratio": 1,
+   "decay": 4,
+   "detuneCents": 1.5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

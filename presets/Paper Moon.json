@@ -1,0 +1,65 @@
+{
+ "name": "Paper Moon",
+ "category": "Keys",
+ "description": "Soft moonlit piano for lullabies",
+ "samples": "noct_ms/map.json",
+ "parameters": {
+  "attack": 8,
+  "release": 1.0,
+  "dynamics": 0.5,
+  "width": 0.9,
+  "space": 0.3,
+  "spaceLength": 3.8
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2.2,
+   "hardCutoff": 7,
+   "minimumHz": 500
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 220,
+   "lowShelfDb": 1,
+   "presenceHz": 3000,
+   "presenceDb": -2.5,
+   "highShelfHz": 4500,
+   "highShelfDb": -5
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "fm": {
+   "gainDb": -16,
+   "attack": 0.35,
+   "release": 2.5,
+   "touch": 0.3,
+   "detuneCents": 0.8,
+   "width": 0.5
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 2,
+   "modRatio": 1,
+   "index": 0,
+   "decay": 9
+  },
+  "reverb": {
+   "mix": 0.3,
+   "decay": 3.8,
+   "predelayMs": 22,
+   "dampingHz": 3800,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "master": {
+   "gainDb": -4.8
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

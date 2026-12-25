@@ -1,0 +1,63 @@
+{
+ "name": "Old Photographs",
+ "category": "Keys",
+ "description": "Faded upright on old tape",
+ "samples": "knight_ms/map.json",
+ "parameters": {
+  "attack": 4,
+  "release": 1.2,
+  "dynamics": 0.45,
+  "tape": 0.25,
+  "tapeAge": 0.5,
+  "space": 0.42,
+  "spaceType": 2,
+  "chorus": 0.12,
+  "chorusRate": 0.1
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 8,
+   "hardCutoff": 44,
+   "minimumHz": 600
+  },
+  "eq": {
+   "highpassHz": 70,
+   "lowShelfHz": 350,
+   "lowShelfDb": -1,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 1,
+   "presenceQ": 0.7
+  },
+  "reverb": {
+   "decay": 2.2,
+   "predelayMs": 9,
+   "dampingHz": 3800,
+   "size": 0.8,
+   "modulation": 0.3,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "master": {
+   "gainDb": 1.9
+  },
+  "halo": {
+   "gainDb": -22,
+   "attack": 0.8,
+   "sustain": 12,
+   "release": 1.8,
+   "detuneCents": 5,
+   "brightness": 0.3,
+   "width": 0.6,
+   "harmonics": 3
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "name": "Halo Bell",
+ "category": "Bells",
+ "description": "Bright soft bell whose light keeps singing",
+ "parameters": {
+  "release": 2.2,
+  "dynamics": 0.42,
+  "space": 0.36,
+  "spaceLength": 6,
+  "spaceType": 0,
+  "chorus": 0.12,
+  "width": 1.0,
+  "echo": 0.18,
+  "echoTime": 4,
+  "echoRepeats": 0.35,
+  "air": 1.5
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.002,
+   "tailRings": 1,
+   "release": 4,
+   "touch": 0.65,
+   "detuneCents": 3,
+   "width": 0.6
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 1.1,
+   "indexDecay": 1.8,
+   "indexSustain": 0.2,
+   "decay": 10
+  },
+  "fm2": {
+   "level": 0.35,
+   "ratio": 2,
+   "modRatio": 5.4,
+   "index": 1.0,
+   "indexDecay": 0.9,
+   "indexSustain": 0.1,
+   "decay": 7
+  },
+  "fm3": {
+   "level": 0.2,
+   "ratio": 2,
+   "modRatio": 3.5,
+   "index": 1.0,
+   "indexDecay": 0.3,
+   "indexSustain": 0.03,
+   "decay": 4
+  },
+  "eq": {
+   "highpassHz": 90,
+   "highShelfHz": 7000,
+   "highShelfDb": 0,
+   "presenceHz": 3200,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.36,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 7000,
+   "size": 1.4,
+   "modulation": 0.8,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "shimmer": {
+   "gainDb": -12,
+   "attack": 1.6,
+   "sustain": 10,
+   "release": 5,
+   "brightness": 0.55,
+   "motion": 0.8,
+   "motionSeconds": 6,
+   "width": 0.9
+  },
+  "halo": {
+   "gainDb": -13,
+   "attack": 0.5,
+   "sustain": 20,
+   "release": 3.5,
+   "detuneCents": 3,
+   "brightness": 0.5,
+   "width": 0.5,
+   "harmonics": 4
+  },
+  "pad": {
+   "gainDb": -18,
+   "attack": 0.9,
+   "release": 3.5,
+   "shape": 0.4,
+   "cutoffHz": 3200,
+   "detuneCents": 9,
+   "driftCents": 5,
+   "motion": 0.5,
+   "motionSeconds": 9,
+   "width": 0.8,
+   "sub": 0,
+   "formant": 0.5,
+   "vowel": 0.3
+  },
+  "master": {
+   "gainDb": -9.2
+  }
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "name": "Black Comet",
+ "category": "Synths",
+ "description": "Huge dark lead that opens like a vowel",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.08,
+  "attack": 5,
+  "dynamics": 0.3,
+  "drive": 0,
+  "space": 0.22,
+  "spaceLength": 3.2,
+  "spaceType": 1,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "unison": 1,
+   "unisonCents": 6,
+   "width": 0.65,
+   "driftCents": 4,
+   "sub": 0.5,
+   "subOctave": 0,
+   "formant": 0.3,
+   "vowel": 0.15,
+   "vowelEnv": 0.4,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.42,
+   "wave": 2,
+   "semitones": -12,
+   "cents": 3
+  },
+  "ladder": {
+   "cutoffHz": 640,
+   "resonance": 0.2,
+   "drive": 0.12,
+   "envOctaves": 1.8,
+   "keyTrack": 0.25,
+   "touch": 1.8,
+   "motion": 0.35,
+   "motionSeconds": 6
+  },
+  "filterEnv": {
+   "attack": 0.7,
+   "decay": 3.5,
+   "sustain": 0.65,
+   "release": 0.5
+  },
+  "ampEnv": {
+   "attack": 0.004,
+   "decay": 5,
+   "sustain": 0.85,
+   "release": 0.4
+  },
+  "eq": {
+   "highpassHz": 32,
+   "presenceHz": 3200,
+   "presenceDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "dampingHz": 2800,
+   "predelayMs": 30
+  },
+  "master": {
+   "gainDb": -2.3
+  }
+ }
+}

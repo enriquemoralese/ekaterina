@@ -1,0 +1,64 @@
+{
+ "name": "Penthouse",
+ "category": "Keys",
+ "description": "Clear open piano with a high shimmer",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "release": 0.45,
+  "dynamics": 0.5,
+  "echo": 0.17,
+  "echoTime": 2,
+  "echoRepeats": 0.3,
+  "space": 0.27,
+  "spaceLength": 2.4,
+  "spaceType": 1,
+  "width": 1.15
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 5,
+   "hardCutoff": 70,
+   "minimumHz": 1400
+  },
+  "eq": {
+   "highpassHz": 85,
+   "lowShelfHz": 260,
+   "lowShelfDb": -3.5,
+   "highShelfHz": 4200,
+   "highShelfDb": 3.5,
+   "presenceHz": 2600,
+   "presenceDb": 1,
+   "presenceQ": 0.5
+  },
+  "reverb": {
+   "mix": 0.22,
+   "decay": 2.2,
+   "predelayMs": 22,
+   "dampingHz": 6000,
+   "size": 1.0,
+   "modulation": 0.4,
+   "lowCutHz": 260
+  },
+  "stereo": {
+   "spread": 0.15,
+   "monoBelowHz": 150
+  },
+  "shimmer": {
+   "gainDb": -21.5,
+   "attack": 0.18,
+   "sustain": 4.5,
+   "release": 0.8,
+   "brightness": 0,
+   "motion": 0.6,
+   "motionSeconds": 5,
+   "width": 0.9
+  },
+  "master": {
+   "gainDb": -4.2
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

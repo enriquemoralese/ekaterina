@@ -1,78 +1,86 @@
 {
  "name": "Frozen Breath",
  "category": "Pads",
- "description": "Icy air with a voice buried inside",
+ "description": "Soft cold air with a quiet voice inside",
  "parameters": {
   "attack": 5,
-  "release": 2.0,
-  "dynamics": 0.35,
-  "space": 0.62,
-  "spaceLength": 10,
-  "air": 4,
-  "tape": 0.25,
-  "tapeAge": 0.1,
-  "studioSource": 4
+  "release": 1.5,
+  "dynamics": 0.3,
+  "width": 1.1,
+  "space": 0.32,
+  "spaceLength": 4.5
  },
  "patch": {
-  "sample": {
-   "enabled": 0
-  },
   "stereo": {
-   "monoBelowHz": 200
+   "monoBelowHz": 150
   },
-  "pad": {
-   "gainDb": -12,
-   "attack": 2.2,
-   "release": 7,
-   "shape": 1,
-   "cutoffHz": 5000,
-   "q": 0.6,
-   "detuneCents": 9,
-   "driftCents": 6,
-   "motion": 0.9,
-   "motionSeconds": 12,
-   "width": 0.9,
-   "sub": 0,
-   "formant": 0.45,
-   "vowel": 0.5,
-   "octave": 1
+  "eq": {
+   "highpassHz": 50,
+   "lowShelfHz": 250,
+   "lowShelfDb": 3,
+   "highShelfHz": 7000,
+   "highShelfDb": 1,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.7
   },
-  "air": {
-   "gainDb": -8,
-   "attack": 1.6,
-   "decay": 20,
-   "q": 12
+  "reverb": {
+   "mix": 0.32,
+   "decay": 4.5,
+   "predelayMs": 25,
+   "dampingHz": 6500,
+   "size": 1.4,
+   "modulation": 0.6,
+   "lowCutHz": 280
   },
   "shimmer": {
    "gainDb": -18,
-   "attack": 3,
-   "release": 8,
-   "brightness": 0.8,
-   "motion": 1,
-   "motionSeconds": 7,
-   "width": 1
+   "attack": 2,
+   "sustain": 0,
+   "release": 3,
+   "brightness": 0.6,
+   "motion": 0.8,
+   "motionSeconds": 9,
+   "width": 0.7
   },
-  "eq": {
-   "highpassHz": 110,
-   "lowShelfHz": 250,
-   "lowShelfDb": -3,
-   "highShelfHz": 6000,
-   "highShelfDb": 4,
-   "presenceHz": 3000,
-   "presenceDb": 0,
-   "presenceQ": 0.6
+  "air": {
+   "gainDb": -20,
+   "attack": 0.7,
+   "decay": 20,
+   "q": 8
   },
-  "reverb": {
-   "mix": 0.62,
-   "decay": 10,
-   "predelayMs": 25,
-   "dampingHz": 12000,
-   "size": 2,
-   "modulation": 1.0,
-   "lowCutHz": 320
+  "sample": {
+   "enabled": 0
+  },
+  "pad": {
+   "gainDb": -12,
+   "attack": 0.8,
+   "release": 2.5,
+   "shape": 0.7,
+   "cutoffHz": 4500,
+   "q": 0.6,
+   "detuneCents": 7,
+   "driftCents": 4,
+   "motion": 0.4,
+   "motionSeconds": 11,
+   "width": 0.65,
+   "sub": 0.1,
+   "formant": 0.48,
+   "vowel": 0.5,
+   "wave": 0.4
+  },
+  "halo": {
+   "gainDb": -12.5,
+   "attack": 0.7,
+   "sustain": 60,
+   "release": 2.5,
+   "detuneCents": 4,
+   "brightness": 0.3,
+   "width": 0.5,
+   "harmonics": 3
   },
   "master": {
-   "gainDb": -3.7
+   "gainDb": -5.6
   }
  }
 }

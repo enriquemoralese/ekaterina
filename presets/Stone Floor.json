@@ -1,0 +1,84 @@
+{
+ "name": "Stone Floor",
+ "category": "Keys",
+ "description": "Heavy dark piano alone in an empty church",
+ "samples": "noct_ms/map.json",
+ "parameters": {
+  "release": 0.9,
+  "dynamics": 0.55,
+  "studio": 0.035,
+  "studioSource": 2,
+  "space": 0.45,
+  "spaceLength": 11,
+  "spaceType": 4,
+  "drive": 0,
+  "width": 0.9
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 26,
+   "minimumHz": 380
+  },
+  "eq": {
+   "highpassHz": 55,
+   "lowShelfHz": 150,
+   "lowShelfDb": 2.5,
+   "highShelfHz": 4500,
+   "highShelfDb": -4,
+   "presenceHz": 3000,
+   "presenceDb": -2
+  },
+  "reverb": {
+   "mix": 0.38,
+   "decay": 8,
+   "predelayMs": 45,
+   "dampingHz": 3200,
+   "size": 1.8,
+   "modulation": 0.4,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "master": {
+   "gainDb": -5.1
+  },
+  "synth": {
+   "gainDb": -20,
+   "unison": 1,
+   "driftCents": 5,
+   "width": 0.3,
+   "sub": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0.4,
+   "semitones": -12
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 0,
+   "semitones": 0,
+   "cents": 2
+  },
+  "ampEnv": {
+   "attack": 0.6,
+   "decay": 12,
+   "sustain": 0.1,
+   "release": 2.2
+  },
+  "ladder": {
+   "cutoffHz": 500,
+   "drive": 0,
+   "resonance": 0,
+   "motion": 0.3,
+   "motionSeconds": 11
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

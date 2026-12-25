@@ -1,0 +1,71 @@
+{
+ "name": "Evening Choir",
+ "category": "Pads",
+ "description": "Warm choir of women at dusk",
+ "samples": "studio_choir/map.json",
+ "parameters": {
+  "dynamics": 0.28,
+  "space": 0.38,
+  "spaceLength": 4.6,
+  "spaceType": 3,
+  "width": 0.9
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.45,
+   "release": 1.8
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 260,
+   "lowShelfDb": 1.5,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 7000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "predelayMs": 25,
+   "dampingHz": 5000,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "synth": {
+   "gainDb": -12.5,
+   "unison": 2,
+   "unisonCents": 7,
+   "width": 0.7
+  },
+  "osc1": {
+   "level": 0.8,
+   "wave": 1
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 2,
+   "cents": 4
+  },
+  "ladder": {
+   "cutoffHz": 700,
+   "motion": 0.3,
+   "motionSeconds": 13,
+   "touch": 0.8
+  },
+  "ampEnv": {
+   "attack": 0.8,
+   "release": 2.5
+  },
+  "master": {
+   "gainDb": -7.4
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3.2,
+   "hardCutoff": 12,
+   "minimumHz": 1500
+  }
+ }
+}

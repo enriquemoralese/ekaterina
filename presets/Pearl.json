@@ -1,0 +1,58 @@
+{
+ "name": "Pearl",
+ "category": "Bells",
+ "description": "One round bell, pure and quiet",
+ "parameters": {
+  "release": 3.5,
+  "dynamics": 0.4,
+  "space": 0.24,
+  "spaceLength": 3,
+  "spaceType": 1,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "click": 0,
+   "attack": 0.007,
+   "release": 3.5,
+   "touch": 0.85,
+   "detuneCents": 0.15,
+   "width": 0.8
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 3.5,
+   "index": 0.6,
+   "indexDecay": 2,
+   "indexSustain": 0.2,
+   "decay": 12
+  },
+  "eq": {
+   "highpassHz": 90,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 25,
+   "size": 1.3,
+   "modulation": 0.7,
+   "lowCutHz": 250,
+   "mix": 0.24,
+   "decay": 3,
+   "dampingHz": 4500
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -11.1
+  }
+ }
+}

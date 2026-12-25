@@ -1,0 +1,111 @@
+{
+ "name": "Obsidian",
+ "category": "Bells",
+ "description": "Heavy, distant bell with a swelling hum",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "drive": 0,
+  "space": 0.24,
+  "spaceLength": 7,
+  "spaceType": 1,
+  "width": 1.2
+ },
+ "patch": {
+  "eq": {
+   "highpassHz": 38,
+   "lowShelfHz": 200,
+   "lowShelfDb": 0,
+   "highShelfHz": 4500,
+   "highShelfDb": -5,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 2600,
+   "size": 1.8,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 130
+  },
+  "master": {
+   "gainDb": -6.8
+  },
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.004,
+   "tailRings": 1,
+   "release": 4,
+   "touch": 0.7,
+   "detuneCents": 2.2,
+   "width": 0.4,
+   "click": 0
+  },
+  "fm1": {
+   "level": 0.7,
+   "ratio": 1,
+   "modRatio": 3.5,
+   "index": 0.6,
+   "indexDecay": 1.2,
+   "indexSustain": 0.1,
+   "decay": 14
+  },
+  "fm2": {
+   "level": 0.16,
+   "ratio": 2,
+   "modRatio": 1.0,
+   "index": 0.4,
+   "indexDecay": 1.5,
+   "indexSustain": 0.1,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0.13,
+   "ratio": 2.76,
+   "modRatio": 1,
+   "index": 0.3,
+   "indexDecay": 0.6,
+   "indexSustain": 0.1,
+   "decay": 5
+  },
+  "synth": {
+   "gainDb": 6,
+   "unison": 1,
+   "driftCents": 0.5,
+   "width": 0.2,
+   "sub": 0.07,
+   "subOctave": 1,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 0.5,
+   "wave": 0.8,
+   "cents": 0
+  },
+  "ladder": {
+   "cutoffHz": 380,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0.8,
+   "touch": 0.8,
+   "motion": 0.35,
+   "motionSeconds": 9
+  },
+  "ampEnv": {
+   "attack": 0.3,
+   "decay": 20,
+   "sustain": 0,
+   "release": 4
+  }
+ }
+}

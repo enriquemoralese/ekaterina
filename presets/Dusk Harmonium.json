@@ -1,0 +1,96 @@
+{
+ "name": "Dusk Harmonium",
+ "category": "Keys",
+ "description": "Small wooden harmonium with slow bellows",
+ "samples": "studio_reed/map.json",
+ "parameters": {
+  "attack": 80,
+  "release": 0.4,
+  "dynamics": 0.25,
+  "space": 0.22,
+  "spaceLength": 1.8,
+  "spaceType": 3,
+  "width": 1.2
+ },
+ "patch": {
+  "eq": {
+   "highpassHz": 50,
+   "lowShelfHz": 220,
+   "lowShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "highShelfHz": 5000,
+   "highShelfDb": -4
+  },
+  "stereo": {
+   "monoBelowHz": 140
+  },
+  "reverb": {
+   "predelayMs": 12,
+   "dampingHz": 3800,
+   "size": 0.7,
+   "modulation": 0.3,
+   "lowCutHz": 240
+  },
+  "air": {
+   "gainDb": -36,
+   "attack": 0.15,
+   "decay": 12,
+   "q": 8
+  },
+  "sample": {
+   "gainDb": -21,
+   "attack": 0.08,
+   "release": 0.4
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 9,
+   "minimumHz": 800
+  },
+  "synth": {
+   "gainDb": -6,
+   "unison": 1,
+   "unisonCents": 5,
+   "width": 0.5,
+   "driftCents": 3,
+   "pulseWidth": 0.24,
+   "pulseMotion": 0.15,
+   "pulseHz": 0.13
+  },
+  "ladder": {
+   "cutoffHz": 1400,
+   "resonance": 0.04,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "touch": 1.0,
+   "motion": 0.35,
+   "motionSeconds": 6.5
+  },
+  "ampEnv": {
+   "attack": 0.07,
+   "decay": 1,
+   "sustain": 1,
+   "release": 0.4
+  },
+  "filterEnv": {
+   "attack": 0.15,
+   "decay": 3,
+   "sustain": 0.85,
+   "release": 0.4
+  },
+  "osc1": {
+   "level": 0.7,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.2,
+   "wave": 1.6,
+   "cents": 4
+  },
+  "master": {
+   "gainDb": -3.3
+  }
+ }
+}

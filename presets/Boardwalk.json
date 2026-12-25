@@ -1,0 +1,73 @@
+{
+ "name": "Boardwalk",
+ "category": "Pads",
+ "description": "Warm pad that sways with the beat",
+ "parameters": {
+  "attack": 100,
+  "release": 1.4,
+  "dynamics": 0.3,
+  "pump": 0.35,
+  "pumpRate": 1,
+  "chorus": 0.15,
+  "space": 0.27,
+  "spaceLength": 2.8,
+  "spaceType": 1,
+  "width": 1.0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 220,
+   "lowShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6,
+   "highShelfHz": 6500,
+   "highShelfDb": -1
+  },
+  "reverb": {
+   "mix": 0.27,
+   "decay": 2.8,
+   "predelayMs": 22,
+   "dampingHz": 5500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 240
+  },
+  "pad": {
+   "gainDb": -13,
+   "attack": 0.08,
+   "release": 2.6,
+   "shape": 0.6,
+   "cutoffHz": 2900,
+   "q": 0.6,
+   "detuneCents": 14,
+   "driftCents": 4,
+   "motion": 0.35,
+   "motionSeconds": 9,
+   "width": 0.85,
+   "sub": 0.1,
+   "wave": 0,
+   "octave": 0.08
+  },
+  "halo": {
+   "gainDb": -5,
+   "attack": 0.1,
+   "sustain": 40,
+   "release": 2.6,
+   "detuneCents": 2,
+   "brightness": 0.3,
+   "width": 0.4,
+   "harmonics": 2
+  },
+  "master": {
+   "gainDb": -7.8
+  }
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "name": "Rain Temple",
+ "category": "Bells",
+ "description": "Golden bronze bowl under slow rain",
+ "parameters": {
+  "release": 2.5,
+  "dynamics": 0.45,
+  "echo": 0.14,
+  "echoTime": 6,
+  "echoRepeats": 0.35,
+  "space": 0.32,
+  "spaceLength": 6,
+  "spaceType": 0,
+  "drive": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3200,
+   "presenceDb": -2.5,
+   "presenceQ": 0.6,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 4200,
+   "size": 1.7,
+   "modulation": 0.6,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 140
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.007,
+   "tailRings": 1,
+   "release": 4,
+   "touch": 0.95,
+   "detuneCents": 0.7,
+   "width": 0.6,
+   "click": 0
+  },
+  "fm1": {
+   "level": 0.75,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 0.7,
+   "indexDecay": 1.8,
+   "indexSustain": 0.12,
+   "decay": 16
+  },
+  "fm2": {
+   "level": 0.24,
+   "ratio": 1.0016,
+   "modRatio": 2,
+   "index": 0.35,
+   "indexDecay": 3,
+   "indexSustain": 0.3,
+   "decay": 16
+  },
+  "fm3": {
+   "level": 0.26,
+   "ratio": 2.76,
+   "modRatio": 3.76,
+   "index": 0.8,
+   "indexDecay": 1.1,
+   "indexSustain": 0.12,
+   "decay": 8
+  },
+  "glass": {
+   "gainDb": -21,
+   "ratio": 5.2,
+   "decay": 1.2,
+   "detuneCents": 3
+  },
+  "master": {
+   "gainDb": -10.2
+  }
+ }
+}

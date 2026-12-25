@@ -1,0 +1,84 @@
+{
+ "name": "Cold Hands",
+ "category": "Keys",
+ "description": "Uneasy upright with a faint metal shadow",
+ "samples": "knight_ms/map.json",
+ "parameters": {
+  "release": 0.3,
+  "dynamics": 0.5,
+  "tape": 0.25,
+  "tapeAge": 0.45,
+  "space": 0.4,
+  "spaceLength": 3.6,
+  "spaceType": 1
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 1.5,
+   "hardCutoff": 7,
+   "minimumHz": 420
+  },
+  "eq": {
+   "highpassHz": 85,
+   "lowShelfHz": 260,
+   "lowShelfDb": -4,
+   "highShelfHz": 2500,
+   "highShelfDb": -18,
+   "presenceHz": 1100,
+   "presenceDb": 6,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 14,
+   "dampingHz": 2600,
+   "size": 1.0,
+   "modulation": 0.4,
+   "lowCutHz": 260
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": 2.2
+  },
+  "fm": {
+   "gainDb": -22,
+   "attack": 0.004,
+   "release": 0.6,
+   "touch": 0.6,
+   "detuneCents": 5,
+   "width": 0.7
+  },
+  "fm1": {
+   "level": 0.1,
+   "ratio": 1,
+   "modRatio": 1.19,
+   "index": 0.7,
+   "indexDecay": 1.5,
+   "indexSustain": 0.3,
+   "decay": 7
+  },
+  "fm2": {
+   "level": 0.6,
+   "ratio": 2.4,
+   "modRatio": 1.4,
+   "index": 0.8,
+   "indexDecay": 1.2,
+   "indexSustain": 0.3,
+   "decay": 6
+  },
+  "fm3": {
+   "level": 0.25,
+   "ratio": 1.19,
+   "modRatio": 2.76,
+   "index": 0.5,
+   "indexDecay": 0.8,
+   "indexSustain": 0.2,
+   "decay": 5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

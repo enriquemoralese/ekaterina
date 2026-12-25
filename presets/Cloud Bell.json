@@ -1,0 +1,97 @@
+{
+ "name": "Cloud Bell",
+ "category": "Bells",
+ "description": "A bell that wakes slowly over a soft bed",
+ "parameters": {
+  "release": 2,
+  "dynamics": 0.35,
+  "space": 0.32,
+  "spaceLength": 5,
+  "spaceType": 0,
+  "chorus": 0.15
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 80,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6,
+   "highShelfHz": 6000,
+   "highShelfDb": 1
+  },
+  "reverb": {
+   "mix": 0.4,
+   "decay": 6,
+   "predelayMs": 25,
+   "dampingHz": 7500,
+   "size": 1.5,
+   "modulation": 0.9,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -10.7
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.09,
+   "tailRings": 1,
+   "release": 2.5,
+   "touch": 0.7,
+   "detuneCents": 1.6,
+   "width": 0.8
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 0.55,
+   "indexDecay": 4,
+   "indexSustain": 0.2,
+   "decay": 13
+  },
+  "fm2": {
+   "level": 0.28,
+   "ratio": 2.76,
+   "modRatio": 1.4,
+   "index": 0.4,
+   "indexDecay": 2,
+   "indexSustain": 0.1,
+   "decay": 6
+  },
+  "fm3": {
+   "level": 0.08,
+   "ratio": 5.4,
+   "modRatio": 1,
+   "index": 0.2,
+   "indexDecay": 1,
+   "indexSustain": 0.1,
+   "decay": 3
+  },
+  "halo": {
+   "gainDb": -7,
+   "attack": 0.8,
+   "sustain": 16,
+   "release": 4,
+   "detuneCents": 3,
+   "brightness": 0.45,
+   "width": 0.75,
+   "harmonics": 5
+  },
+  "shimmer": {
+   "gainDb": -20,
+   "attack": 1.6,
+   "sustain": 6,
+   "release": 4,
+   "brightness": 0.35,
+   "motion": 0.9,
+   "motionSeconds": 8,
+   "width": 1
+  }
+ }
+}

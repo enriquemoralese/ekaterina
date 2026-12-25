@@ -1,0 +1,109 @@
+{
+ "name": "Terrace Chord",
+ "category": "Synths",
+ "description": "Warm stab for house chords, with echoes",
+ "parameters": {
+  "attack": 4,
+  "release": 0.3,
+  "dynamics": 0.35,
+  "echo": 0.42,
+  "echoTime": 4,
+  "echoRepeats": 0.6,
+  "space": 0.2,
+  "spaceLength": 2,
+  "spaceType": 1,
+  "tape": 0.12,
+  "tapeAge": 0.1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "unisonCents": 8,
+   "width": 0.9,
+   "driftCents": 2,
+   "freePhase": 0,
+   "pulseWidth": 0.35,
+   "pulseMotion": 0.15,
+   "pulseHz": 0.25,
+   "sub": 0.2
+  },
+  "eq": {
+   "highpassHz": 60,
+   "highShelfHz": 5000,
+   "highShelfDb": -1,
+   "presenceHz": 3000,
+   "presenceDb": -1,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "reverb": {
+   "mix": 0.16,
+   "decay": 1.4,
+   "predelayMs": 15,
+   "dampingHz": 4500,
+   "size": 0.8,
+   "modulation": 0.5,
+   "lowCutHz": 260
+  },
+  "master": {
+   "gainDb": -0.4
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2.5,
+   "semitones": 0
+  },
+  "osc2": {
+   "level": 0.8,
+   "wave": 1,
+   "semitones": 0,
+   "cents": 2
+  },
+  "osc3": {
+   "level": 0.4,
+   "wave": 2,
+   "semitones": 12,
+   "cents": -4
+  },
+  "ladder": {
+   "cutoffHz": 700,
+   "resonance": 0.35,
+   "drive": 0,
+   "keyTrack": 0.5,
+   "envOctaves": 2.1,
+   "touch": 1.0,
+   "motion": 0.2,
+   "motionSeconds": 6
+  },
+  "filterEnv": {
+   "attack": 0.007,
+   "decay": 0.6,
+   "sustain": 0,
+   "release": 0.35
+  },
+  "ampEnv": {
+   "attack": 0.008,
+   "decay": 1.4,
+   "sustain": 0,
+   "release": 0.4
+  },
+  "pad": {
+   "gainDb": -24,
+   "attack": 0.3,
+   "release": 1.2,
+   "shape": 0.2,
+   "cutoffHz": 700,
+   "detuneCents": 10,
+   "driftCents": 4,
+   "motion": 0.4,
+   "width": 0.9,
+   "sub": 0
+  }
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "name": "Midnight Mass",
+ "category": "Pads",
+ "description": "Low, dark choir under stone",
+ "samples": "studio_choir/map.json",
+ "parameters": {
+  "attack": 60,
+  "release": 2.5,
+  "dynamics": 0.3,
+  "space": 0.36,
+  "spaceLength": 7,
+  "spaceType": 4,
+  "width": 0.85
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 1.2,
+   "release": 2.6
+  },
+  "eq": {
+   "highpassHz": 35,
+   "lowShelfHz": 160,
+   "lowShelfDb": 2,
+   "presenceHz": 3000,
+   "presenceDb": -4,
+   "highShelfHz": 3500,
+   "highShelfDb": -9
+  },
+  "reverb": {
+   "mix": 0.38,
+   "decay": 7,
+   "predelayMs": 40,
+   "dampingHz": 2600,
+   "size": 1.7,
+   "modulation": 0.35,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -4.1
+  },
+  "synth": {
+   "gainDb": -15,
+   "unison": 1,
+   "driftCents": 4,
+   "width": 0.2,
+   "sub": 0.5,
+   "subOctave": 1
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0
+  },
+  "ladder": {
+   "cutoffHz": 180,
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0.5,
+   "motion": 1.3,
+   "motionSeconds": 16,
+   "envOctaves": 1.6
+  },
+  "ampEnv": {
+   "attack": 2.6,
+   "decay": 1,
+   "sustain": 1,
+   "release": 3.5
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2,
+   "hardCutoff": 7,
+   "minimumHz": 380
+  },
+  "osc2": {
+   "level": 0.6,
+   "wave": 1,
+   "cents": 4
+  },
+  "filterEnv": {
+   "attack": 5,
+   "decay": 1,
+   "sustain": 1,
+   "release": 3
+  }
+ }
+}

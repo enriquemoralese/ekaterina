@@ -1,0 +1,69 @@
+{
+ "name": "Candle Organ",
+ "category": "Pads",
+ "description": "Small pipes by candlelight, slow and sacred",
+ "samples": "studio_pipe/map.json",
+ "parameters": {
+  "attack": 5,
+  "release": 1.6,
+  "dynamics": 0.25,
+  "space": 0.38,
+  "spaceLength": 5.5,
+  "spaceType": 0,
+  "width": 1.2
+ },
+ "patch": {
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 220,
+   "lowShelfDb": -1.5,
+   "highShelfHz": 5000,
+   "highShelfDb": -4,
+   "presenceHz": 2800,
+   "presenceDb": -2.5,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 140
+  },
+  "sample": {
+   "enabled": 1,
+   "gainDb": -20,
+   "attack": 0.5,
+   "release": 1.4
+  },
+  "pad": {
+   "gainDb": -19,
+   "attack": 0.5,
+   "release": 2.5,
+   "shape": 0,
+   "wave": 0,
+   "cutoffHz": 900,
+   "q": 0.5,
+   "detuneCents": 5,
+   "driftCents": 5,
+   "motion": 0.7,
+   "motionSeconds": 9,
+   "width": 0.85,
+   "sub": 0.15
+  },
+  "reverb": {
+   "mix": 0.38,
+   "decay": 5.5,
+   "predelayMs": 35,
+   "dampingHz": 3800,
+   "size": 1.7,
+   "modulation": 0.6,
+   "lowCutHz": 260
+  },
+  "master": {
+   "gainDb": -8.0
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 6,
+   "hardCutoff": 16,
+   "minimumHz": 700
+  }
+ }
+}

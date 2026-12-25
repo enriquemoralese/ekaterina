@@ -6,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import soundfile as sf
+from scipy.signal import butter, sosfiltfilt
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -127,3 +129,105 @@ def test_no_loop_has_a_bump(name):
         assert level.max() - np.median(level) < 6, z["root"]
         middle = loop.mean(axis=1)
         assert 10 * np.log10((loop**2).mean() / (middle**2).mean()) < 3, z["root"]
+
+
+def struck_note(strike: float) -> np.ndarray:
+    t = np.arange(int(1.5 * SR)) / SR
+    body = np.sin(2 * np.pi * 440 * t) * np.exp(-t)
+    return ((body + strike * np.sin(2 * np.pi * 2400 * t) * np.exp(-t / 0.006)) * np.minimum(t / 0.001, 1))[:, None] * np.ones(2)
+
+
+def strike_over_body(y: np.ndarray) -> float:
+    return 20 * np.log10(np.abs(y[: int(0.06 * SR)]).max() / np.sqrt(np.mean(y[: int(0.4 * SR)] ** 2)))
+
+
+def test_a_loud_strike_is_held_to_its_limit_and_the_ring_is_kept():
+    raw = struck_note(12.0)
+    held = recorded.even_strike(raw, 13.0)
+    assert strike_over_body(raw) > 16
+    assert strike_over_body(held) == pytest.approx(13.0, abs=0.2)
+    ring = slice(int(0.12 * SR), None)
+    ratio = held[ring][np.abs(raw[ring]) > 0.05] / raw[ring][np.abs(raw[ring]) > 0.05]
+    assert np.ptp(ratio) < 1e-9
+    assert np.sqrt(np.mean(held[: int(0.4 * SR)] ** 2)) == pytest.approx(1.0)
+
+
+def test_a_strike_within_the_limit_only_changes_level():
+    raw = struck_note(1.0)
+    held = recorded.even_strike(raw, 13.0)
+    assert np.allclose(held, raw / np.sqrt(np.mean(raw[: int(0.4 * SR)] ** 2)))
+
+
+def test_a_recording_that_leans_is_centred_and_its_middle_is_kept():
+    t = np.arange(2 * SR) / SR
+    rng = np.random.default_rng(3)
+    note, room = np.sin(2 * np.pi * 523 * t), 0.1 * rng.standard_normal((len(t), 2))
+    raw = note[:, None] * np.array([1.0, 0.25]) + room
+    even = recorded.narrowed(raw)
+    left, right = np.sqrt(np.mean(even**2, axis=0))
+    assert abs(20 * np.log10(left / right)) < 0.2
+    assert np.allclose(even.mean(axis=1), raw.mean(axis=1))
+
+
+@pytest.mark.parametrize("name", ["studio_ensemble", "studio_glass", "horns", "bowed_vibes", "vibraphone", "hand_chimes", "glockenspiel", "tubular_bells"])
+def test_no_note_of_a_recorded_set_sits_to_one_side(name):
+    folder = BUILT / name
+    for zone in json.loads((folder / "map.json").read_text())["zones"]:
+        left, right = np.sqrt(np.mean(sf.read(folder / zone["file"], always_2d=True)[0] ** 2, axis=0))
+        assert abs(20 * np.log10(left / right)) < 1.5, zone["file"]
+
+
+def test_ticks_of_the_bow_go_and_the_note_stays():
+    t = np.arange(2 * SR) / SR
+    note = 0.2 * np.sin(2 * np.pi * 880 * t) + 0.002 * np.sin(2 * np.pi * 5280 * t)
+    ticks = np.zeros_like(t)
+    rng = np.random.default_rng(5)
+    for at in (20000, 48000, 70000):
+        ticks[at : at + 200] = 0.03 * rng.standard_normal(200) * np.hanning(200)
+    over = lambda x: np.abs(recorded.highpass(x, 7000)).max()
+    clean = recorded.without_ticks(np.repeat((note + ticks)[:, None], 2, axis=1))
+    assert over(clean[:, 0]) < 0.25 * over(note + ticks)
+    still = np.ones(len(t), bool)
+    for at in (20000, 48000, 70000):
+        still[at - 600 : at + 800] = False
+    assert np.abs(clean[still, 0] - note[still]).max() < 1e-4
+
+
+@pytest.mark.parametrize("name", ["studio_glass", "bowed_vibes"])
+def test_bowed_sets_have_no_loud_ticks(name):
+    folder = BUILT / name
+    for zone in json.loads((folder / "map.json").read_text())["zones"]:
+        x = recorded.highpass(sf.read(folder / zone["file"], always_2d=True)[0].mean(axis=1), 7000)
+        level = np.sqrt(np.mean(x[: len(x) // 96 * 96].reshape(-1, 96) ** 2, axis=1)) + 1e-9
+        assert (level / recorded.median_filter(level, 101)).max() < 4, zone["file"]
+
+
+@pytest.mark.parametrize("name", list(recorded.RINGING))
+def test_no_strike_of_a_built_set_passes_its_limit(name):
+    folder = BUILT / name
+    for zone in json.loads((folder / "map.json").read_text())["zones"]:
+        assert strike_over_body(sf.read(folder / zone["file"], always_2d=True)[0]) < recorded.RINGING[name].strike_db + 0.3, zone["file"]
+
+
+@pytest.mark.parametrize("name", list(recorded.RINGING))
+def test_the_fundamental_of_a_strike_stays_in_the_middle(name):
+    folder = BUILT / name
+    for zone in json.loads((folder / "map.json").read_text())["zones"]:
+        y, rate = sf.read(folder / zone["file"], always_2d=True)
+        hz = 440 * 2 ** ((zone["root"] - 69) / 12)
+        note = sosfiltfilt(butter(2, (0.95 * hz, 1.05 * hz), "bandpass", fs=rate, output="sos"), y[: 3 * rate], axis=0)
+        side = 0.5 * (note[:, 0] - note[:, -1])
+        assert np.mean(side**2) < 0.03 * np.mean(y[: 3 * rate].mean(axis=1) ** 2), zone["file"]
+
+
+def test_the_side_never_grows_and_both_sides_match_whatever_the_partials():
+    t = np.arange(2 * SR) / SR
+    tone = lambda hz: np.sin(2 * np.pi * hz * t)
+    balance = lambda y: 10 * np.log10(np.mean(y[:, 0] ** 2) / np.mean(y[:, 1] ** 2))
+    for bright in (0.40, 0.43, 0.44):
+        middle, side = tone(130) + bright * tone(1000), 0.02 * tone(1000) + 0.05 * tone(1700)
+        out = recorded.narrowed(np.stack([middle + side, middle - side], 1))
+        assert np.std(out[:, 0] - out[:, 1]) < 1.1 * np.std(2 * side)
+        assert abs(balance(out)) < 0.1
+    left, right = tone(1046) + 0.8 * tone(1778) + 0.1 * tone(5648), tone(1046) + 0.1 * tone(1778) + 0.8 * tone(5648)
+    assert abs(balance(recorded.narrowed(np.stack([left, right], 1), 1.6 * 1046))) < 0.1

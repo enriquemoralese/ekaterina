@@ -1,0 +1,50 @@
+{
+ "name": "Long Way Home",
+ "category": "Keys",
+ "description": "Wooden upright and nostalgic strings",
+ "samples": "knight_ms/map.json",
+ "parameters": {
+  "dynamics": 0.5,
+  "studioSource": 6,
+  "studio": 0.11,
+  "release": 1.1,
+  "space": 0.26,
+  "spaceType": 2,
+  "width": 0.95
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 5,
+   "hardCutoff": 30,
+   "minimumHz": 400
+  },
+  "eq": {
+   "highpassHz": 50,
+   "lowShelfHz": 200,
+   "lowShelfDb": 0.5,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "highShelfHz": 5000,
+   "highShelfDb": -5
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "master": {
+   "gainDb": 3.2
+  },
+  "reverb": {
+   "decay": 2.4,
+   "predelayMs": 14,
+   "dampingHz": 4200,
+   "size": 0.9,
+   "modulation": 0.3,
+   "lowCutHz": 220
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

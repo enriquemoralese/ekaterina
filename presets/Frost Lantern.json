@@ -1,0 +1,94 @@
+{
+ "name": "Frost Lantern",
+ "category": "Bells",
+ "description": "Cold glass with a light that stays inside",
+ "samples": "studio_glass/map.json",
+ "parameters": {
+  "release": 1.8,
+  "dynamics": 0.45,
+  "space": 0.28,
+  "spaceLength": 4,
+  "spaceType": 1,
+  "width": 1.1
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -23.5,
+   "attack": 0.45,
+   "release": 3
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.002,
+   "tailRings": 1,
+   "release": 3,
+   "touch": 0.6,
+   "detuneCents": 3,
+   "width": 0.6,
+   "click": 0
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 1.1,
+   "indexDecay": 0.7,
+   "indexSustain": 0.08,
+   "decay": 8
+  },
+  "fm2": {
+   "level": 0.28,
+   "ratio": 2.76,
+   "modRatio": 3.5,
+   "index": 0.66,
+   "indexDecay": 0.35,
+   "indexSustain": 0.03,
+   "decay": 2.2
+  },
+  "fm3": {
+   "level": 0.12,
+   "ratio": 5.4,
+   "modRatio": 1.4,
+   "index": 0.4,
+   "indexDecay": 0.15,
+   "indexSustain": 0,
+   "decay": 0.5
+  },
+  "pad": {
+   "gainDb": -18,
+   "attack": 0.5,
+   "release": 3,
+   "shape": 0,
+   "cutoffHz": 1000,
+   "detuneCents": 1.5,
+   "driftCents": 1.5,
+   "motion": 0.4,
+   "width": 0.6,
+   "sub": 0,
+   "octave": 1
+  },
+  "eq": {
+   "highpassHz": 120,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6,
+   "highShelfHz": 7000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 4,
+   "predelayMs": 25,
+   "dampingHz": 7000,
+   "size": 1.4,
+   "modulation": 0.7,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -7.1
+  }
+ }
+}

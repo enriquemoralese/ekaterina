@@ -4,14 +4,13 @@
 Goal: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass. Enrique approves interface and sounds at the end, before the merge to `main`.
 - [x] Phase 1, engine and measuring. Synth layer (`engine/Synth.h`): three band-limited oscillators, up to 5 unison voices each, drift, 24 dB ladder, filter envelope, sub, vowels, legato glide. New last parameter `layerSynth`. Nine new recorded sets. `blend` and `spaceType` play in the renderer. Browser with seven tabs in two rows. Four sounds hidden (`"hidden": true`); old songs that use them still open. All sounds at -30 LUFS except the hidden ones. The 30 old sounds rendered bit-identical before the drive and gain changes (60 renders).
 - [x] Phase 2, sound map: `docs/SOUNDMAP.md`, 76 cards.
-- [ ] Phase 3, swarm: one agent per card, work in `build/swarm/<name>/`. A card is done when its `final/` holds two levelled finalists and its agent reported.
-  - Done (24/12/2026, 21:55): every Key, every Pad but First Light, and Silver Thread, Moon Chimes and Pearl.
-  - Not started: the Bells Star Dust, Obsidian, Snow Globe, Prism, Blue Motor, Rain Temple and Titan; the 10 Synths; the 5 Basses.
-  - Pianos: `sample.aligned` 1 in every finalist that plays accurate_ms, noct_ms or knight_ms (it keeps the level even from soft to hard touch).
-  - To repair in the sets: the strike of hand_chimes root 81 (9 dB over its neighbours) and glockenspiel 108, then level again the finalists that use them.
-  - For the judges: Attic Upright, Cold Hands and Old Photographs are close to each other (3.3 to 4.6).
-- [ ] Phase 4, judges, three per family.
-- [ ] Phase 5, tests, install, docs, delivery.
+- [x] Phase 3, swarm: 76 agents, one per card, two finalists each (152 presets, all measured).
+- [x] Phase 4, judges: three per family with clean context and hidden authorship (defects, redundancy, card and taste). One winner per card; where two judges agreed, that one shipped, with these exceptions: Obsidian B and Red Eye A for a clear note and a body that lives after the strike, Golden Hour B with half its sub-octave, Round Sub B because its card asks to be heard on small speakers, Honey Poly B and Silk Lead A for steadier and less flute-like tone.
+  - Proven problems fixed before shipping: random oscillator phases that changed the level of a repeated note by up to 10 dB (Raindrop Pluck, Black Comet, Mercury Lead, Phantom Voice), two octave layers that cancelled (Warm Current), recordings that leaned up to 13 dB to one side, ticks in the bowed glasses, strikes up to 9 dB over their neighbours, a vibraphone note led by a partial, Dusk Harmonium 3.8 from Candle Organ (now it plays the reed set).
+  - Every winner was played on every semitone of its register: the largest step against its neighbours is 5.1 dB (Soft Piano has 6.1).
+  - Pairs between 4.0 and 5.0, each with its own use: Attic Upright and Cold Hands 4.6, Soft Piano and Two Rooms 4.8, Attic Upright and Old Photographs 4.9, Amber Brass and Tape Garden 4.9, Paper Moon and Two Rooms 4.9.
+- [ ] Phase 5, tests, install, docs, delivery. Enrique has not heard any of the 76 sounds.
+- Open for Enrique: `sample.aligned` 1 would also even the touch of Soft Piano, Ambient Piano, Midnight Echo and Toronto Nights, but it changes approved sounds. The release `samples-1` on GitHub lacks the sets added on 24/12/2026.
 
 Songs saved before 23/12/2026 (no recipe) may change in volume: about -4 dB for most sounds, Ambient Piano -3.9, Soft Piano -2.4, Glass Pad +2.7; Warm Pad and the four hidden ones stay. Velvet Rhodes, Vesper Organ, Dark Toll and Violet Analog also have less drive. Studio instruments follow the tuning curve above C5 now (up to 8 cents higher); no shipped sound used them, an old song that raised Studio may notice.
 

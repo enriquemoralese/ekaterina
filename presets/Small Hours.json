@@ -1,0 +1,107 @@
+{
+ "name": "Small Hours",
+ "category": "Keys",
+ "description": "Hollow, round organ for a late dance floor",
+ "parameters": {
+  "attack": 3,
+  "release": 0.18,
+  "dynamics": 0.35,
+  "space": 0.18,
+  "spaceLength": 0.9,
+  "spaceType": 2,
+  "chorus": 0.12,
+  "chorusRate": 0.7
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 200,
+   "lowShelfDb": 0,
+   "highShelfHz": 5000,
+   "highShelfDb": -4,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "reverb": {
+   "mix": 0.18,
+   "decay": 0.9,
+   "predelayMs": 8,
+   "dampingHz": 4000,
+   "size": 0.6,
+   "modulation": 0.3,
+   "lowCutHz": 260
+  },
+  "master": {
+   "gainDb": -1.6
+  },
+  "synth": {
+   "gainDb": 0,
+   "driftCents": 3,
+   "width": 0.35,
+   "sub": 0.12,
+   "subOctave": 1
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1,
+   "semitones": 0
+  },
+  "osc2": {
+   "level": 0.22,
+   "wave": 0,
+   "semitones": 12
+  },
+  "osc3": {
+   "level": 0.22,
+   "wave": 0,
+   "semitones": 19,
+   "cents": 1.955
+  },
+  "ladder": {
+   "cutoffHz": 1500,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0.5,
+   "envOctaves": 1,
+   "touch": 1,
+   "motion": 0.15,
+   "motionSeconds": 5
+  },
+  "filterEnv": {
+   "attack": 0.003,
+   "decay": 0.5,
+   "sustain": 0.2,
+   "release": 0.25
+  },
+  "ampEnv": {
+   "attack": 0.007,
+   "decay": 1.6,
+   "sustain": 0.35,
+   "release": 0.3
+  },
+  "fm": {
+   "gainDb": -9,
+   "attack": 0.004,
+   "release": 0.12,
+   "touch": 0.8,
+   "detuneCents": 1,
+   "width": 0.3
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 3,
+   "modRatio": 1,
+   "index": 0,
+   "indexDecay": 0.2,
+   "indexSustain": 0,
+   "decay": 0.3
+  }
+ }
+}

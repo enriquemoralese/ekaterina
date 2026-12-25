@@ -1,0 +1,75 @@
+{
+ "name": "Polar Lights",
+ "category": "Pads",
+ "description": "Pure glass light, drifting slowly",
+ "samples": "studio_glass/map.json",
+ "parameters": {
+  "space": 0.28,
+  "spaceLength": 7.5,
+  "spaceType": 4,
+  "dynamics": 0.3,
+  "release": 3,
+  "width": 0.8
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 1.1,
+   "release": 3
+  },
+  "synth": {
+   "gainDb": -19,
+   "unison": 3,
+   "unisonCents": 3,
+   "width": 0.5,
+   "driftCents": 2
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0,
+   "semitones": 0
+  },
+  "ladder": {
+   "cutoffHz": 4000,
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0.5,
+   "motion": 0
+  },
+  "ampEnv": {
+   "attack": 1.8,
+   "decay": 1,
+   "sustain": 1,
+   "release": 4
+  },
+  "shimmer": {
+   "gainDb": -27,
+   "attack": 3,
+   "release": 5,
+   "brightness": 0.35,
+   "motion": 1,
+   "motionSeconds": 13,
+   "width": 1
+  },
+  "eq": {
+   "highpassHz": 40,
+   "presenceHz": 3000,
+   "presenceDb": -1,
+   "highShelfHz": 6500,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "predelayMs": 35,
+   "dampingHz": 5500,
+   "size": 1.5,
+   "modulation": 0.35,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -5.1
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "name": "Prism",
+ "category": "Bells",
+ "description": "Clean digital bell, wide and bright",
+ "parameters": {
+  "release": 1.3,
+  "dynamics": 0.4,
+  "chorus": 0.5,
+  "chorusRate": 0.3,
+  "space": 0.18,
+  "spaceLength": 2.6,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 2.5,
+   "touch": 0.65,
+   "detuneCents": 1.4,
+   "width": 0.85,
+   "click": 0
+  },
+  "fm1": {
+   "level": 0.8,
+   "ratio": 1,
+   "modRatio": 7,
+   "index": 1.0,
+   "indexDecay": 1.9,
+   "indexSustain": 0.16,
+   "decay": 12
+  },
+  "fm2": {
+   "level": 0.34,
+   "ratio": 3.5,
+   "modRatio": 1,
+   "index": 0.35,
+   "indexDecay": 1.5,
+   "indexSustain": 0.1,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0.3,
+   "ratio": 1,
+   "modRatio": 2.5,
+   "index": 1.1,
+   "indexDecay": 1.8,
+   "indexSustain": 0.2,
+   "decay": 11
+  },
+  "eq": {
+   "highpassHz": 90,
+   "highShelfHz": 6000,
+   "highShelfDb": 1.5,
+   "presenceHz": 3200,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 18,
+   "dampingHz": 8000,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -11.2
+  },
+  "halo": {
+   "gainDb": -16,
+   "attack": 0.05,
+   "sustain": 13,
+   "release": 2,
+   "detuneCents": 2,
+   "brightness": 0.15,
+   "width": 0.5,
+   "harmonics": 2
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "name": "Honey Poly",
+ "category": "Synths",
+ "description": "Warm, close poly for slow chords",
+ "parameters": {
+  "attack": 5,
+  "release": 0.8,
+  "dynamics": 0.35,
+  "chorus": 0.24,
+  "chorusRate": 0.25,
+  "space": 0.22,
+  "spaceLength": 2.2,
+  "spaceType": 0,
+  "studio": 0.2,
+  "studioSource": 0,
+  "width": 1.4
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 0.7,
+   "driftCents": 3,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1.9,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 1,
+   "cents": 2,
+   "semitones": -12
+  },
+  "ladder": {
+   "cutoffHz": 720,
+   "resonance": 0.12,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "envOctaves": 1.9,
+   "touch": 1.0,
+   "motion": 0.15,
+   "motionSeconds": 9
+  },
+  "filterEnv": {
+   "attack": 0.01,
+   "decay": 1.8,
+   "sustain": 0.45,
+   "release": 0.9
+  },
+  "ampEnv": {
+   "attack": 0.01,
+   "decay": 5,
+   "sustain": 0.65,
+   "release": 1.6
+  },
+  "eq": {
+   "highpassHz": 50,
+   "presenceHz": 3000,
+   "presenceDb": -2
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "reverb": {
+   "dampingHz": 4500,
+   "predelayMs": 20,
+   "lowCutHz": 240,
+   "modulation": 0.5
+  },
+  "osc3": {
+   "level": 0.2,
+   "wave": 2,
+   "semitones": 12,
+   "cents": 3
+  },
+  "master": {
+   "gainDb": -3.7
+  }
+ }
+}

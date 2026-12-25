@@ -1,0 +1,99 @@
+{
+ "name": "Faded Summer",
+ "category": "Synths",
+ "description": "Hollow, aged poly with a soft glow",
+ "parameters": {
+  "attack": 5,
+  "release": 0.6,
+  "dynamics": 0.35,
+  "tape": 0.2,
+  "tapeAge": 0.7,
+  "chorus": 0.15,
+  "chorusRate": 0.2,
+  "space": 0.22,
+  "spaceLength": 2.0,
+  "spaceType": 0,
+  "width": 1.45
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "predelayMs": 18,
+   "dampingHz": 3800,
+   "size": 0.9,
+   "modulation": 0.5,
+   "lowCutHz": 240
+  },
+  "filterEnv": {
+   "attack": 0.008,
+   "decay": 1.8,
+   "sustain": 0.3,
+   "release": 0.6
+  },
+  "ampEnv": {
+   "attack": 0.01,
+   "decay": 3.5,
+   "sustain": 0.42,
+   "release": 0.7
+  },
+  "master": {
+   "gainDb": -4.1
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 1,
+   "driftCents": 4,
+   "freePhase": 0,
+   "pulseWidth": 0.42,
+   "pulseMotion": 0.2,
+   "pulseHz": 0.11
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 1,
+   "semitones": 12,
+   "cents": 3
+  },
+  "ladder": {
+   "cutoffHz": 700,
+   "resonance": 0.14,
+   "drive": 0,
+   "keyTrack": 0.5,
+   "envOctaves": 1.6,
+   "touch": 0.9,
+   "motion": 0.2,
+   "motionSeconds": 9
+  },
+  "pad": {
+   "gainDb": -23,
+   "attack": 0.7,
+   "release": 1.0,
+   "wave": 0.0,
+   "shape": 0.1,
+   "cutoffHz": 1000,
+   "detuneCents": 6,
+   "driftCents": 4,
+   "motion": 0.4,
+   "motionSeconds": 11,
+   "sub": 0,
+   "width": 0.9
+  }
+ }
+}

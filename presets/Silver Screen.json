@@ -1,0 +1,56 @@
+{
+ "name": "Silver Screen",
+ "category": "Pads",
+ "description": "Tender strings from an old film",
+ "samples": "studio_ensemble/map.json",
+ "parameters": {
+  "dynamics": 0.3,
+  "release": 1.4,
+  "tape": 0.14,
+  "tapeAge": 0.65,
+  "space": 0.32,
+  "spaceLength": 3.2,
+  "spaceType": 3
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.4,
+   "release": 1.4
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "highShelfHz": 5000,
+   "highShelfDb": -5
+  },
+  "reverb": {
+   "lowCutHz": 220,
+   "dampingHz": 4000,
+   "predelayMs": 25,
+   "modulation": 0.4
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2.2,
+   "hardCutoff": 9,
+   "minimumHz": 900
+  },
+  "pad": {
+   "gainDb": -32,
+   "attack": 0.8,
+   "release": 1.8,
+   "cutoffHz": 800,
+   "detuneCents": 9,
+   "driftCents": 5,
+   "sub": 0
+  },
+  "master": {
+   "gainDb": -6.4
+  }
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "name": "Raindrop Pluck",
+ "category": "Synths",
+ "description": "Round, wistful pluck like rain on a window",
+ "parameters": {
+  "release": 1.8,
+  "attack": 1.5,
+  "dynamics": 0.45,
+  "drive": 0,
+  "echo": 0.12,
+  "echoTime": 4,
+  "echoRepeats": 0.35,
+  "space": 0.28,
+  "spaceLength": 4.5,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "lowCutHz": 250,
+   "predelayMs": 22,
+   "dampingHz": 5000
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -1.5
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "driftCents": 2,
+   "pulseWidth": 0.46,
+   "pulseMotion": 0.25,
+   "pulseHz": 0.13,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.6,
+   "wave": 1,
+   "cents": 0
+  },
+  "ladder": {
+   "cutoffHz": 420,
+   "resonance": 0.14,
+   "drive": 0,
+   "keyTrack": 0.7,
+   "envOctaves": 2.9,
+   "touch": 2.4,
+   "motion": 0.2,
+   "motionSeconds": 9
+  },
+  "filterEnv": {
+   "attack": 0.004,
+   "decay": 0.9,
+   "sustain": 0.0,
+   "release": 0.6
+  },
+  "ampEnv": {
+   "attack": 0.004,
+   "decay": 4.0,
+   "sustain": 0.0,
+   "release": 1.8
+  },
+  "halo": {
+   "gainDb": -20,
+   "attack": 0.4,
+   "sustain": 5,
+   "release": 2.5,
+   "detuneCents": 3,
+   "brightness": 0.15,
+   "harmonics": 2
+  }
+ }
+}

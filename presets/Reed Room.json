@@ -1,0 +1,66 @@
+{
+ "name": "Reed Room",
+ "category": "Keys",
+ "description": "Hollow, vulnerable reeds with a slow sway",
+ "samples": "studio_reed/map.json",
+ "parameters": {
+  "release": 0.6,
+  "dynamics": 0.45,
+  "space": 0.2,
+  "spaceLength": 1.8,
+  "spaceType": 0,
+  "chorus": 0.16,
+  "chorusRate": 0.15,
+  "tape": 0.12,
+  "tapeAge": 0.2
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.02,
+   "release": 0.4
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 220,
+   "lowShelfDb": 2,
+   "highShelfHz": 5000,
+   "highShelfDb": -3,
+   "presenceHz": 3000,
+   "presenceDb": -1.5
+  },
+  "reverb": {
+   "decay": 1.4,
+   "predelayMs": 12,
+   "dampingHz": 4000,
+   "size": 0.8,
+   "modulation": 0.4,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 130
+  },
+  "master": {
+   "gainDb": -2.2
+  },
+  "fm": {
+   "gainDb": -24,
+   "attack": 0.4,
+   "release": 0.6,
+   "touch": 0.5,
+   "detuneCents": 0.12,
+   "width": 0.5,
+   "tremolo": 0.32,
+   "tremoloHz": 0.5
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 2,
+   "index": 0.9,
+   "indexDecay": 3,
+   "indexSustain": 0.6,
+   "decay": 9
+  }
+ }
+}

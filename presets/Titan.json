@@ -1,0 +1,116 @@
+{
+ "name": "Titan",
+ "category": "Bells",
+ "description": "Giant dark bell with strings that swell",
+ "samples": "tubular_bells/map.json",
+ "parameters": {
+  "release": 3.5,
+  "dynamics": 0.4,
+  "space": 0.32,
+  "spaceLength": 6.5,
+  "spaceType": 4,
+  "studio": 0.035,
+  "studioSource": 6,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -23
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2,
+   "hardCutoff": 5,
+   "minimumHz": 500
+  },
+  "fm": {
+   "gainDb": -6,
+   "attack": 0.006,
+   "release": 4,
+   "tailRings": 1,
+   "touch": 0.6,
+   "detuneCents": 0.3,
+   "width": 0.5
+  },
+  "fm1": {
+   "level": 0.9,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 0.35,
+   "indexDecay": 1.8,
+   "indexSustain": 0.1,
+   "decay": 12
+  },
+  "fm2": {
+   "level": 0.3,
+   "ratio": 0.5,
+   "modRatio": 1.4,
+   "index": 0.4,
+   "indexDecay": 2.5,
+   "indexSustain": 0.1,
+   "decay": 11
+  },
+  "synth": {
+   "gainDb": -4,
+   "unison": 2,
+   "unisonCents": 6,
+   "width": 0.95,
+   "driftCents": 5
+  },
+  "osc1": {
+   "level": 0.8,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.2,
+   "wave": 1.5,
+   "semitones": -12,
+   "cents": 3
+  },
+  "ladder": {
+   "cutoffHz": 650,
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "envOctaves": 1.9,
+   "touch": 0.8,
+   "motion": 0.3,
+   "motionSeconds": 11
+  },
+  "filterEnv": {
+   "attack": 2.4,
+   "decay": 9,
+   "sustain": 0.5,
+   "release": 2
+  },
+  "ampEnv": {
+   "attack": 2.0,
+   "decay": 16,
+   "sustain": 0.5,
+   "release": 3.5
+  },
+  "eq": {
+   "highpassHz": 42,
+   "lowShelfHz": 160,
+   "lowShelfDb": 0,
+   "highShelfHz": 3800,
+   "highShelfDb": -8,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 30,
+   "dampingHz": 3200,
+   "size": 1.8,
+   "modulation": 0.5,
+   "lowCutHz": 230
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -8.2
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "name": "Amber Brass",
+ "category": "Synths",
+ "description": "Warm synth brass for wide chords",
+ "parameters": {
+  "attack": 5,
+  "release": 0.6,
+  "dynamics": 0.35,
+  "drive": 0,
+  "chorus": 0.42,
+  "chorusRate": 0.2,
+  "space": 0.2,
+  "spaceLength": 2.2,
+  "spaceType": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "unisonCents": 9,
+   "width": 1,
+   "driftCents": 3,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.26,
+   "wave": 2,
+   "cents": 7
+  },
+  "ladder": {
+   "cutoffHz": 310,
+   "resonance": 0.1,
+   "drive": 0,
+   "keyTrack": 0.65,
+   "envOctaves": 2.75,
+   "touch": 0.9,
+   "motion": 0.15,
+   "motionSeconds": 9
+  },
+  "filterEnv": {
+   "attack": 0.11,
+   "decay": 2.2,
+   "sustain": 0.62,
+   "release": 0.6
+  },
+  "ampEnv": {
+   "attack": 0.12,
+   "decay": 3,
+   "sustain": 0.85,
+   "release": 0.7
+  },
+  "eq": {
+   "highpassHz": 55,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -2
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "reverb": {
+   "predelayMs": 20,
+   "dampingHz": 4500,
+   "lowCutHz": 220
+  },
+  "osc3": {
+   "level": 0.26,
+   "wave": 2,
+   "cents": -2.5
+  },
+  "master": {
+   "gainDb": -5.2
+  }
+ }
+}

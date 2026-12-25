@@ -1,0 +1,48 @@
+{
+ "name": "Two Rooms",
+ "category": "Keys",
+ "description": "A close piano and a faraway one answering",
+ "samples": "noct_ms/map.json",
+ "blend": "Soft Piano",
+ "parameters": {
+  "release": 0.8,
+  "dynamics": 0.5,
+  "space": 0.1,
+  "spaceLength": 0.9,
+  "spaceType": 2,
+  "blend": 0.24,
+  "blendOctave": 1,
+  "width": 0.65,
+  "echo": 0.26,
+  "echoTime": 6,
+  "echoRepeats": 0.3
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2.6,
+   "hardCutoff": 13,
+   "minimumHz": 400
+  },
+  "eq": {
+   "highpassHz": 75,
+   "lowShelfHz": 200,
+   "lowShelfDb": 0,
+   "highShelfHz": 5000,
+   "highShelfDb": -5,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "master": {
+   "gainDb": -4.5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

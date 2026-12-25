@@ -1,0 +1,73 @@
+{
+ "name": "Black Engine",
+ "category": "Bass",
+ "description": "Dark analog growl over a solid low end",
+ "parameters": {
+  "attack": 3,
+  "release": 0.12,
+  "voiceMode": 1,
+  "glide": 0.04,
+  "space": 0,
+  "dynamics": 0.3,
+  "drive": 0,
+  "width": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "width": 0,
+   "freePhase": 0,
+   "driftCents": 1,
+   "unison": 1,
+   "sub": 0.25,
+   "subOctave": 0,
+   "pulseWidth": 0.12,
+   "pulseMotion": 0.05,
+   "pulseHz": 0.13
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2.4
+  },
+  "ladder": {
+   "cutoffHz": 480,
+   "resonance": 0.5,
+   "drive": 0.2,
+   "keyTrack": 0.35,
+   "envOctaves": 1.8,
+   "touch": 0.8,
+   "motion": 0.45,
+   "motionSeconds": 4
+  },
+  "filterEnv": {
+   "attack": 0.06,
+   "decay": 2.6,
+   "sustain": 0.38,
+   "release": 0.12
+  },
+  "ampEnv": {
+   "attack": 0.003,
+   "decay": 4,
+   "sustain": 0.94,
+   "release": 0.12
+  },
+  "eq": {
+   "highpassHz": 22,
+   "presenceHz": 3000,
+   "presenceDb": -3
+  },
+  "reverb": {
+   "mix": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "master": {
+   "gainDb": 5.2
+  }
+ }
+}

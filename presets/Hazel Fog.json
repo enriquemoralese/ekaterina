@@ -1,0 +1,61 @@
+{
+ "name": "Hazel Fog",
+ "category": "Keys",
+ "description": "Clear piano dissolving into breathy haze",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "release": 1.4,
+  "dynamics": 0.5,
+  "studioSource": 5,
+  "studio": 0.13,
+  "tape": 0,
+  "tapeAge": 0,
+  "chorus": 0,
+  "chorusRate": 0.12,
+  "width": 0.9,
+  "space": 0.42,
+  "spaceLength": 7
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3.5,
+   "hardCutoff": 16,
+   "minimumHz": 420
+  },
+  "eq": {
+   "highpassHz": 55,
+   "lowShelfHz": 180,
+   "lowShelfDb": 0,
+   "highShelfHz": 4200,
+   "highShelfDb": -9,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.42,
+   "decay": 7,
+   "predelayMs": 45,
+   "dampingHz": 4200,
+   "size": 1.7,
+   "modulation": 1.0,
+   "lowCutHz": 240
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -4.1
+  },
+  "air": {
+   "gainDb": -17,
+   "attack": 0.6,
+   "decay": 9,
+   "q": 5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

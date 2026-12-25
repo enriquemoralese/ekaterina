@@ -1,0 +1,99 @@
+{
+ "name": "First Light",
+ "category": "Pads",
+ "description": "Hopeful strings that slowly open",
+ "samples": "studio_ensemble/map.json",
+ "parameters": {
+  "attack": 5,
+  "release": 2.2,
+  "dynamics": 0.3,
+  "width": 1.0,
+  "space": 0.34,
+  "spaceLength": 5.0,
+  "spaceType": 0
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.6,
+   "release": 2.2
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 260,
+   "lowShelfDb": -2,
+   "highShelfHz": 6500,
+   "highShelfDb": 1.5,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "predelayMs": 28,
+   "dampingHz": 7000,
+   "size": 1.6,
+   "modulation": 0.8,
+   "lowCutHz": 260
+  },
+  "shimmer": {
+   "gainDb": -13,
+   "attack": 4,
+   "sustain": 0,
+   "release": 5,
+   "brightness": 1.0,
+   "motion": 0.8,
+   "motionSeconds": 9,
+   "width": 0.9
+  },
+  "pad": {
+   "gainDb": -18,
+   "attack": 2.5,
+   "release": 4,
+   "shape": 0.5,
+   "cutoffHz": 2000,
+   "detuneCents": 6,
+   "driftCents": 3,
+   "motion": 0.7,
+   "motionSeconds": 11,
+   "width": 0.85,
+   "sub": 0.35
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 6,
+   "hardCutoff": 24,
+   "minimumHz": 3000
+  },
+  "synth": {
+   "gainDb": -14,
+   "unison": 1,
+   "width": 0,
+   "driftCents": 3
+  },
+  "osc1": {
+   "level": 0.7,
+   "wave": 0.3,
+   "semitones": -12
+  },
+  "ladder": {
+   "cutoffHz": 700,
+   "resonance": 0,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "touch": 0.3,
+   "motion": 0.1
+  },
+  "ampEnv": {
+   "attack": 1.2,
+   "decay": 4,
+   "sustain": 1,
+   "release": 2.5
+  },
+  "master": {
+   "gainDb": -6.7
+  }
+ }
+}

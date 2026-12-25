@@ -1,0 +1,114 @@
+{
+ "name": "Purple Orbit",
+ "category": "Bells",
+ "description": "Turning bell for hazy, hypnotic loops",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "chorus": 0.16,
+  "chorusRate": 0.15,
+  "space": 0.24,
+  "spaceLength": 4,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.005,
+   "release": 2.2,
+   "tailRings": 1,
+   "touch": 0.95,
+   "detuneCents": 2.5,
+   "width": 0.82,
+   "tremolo": 0.1,
+   "tremoloHz": 0.13
+  },
+  "fm1": {
+   "level": 0.75,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 1.1,
+   "indexDecay": 2.2,
+   "indexSustain": 0.25,
+   "decay": 14
+  },
+  "fm2": {
+   "level": 0.4,
+   "ratio": 2,
+   "modRatio": 5.4,
+   "index": 0.9,
+   "indexDecay": 1.2,
+   "indexSustain": 0.15,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0.12,
+   "ratio": 3.01,
+   "modRatio": 1.41,
+   "index": 0.7,
+   "indexDecay": 0.9,
+   "indexSustain": 0.1,
+   "decay": 3
+  },
+  "synth": {
+   "gainDb": -5,
+   "unison": 2,
+   "unisonCents": 3,
+   "width": 0.9,
+   "driftCents": 3,
+   "vibratoCents": 7,
+   "vibratoHz": 0.16,
+   "vibratoDelay": 0.1
+  },
+  "osc1": {
+   "level": 0.7,
+   "wave": 0.6,
+   "semitones": 0
+  },
+  "osc2": {
+   "level": 0.35,
+   "wave": 0,
+   "semitones": 12
+  },
+  "ladder": {
+   "cutoffHz": 1500,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "envOctaves": 0,
+   "touch": 0.8,
+   "motion": 0.4,
+   "motionSeconds": 7
+  },
+  "ampEnv": {
+   "attack": 0.03,
+   "decay": 15,
+   "sustain": 0,
+   "release": 2.2
+  },
+  "stereo": {
+   "monoBelowHz": 0
+  },
+  "eq": {
+   "highpassHz": 90,
+   "presenceHz": 3000,
+   "presenceDb": -2.5,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "decay": 4,
+   "dampingHz": 5000,
+   "predelayMs": 25,
+   "size": 1.4,
+   "modulation": 0.8,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -7.3
+  }
+ }
+}

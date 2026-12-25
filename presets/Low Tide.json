@@ -1,0 +1,95 @@
+{
+ "name": "Low Tide",
+ "category": "Pads",
+ "description": "The sea at night, dark and slow",
+ "parameters": {
+  "attack": 5,
+  "release": 2.5,
+  "dynamics": 0.28,
+  "space": 0.34,
+  "spaceLength": 6,
+  "spaceType": 0,
+  "width": 1.3
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "eq": {
+   "highpassHz": 32,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "highShelfHz": 4500,
+   "highShelfDb": -6
+  },
+  "reverb": {
+   "mix": 0.34,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 2200,
+   "size": 1.3,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  },
+  "master": {
+   "gainDb": -5.4
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 0.7,
+   "driftCents": 2.5,
+   "sub": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1
+  },
+  "osc2": {
+   "level": 0.25,
+   "wave": 1,
+   "cents": -3
+  },
+  "osc3": {
+   "level": 0.22,
+   "wave": 1,
+   "semitones": 12,
+   "cents": 2
+  },
+  "ladder": {
+   "cutoffHz": 290,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "envOctaves": 1.4,
+   "touch": 0.8,
+   "motion": 0.55,
+   "motionSeconds": 10
+  },
+  "filterEnv": {
+   "attack": 3,
+   "decay": 7,
+   "sustain": 0.4,
+   "release": 3
+  },
+  "ampEnv": {
+   "attack": 1.0,
+   "decay": 6,
+   "sustain": 0.85,
+   "release": 3.5
+  },
+  "halo": {
+   "gainDb": -22,
+   "attack": 2.5,
+   "sustain": 20,
+   "release": 4,
+   "detuneCents": 5,
+   "brightness": 0.1,
+   "width": 1,
+   "harmonics": 3
+  }
+ }
+}

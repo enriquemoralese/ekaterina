@@ -1,0 +1,82 @@
+{
+ "name": "Warm Current",
+ "category": "Bass",
+ "description": "Warm bass that rolls slowly like the sea",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.1,
+  "space": 0,
+  "drive": 0,
+  "dynamics": 0.2,
+  "width": 1.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 0,
+   "width": 1,
+   "subOctave": 0,
+   "sub": 0.35
+  },
+  "osc1": {
+   "level": 0.9,
+   "wave": 1.85,
+   "semitones": 0,
+   "cents": 0
+  },
+  "osc2": {
+   "level": 0.1,
+   "wave": 2,
+   "semitones": 12,
+   "cents": 5
+  },
+  "osc3": {
+   "level": 0.05,
+   "wave": 1,
+   "semitones": 12,
+   "cents": -3
+  },
+  "ladder": {
+   "drive": 0,
+   "cutoffHz": 480,
+   "resonance": 0.24,
+   "keyTrack": 0.5,
+   "envOctaves": 2.0,
+   "touch": 0.8,
+   "motion": 1.3,
+   "motionSeconds": 1.8
+  },
+  "filterEnv": {
+   "attack": 0.5,
+   "decay": 3,
+   "sustain": 0.55,
+   "release": 0.4
+  },
+  "ampEnv": {
+   "attack": 0.006,
+   "decay": 6,
+   "sustain": 0.92,
+   "release": 0.25
+  },
+  "eq": {
+   "highpassHz": 20,
+   "highShelfHz": 3000,
+   "highShelfDb": -8
+  },
+  "reverb": {
+   "mix": 0
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": 0.9
+  }
+ }
+}

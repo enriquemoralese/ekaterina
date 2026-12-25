@@ -1,0 +1,81 @@
+{
+ "name": "Silk Lead",
+ "category": "Synths",
+ "description": "Round, warm lead that opens slowly",
+ "parameters": {
+  "voiceMode": 1,
+  "glide": 0.05,
+  "dynamics": 0.3,
+  "drive": 0,
+  "echoTime": 4,
+  "echo": 0.11,
+  "echoRepeats": 0.35,
+  "space": 0.28,
+  "spaceLength": 3.4,
+  "spaceType": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "legato": 1,
+   "width": 0.5,
+   "driftCents": 3,
+   "vibratoCents": 11,
+   "vibratoHz": 4.6,
+   "vibratoDelay": 0.3
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1
+  },
+  "osc2": {
+   "level": 0.07,
+   "wave": 0,
+   "semitones": 12,
+   "cents": 2
+  },
+  "ladder": {
+   "cutoffHz": 700,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0.7,
+   "envOctaves": 1.1,
+   "touch": 1.2,
+   "motion": 0.35,
+   "motionSeconds": 4
+  },
+  "filterEnv": {
+   "attack": 0.12,
+   "decay": 1.6,
+   "sustain": 0.5,
+   "release": 0.5
+  },
+  "ampEnv": {
+   "attack": 0.016,
+   "decay": 4,
+   "sustain": 0.85,
+   "release": 0.55
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 3000,
+   "presenceDb": -1.5
+  },
+  "reverb": {
+   "lowCutHz": 220,
+   "dampingHz": 3800,
+   "predelayMs": 25
+  },
+  "master": {
+   "gainDb": -0.9
+  },
+  "osc3": {
+   "level": 0.13,
+   "wave": 1,
+   "cents": -1.2
+  }
+ }
+}

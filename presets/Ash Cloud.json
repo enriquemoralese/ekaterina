@@ -1,0 +1,81 @@
+{
+ "name": "Ash Cloud",
+ "category": "Pads",
+ "description": "Dark tuned wind for very empty songs",
+ "parameters": {
+  "attack": 5,
+  "release": 3.0,
+  "dynamics": 0.28,
+  "space": 0.34,
+  "spaceLength": 6,
+  "spaceType": 0,
+  "width": 0.9
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "eq": {
+   "highpassHz": 75,
+   "presenceHz": 3000,
+   "presenceDb": -4,
+   "highShelfHz": 1800,
+   "highShelfDb": -12
+  },
+  "reverb": {
+   "mix": 0.34,
+   "decay": 6,
+   "predelayMs": 30,
+   "dampingHz": 2200,
+   "size": 1.6,
+   "modulation": 0.4,
+   "lowCutHz": 220
+  },
+  "master": {
+   "gainDb": -6.0
+  },
+  "synth": {
+   "gainDb": 11,
+   "noise": 1,
+   "width": 1
+  },
+  "ladder": {
+   "cutoffHz": 440,
+   "resonance": 0.2,
+   "drive": 0,
+   "keyTrack": 0.8,
+   "touch": 0.7,
+   "motion": 1.5,
+   "motionSeconds": 6
+  },
+  "ampEnv": {
+   "attack": 1.5,
+   "decay": 6,
+   "sustain": 0.9,
+   "release": 3.5
+  },
+  "air": {
+   "gainDb": -7,
+   "attack": 2,
+   "decay": 20,
+   "q": 20
+  },
+  "pad": {
+   "gainDb": -11,
+   "attack": 1.4,
+   "release": 3.5,
+   "shape": 0,
+   "wave": 1,
+   "cutoffHz": 500,
+   "motion": 0.7,
+   "motionSeconds": 9,
+   "sub": 0.3,
+   "width": 0.9,
+   "detuneCents": 3,
+   "driftCents": 2
+  }
+ }
+}

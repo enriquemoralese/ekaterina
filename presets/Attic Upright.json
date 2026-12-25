@@ -1,0 +1,61 @@
+{
+ "name": "Attic Upright",
+ "category": "Keys",
+ "description": "Forgotten upright in a small, close room",
+ "samples": "knight_ms/map.json",
+ "parameters": {
+  "release": 0.45,
+  "dynamics": 0.36,
+  "spaceType": 2,
+  "width": 0.6,
+  "space": 0.2,
+  "spaceLength": 1.1
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2,
+   "hardCutoff": 9,
+   "minimumHz": 450
+  },
+  "eq": {
+   "highpassHz": 85,
+   "lowShelfHz": 400,
+   "lowShelfDb": -5,
+   "highShelfHz": 3000,
+   "highShelfDb": -8,
+   "presenceHz": 3500,
+   "presenceDb": -4,
+   "presenceQ": 0.7
+  },
+  "reverb": {
+   "mix": 0.2,
+   "decay": 1.1,
+   "predelayMs": 6,
+   "dampingHz": 2500,
+   "size": 0.7,
+   "modulation": 0.15,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "halo": {
+   "gainDb": -28,
+   "attack": 0.6,
+   "sustain": 9,
+   "release": 0.8,
+   "detuneCents": 2,
+   "brightness": 0.15,
+   "width": 0.3,
+   "harmonics": 2
+  },
+  "master": {
+   "gainDb": 3.9
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

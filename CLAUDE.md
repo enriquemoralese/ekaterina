@@ -65,6 +65,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Studio layer: five sets computed by `tools/studio.py` (tine, reed, pipe, strings, voices) with two takes per note, loaded only when `studio` is first raised. Spaces: computed impulse responses, or a dropped recording, through a two-stage FFT convolver (256-sample wet delay).
 - Synth layer (24/12/2026, `engine/Synth.h`): three oscillators from band-limited tables (sine, triangle, saw, pulse as two saws), up to five unison voices each, drift, a 24 dB ladder solved without delay, two contour envelopes, mono sub, vowels, late vibrato. With `legato` and Mono, tied notes slide on the same voice. The tables are built in the engine's constructor, never in the audio thread. Its level is `layerSynth`, the last parameter of the list.
 - A held recording (choirs, strings, horns, glasses) opens and closes with `sample.attack` and `sample.release`; at 0 the knobs rule, as before.
+- Two oscillators or layers on the same pitch at a similar level cancel differently on every key and every hit: let one lead, or lock them with `synth.freePhase` 0 and `unison` 1. `catalog.py` plays only Cs, so it does not see it: play every semitone and repeat a note (24/12/2026).
 - Studio sources, in this frozen order: Tine, Reed, Pipe, Strings, Voices, Choir, Orchestra, Glass.
 - Blend (`engine/Blend.h`, shared with the renderer): a second `Engine` plays another preset with its own effects, joined by a final limiter. Studio quality runs the engine at twice the rate with a 127-tap decimator (31 samples of latency), always or only on export. New instances open with it always on (Enrique, 23/12/2026); it doubles the CPU (Soft Piano, 8 notes: 4.5 to 9.6 % of a core). A saved song keeps the choice it was saved with.
 - Live effects (`engine/Effects.h`): drive, lo-fi, Tone, air, tape, chorus, echo, reverb, pump, width. Echo and pump follow the host tempo. The lo-fi never retunes a running filter: it crossfades to a fresh one, because moving the elliptic filter's coefficients while it ran blew up to 4e7. A peak limiter holds the output at -1 dBFS; below that it does not touch the signal.
@@ -113,7 +114,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Voices in projects, undo, own acapella, two-bar bounce | `tests/plugin/main.cpp` (`samples` part) |
 | Voice kits even, clean at both ends, credited | `tests/test_vocals.py` |
 | Studio instruments in tune, seamless, mono safe | `tests/test_studio.py` |
-| Recorded sets in tune (low notes included), looped without a seam, mono safe | `tests/test_recorded.py` |
+| Recorded sets in tune (low notes included), looped without a seam, mono safe, centred, with even strikes and without bow ticks | `tests/test_recorded.py` |
 | Velocity layers of the pianos never cancel in aligned presets | `tests/engine/tests.cpp` (`testAlignedLayersNeverCancel`), `tests/test_align_layers.py` |
 | Synth layer in tune, without aliasing, clicks nor allocations; legato, MPE slides | `tests/engine/tests.cpp` (`testSynth...`, `testLegatoGlide`, `testLadderSlope`) |
 | Hidden sounds stay out of the lists and still open, blend and save | `tests/plugin/main.cpp` (`testRetiredSoundsStillOpen`) |

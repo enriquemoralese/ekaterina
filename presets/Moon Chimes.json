@@ -1,0 +1,77 @@
+{
+ "name": "Moon Chimes",
+ "category": "Bells",
+ "description": "Round chime with quiet voices behind it",
+ "samples": "choir_ooh/map.json",
+ "parameters": {
+  "release": 2.3,
+  "dynamics": 0.42,
+  "space": 0.27,
+  "spaceLength": 4.5,
+  "spaceType": 0,
+  "width": 1.2
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -29,
+   "attack": 0.7,
+   "release": 2.2
+  },
+  "fm": {
+   "gainDb": 0,
+   "attack": 0.012,
+   "tailRings": 1,
+   "release": 2.2,
+   "touch": 0.7,
+   "detuneCents": 1,
+   "width": 0.5
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 2.0,
+   "index": 0.3,
+   "indexDecay": 0.9,
+   "indexSustain": 0.1,
+   "decay": 14
+  },
+  "fm2": {
+   "level": 0.24,
+   "ratio": 2.76,
+   "modRatio": 1.41,
+   "index": 0.6,
+   "indexDecay": 0.5,
+   "indexSustain": 0,
+   "decay": 5
+  },
+  "fm3": {
+   "level": 0.07,
+   "ratio": 5.4,
+   "modRatio": 2.76,
+   "index": 0.4,
+   "indexDecay": 0.2,
+   "indexSustain": 0,
+   "decay": 1.5
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3200,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "predelayMs": 35,
+   "dampingHz": 4500,
+   "size": 1.5,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "master": {
+   "gainDb": -12.0
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  }
+ }
+}

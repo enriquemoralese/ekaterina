@@ -1,0 +1,66 @@
+{
+ "name": "Far Horns",
+ "category": "Pads",
+ "description": "Distant horns, noble and sad",
+ "samples": "horns/map.json",
+ "parameters": {
+  "attack": 5,
+  "release": 1.8,
+  "dynamics": 0.3,
+  "drive": 0,
+  "space": 0.4,
+  "spaceLength": 6,
+  "spaceType": 4,
+  "width": 1.1
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20,
+   "attack": 0.55,
+   "release": 2.2
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 220,
+   "lowShelfDb": -2,
+   "presenceHz": 2600,
+   "presenceDb": -4,
+   "presenceQ": 0.6,
+   "highShelfHz": 4500,
+   "highShelfDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 170
+  },
+  "reverb": {
+   "decay": 5,
+   "predelayMs": 45,
+   "dampingHz": 3200,
+   "size": 1.7,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 11,
+   "minimumHz": 700
+  },
+  "pad": {
+   "gainDb": -19,
+   "attack": 1.2,
+   "release": 3.2,
+   "shape": 0,
+   "cutoffHz": 800,
+   "detuneCents": 10,
+   "driftCents": 5,
+   "motion": 0.55,
+   "motionSeconds": 13,
+   "width": 0.9,
+   "sub": 0.2
+  },
+  "master": {
+   "gainDb": -7.2
+  }
+ }
+}

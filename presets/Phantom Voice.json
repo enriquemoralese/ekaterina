@@ -1,0 +1,93 @@
+{
+ "name": "Phantom Voice",
+ "category": "Synths",
+ "description": "Synthetic singer, a vowel in every note",
+ "parameters": {
+  "dynamics": 0.3,
+  "drive": 0,
+  "chorus": 0.28,
+  "chorusRate": 0.15,
+  "space": 0.26,
+  "spaceLength": 3.2,
+  "spaceType": 0,
+  "width": 1.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "unisonCents": 6,
+   "width": 1,
+   "driftCents": 5,
+   "pulseWidth": 0.27,
+   "pulseMotion": 0.1,
+   "pulseHz": 0.13,
+   "sub": 0,
+   "subOctave": 0,
+   "formant": 0.72,
+   "vowel": 0.08,
+   "vowelEnv": 0.44,
+   "vibratoCents": 11,
+   "vibratoHz": 5.1,
+   "vibratoDelay": 0.7,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "ladder": {
+   "cutoffHz": 1900,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0.1,
+   "envOctaves": 0.8,
+   "touch": 1.5,
+   "motion": 0.5,
+   "motionSeconds": 7
+  },
+  "filterEnv": {
+   "attack": 0.28,
+   "decay": 3,
+   "sustain": 0.7,
+   "release": 0.8
+  },
+  "ampEnv": {
+   "attack": 0.045,
+   "decay": 3,
+   "sustain": 0.8,
+   "release": 0.6
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 1000,
+   "presenceDb": -3,
+   "highShelfHz": 2000,
+   "highShelfDb": 3,
+   "lowShelfHz": 560,
+   "lowShelfDb": 12,
+   "presenceQ": 1.0
+  },
+  "reverb": {
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.1,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -14.2
+  },
+  "osc2": {
+   "level": 0.32,
+   "wave": 2.7,
+   "cents": 5
+  }
+ }
+}

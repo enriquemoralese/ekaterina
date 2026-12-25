@@ -1,0 +1,77 @@
+{
+ "name": "Velvet Vibes",
+ "category": "Bells",
+ "description": "Soft mallets on warm metal",
+ "samples": "vibraphone/map.json",
+ "parameters": {
+  "release": 2.4,
+  "dynamics": 0.42,
+  "space": 0.36,
+  "spaceLength": 3.2,
+  "spaceType": 0,
+  "chorus": 0.3,
+  "chorusRate": 0.3
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20
+  },
+  "fm": {
+   "gainDb": -29,
+   "attack": 0.03,
+   "release": 2.4,
+   "touch": 0.5,
+   "detuneCents": 2.5,
+   "width": 0.8,
+   "tremolo": 0.5,
+   "tremoloHz": 0.8
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 2,
+   "modRatio": 2,
+   "index": 0.2,
+   "indexDecay": 2,
+   "decay": 11
+  },
+  "pad": {
+   "gainDb": -28,
+   "attack": 0.9,
+   "release": 2.6,
+   "cutoffHz": 900,
+   "motionSeconds": 9,
+   "detuneCents": 8,
+   "sub": 0
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3000,
+   "presenceDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": -4,
+   "lowShelfHz": 230,
+   "lowShelfDb": 2
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 2.6,
+   "predelayMs": 18,
+   "dampingHz": 4200,
+   "size": 1,
+   "modulation": 0.5,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 12,
+   "minimumHz": 700
+  },
+  "master": {
+   "gainDb": -4.0
+  }
+ }
+}

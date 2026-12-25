@@ -1,0 +1,88 @@
+{
+ "name": "Night Runner",
+ "category": "Synths",
+ "description": "Hollow lights passing, for fast arpeggios",
+ "parameters": {
+  "attack": 1,
+  "release": 0.07,
+  "dynamics": 0.35,
+  "echo": 0.11,
+  "echoTime": 2,
+  "echoRepeats": 0.22,
+  "space": 0.06,
+  "spaceLength": 0.8,
+  "spaceType": 0,
+  "chorus": 0.25,
+  "chorusRate": 0.2,
+  "width": 1.35
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "width": 1,
+   "driftCents": 2,
+   "pulseWidth": 0.5,
+   "pulseMotion": 0.25,
+   "pulseHz": 0.09
+  },
+  "ladder": {
+   "drive": 0,
+   "cutoffHz": 2100,
+   "resonance": 0.05,
+   "envOctaves": 1.0,
+   "keyTrack": 0.45,
+   "touch": 1.2,
+   "motion": 0.45,
+   "motionSeconds": 12
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3200,
+   "presenceDb": -1.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "predelayMs": 12,
+   "dampingHz": 5000,
+   "lowCutHz": 280
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "osc1": {
+   "level": 0.6,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.5,
+   "wave": 3,
+   "semitones": 0,
+   "cents": -4
+  },
+  "filterEnv": {
+   "attack": 0.001,
+   "decay": 0.22,
+   "sustain": 0.35,
+   "release": 0.07
+  },
+  "ampEnv": {
+   "attack": 0.001,
+   "decay": 0.45,
+   "sustain": 0.45,
+   "release": 0.07
+  },
+  "osc3": {
+   "level": 0.5,
+   "wave": 2.75,
+   "cents": 4
+  },
+  "master": {
+   "gainDb": -1.3
+  }
+ }
+}

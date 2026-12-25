@@ -1,0 +1,97 @@
+{
+ "name": "Black Velvet",
+ "category": "Keys",
+ "description": "Closed dark piano over a slow synth floor",
+ "samples": "noct_ms/map.json",
+ "parameters": {
+  "release": 1.1,
+  "dynamics": 0.47,
+  "space": 0.42,
+  "spaceLength": 7.5,
+  "spaceType": 0,
+  "width": 0.9
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 2.0,
+   "hardCutoff": 7,
+   "minimumHz": 420
+  },
+  "synth": {
+   "gainDb": -15.5,
+   "unison": 1,
+   "unisonCents": 7,
+   "width": 0.5,
+   "driftCents": 4
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1,
+   "semitones": -12
+  },
+  "ladder": {
+   "cutoffHz": 260,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.4,
+   "touch": 0.6,
+   "motion": 0.8,
+   "motionSeconds": 9,
+   "envOctaves": 1.2
+  },
+  "ampEnv": {
+   "attack": 0.6,
+   "decay": 13,
+   "sustain": 0.2,
+   "release": 2.5
+  },
+  "eq": {
+   "highpassHz": 45,
+   "lowShelfHz": 160,
+   "lowShelfDb": 0,
+   "highShelfHz": 3200,
+   "highShelfDb": -14,
+   "presenceHz": 3000,
+   "presenceDb": -3
+  },
+  "reverb": {
+   "predelayMs": 30,
+   "dampingHz": 2200,
+   "size": 1.6,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -5.2
+  },
+  "osc2": {
+   "level": 0.22,
+   "wave": 1,
+   "semitones": 0,
+   "cents": 3
+  },
+  "filterEnv": {
+   "attack": 1.8,
+   "decay": 6,
+   "sustain": 0.4,
+   "release": 2
+  },
+  "halo": {
+   "gainDb": -20,
+   "attack": 1.4,
+   "sustain": 14,
+   "release": 5,
+   "brightness": 0.1,
+   "harmonics": 3,
+   "width": 0.8,
+   "detuneCents": 5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

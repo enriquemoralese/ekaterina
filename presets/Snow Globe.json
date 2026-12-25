@@ -1,0 +1,89 @@
+{
+ "name": "Snow Globe",
+ "category": "Bells",
+ "description": "Small warm music box in winter",
+ "parameters": {
+  "release": 2.5,
+  "dynamics": 0.42,
+  "tape": 0.18,
+  "tapeAge": 0.1,
+  "space": 0.26,
+  "spaceLength": 2.6,
+  "spaceType": 0,
+  "width": 1.25
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 2.5,
+   "touch": 0.9,
+   "detuneCents": 0,
+   "width": 0.55,
+   "click": 0.1
+  },
+  "eq": {
+   "highpassHz": 80,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "presenceQ": 0.6,
+   "highShelfHz": 6500,
+   "highShelfDb": -2
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "reverb": {
+   "mix": 0.26,
+   "decay": 2.6,
+   "predelayMs": 18,
+   "dampingHz": 5500,
+   "size": 1.0,
+   "modulation": 0.6,
+   "lowCutHz": 250
+  },
+  "master": {
+   "gainDb": -12.8
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 2,
+   "index": 0.5,
+   "indexDecay": 1.2,
+   "indexSustain": 0.12,
+   "decay": 13
+  },
+  "fm2": {
+   "level": 0.32,
+   "ratio": 4.07,
+   "modRatio": 2.76,
+   "index": 1.08,
+   "indexDecay": 0.4,
+   "indexSustain": 0.05,
+   "decay": 4
+  },
+  "fm3": {
+   "level": 0.2,
+   "ratio": 6.27,
+   "modRatio": 1.41,
+   "index": 0.5,
+   "indexDecay": 0.15,
+   "indexSustain": 0,
+   "decay": 1.2
+  },
+  "halo": {
+   "gainDb": -8,
+   "attack": 0.5,
+   "sustain": 13,
+   "release": 3,
+   "detuneCents": 5,
+   "brightness": 0.3,
+   "harmonics": 2,
+   "width": 1
+  }
+ }
+}

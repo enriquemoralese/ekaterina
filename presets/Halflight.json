@@ -1,0 +1,53 @@
+{
+ "name": "Halflight",
+ "category": "Keys",
+ "description": "Warm piano with women singing softly behind",
+ "samples": "accurate_ms/map.json",
+ "parameters": {
+  "studioSource": 5,
+  "dynamics": 0.5,
+  "release": 1.1,
+  "studio": 0.13,
+  "space": 0.28,
+  "spaceLength": 3.8,
+  "spaceType": 3,
+  "width": 0.9
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 5,
+   "hardCutoff": 44,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 35,
+   "lowShelfHz": 180,
+   "lowShelfDb": 1.5,
+   "highShelfHz": 3400,
+   "highShelfDb": -5.5,
+   "presenceHz": 3400,
+   "presenceDb": -2.5,
+   "presenceQ": 0.6
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "reverb": {
+   "mix": 0.28,
+   "decay": 3.8,
+   "predelayMs": 30,
+   "dampingHz": 4500,
+   "size": 1.3,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "master": {
+   "gainDb": -4.5
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

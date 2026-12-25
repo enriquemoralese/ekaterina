@@ -17,7 +17,7 @@ import catalog
 EVERY = [json.loads(p.read_text()) for p in sorted((ROOT / "presets").glob("*.json"))]
 PRESETS = [p for p in EVERY if not p.get("hidden")]
 RETIRED = {"Dust Sampler", "Smoked Wurli", "Worn Cassette", "Lost Signal"}
-FAMILIES = {"Keys": 7, "Pads": 10, "Bells": 9}
+FAMILIES = {"Keys": 27, "Pads": 30, "Bells": 29, "Synths": 10, "Bass": 5}
 SR = 48000
 EFFECTS = ("drive", "lofi", "tape", "chorus", "echo", "pump")
 
@@ -187,7 +187,12 @@ def test_sounds_are_even_in_level_distinct_and_light(tmp_path):
         assert row["lowest"] > -75, row["name"]
         assert row["distance"] > 4.0, (row["name"], row["nearest"])
         if row["name"] not in catalog.APPROVED:
-            assert abs(row["lufs"] - catalog.TARGET_LUFS) < 1.0, row["name"]
+            assert abs(row["lufs"] - (catalog.TARGET_BASS_DB if row["category"] == "Bass" else catalog.TARGET_LUFS)) < 1.0, row["name"]
+        assert row["drive_loss"] < 1.0, row["name"]
+        if row["category"] == "Bass":
+            assert row["low_width"] < -30, row["name"]
+            assert abs(row["cents"]) < 3, row["name"]
+            assert row["range_db"] < 3, row["name"]
 
 
 def test_neighbours_ignore_the_saved_copy_and_blends_look_nearby(tmp_path, monkeypatch):

@@ -1,0 +1,89 @@
+{
+ "name": "Red Eye",
+ "category": "Bells",
+ "description": "Dark, clear bell with dotted echoes",
+ "samples": "hand_chimes/map.json",
+ "parameters": {
+  "release": 1.5,
+  "dynamics": 0.45,
+  "echo": 0.55,
+  "echoTime": 4,
+  "echoRepeats": 0.55,
+  "space": 0.22,
+  "spaceLength": 3.5,
+  "spaceType": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 1,
+   "gainDb": -23
+  },
+  "fm": {
+   "gainDb": 0,
+   "tailRings": 1,
+   "release": 2.5,
+   "touch": 0.65,
+   "detuneCents": 3,
+   "width": 0.5,
+   "click": 0.05
+  },
+  "eq": {
+   "highpassHz": 80,
+   "lowShelfHz": 250,
+   "lowShelfDb": -2.5,
+   "highShelfHz": 5500,
+   "highShelfDb": -3,
+   "presenceHz": 3000,
+   "presenceDb": -0.5,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.25,
+   "decay": 3.5,
+   "predelayMs": 30,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.7,
+   "lowCutHz": 250
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -7.4
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 4,
+   "hardCutoff": 12,
+   "minimumHz": 700
+  },
+  "fm1": {
+   "level": 0.65,
+   "ratio": 1,
+   "modRatio": 2.76,
+   "index": 1.0,
+   "indexDecay": 1.3,
+   "indexSustain": 0.2,
+   "decay": 5
+  },
+  "fm2": {
+   "level": 0.24,
+   "ratio": 2.76,
+   "modRatio": 5.52,
+   "index": 0.5,
+   "indexDecay": 1,
+   "indexSustain": 0.15,
+   "decay": 4.5
+  },
+  "fm3": {
+   "level": 0.25,
+   "ratio": 1,
+   "modRatio": 2,
+   "index": 0.4,
+   "indexDecay": 2,
+   "indexSustain": 0.3,
+   "decay": 9
+  }
+ }
+}

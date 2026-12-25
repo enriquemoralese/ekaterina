@@ -1,0 +1,92 @@
+{
+ "name": "Vapor Voices",
+ "category": "Pads",
+ "description": "Synthetic voice that drifts from oo to ah",
+ "parameters": {
+  "release": 2.2,
+  "dynamics": 0.3,
+  "chorus": 0.25,
+  "chorusRate": 0.15,
+  "space": 0.32,
+  "spaceLength": 4.5,
+  "spaceType": 0,
+  "width": 1.0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 2,
+   "unisonCents": 6,
+   "width": 0.6,
+   "driftCents": 4,
+   "pulseWidth": 0.36,
+   "pulseMotion": 0.25,
+   "pulseHz": 0.11,
+   "sub": 0.46,
+   "subOctave": 0,
+   "formant": 0.92,
+   "vowel": 0.03,
+   "vowelEnv": 0.47
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 3,
+   "semitones": -12,
+   "cents": 3
+  },
+  "ladder": {
+   "cutoffHz": 4200,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 0,
+   "envOctaves": 0.4,
+   "touch": 0.7,
+   "motion": 0.35,
+   "motionSeconds": 10
+  },
+  "filterEnv": {
+   "attack": 4,
+   "decay": 14,
+   "sustain": 0.25,
+   "release": 6
+  },
+  "ampEnv": {
+   "attack": 0.3,
+   "decay": 4,
+   "sustain": 0.9,
+   "release": 2.4
+  },
+  "eq": {
+   "highpassHz": 60,
+   "presenceHz": 1000,
+   "presenceDb": -2.5,
+   "highShelfHz": 2000,
+   "highShelfDb": 5,
+   "lowShelfHz": 450,
+   "lowShelfDb": 10,
+   "presenceQ": 1.2
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 4.5,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.3,
+   "modulation": 0.6,
+   "lowCutHz": 220
+  },
+  "stereo": {
+   "monoBelowHz": 180
+  },
+  "master": {
+   "gainDb": -19.0
+  }
+ }
+}

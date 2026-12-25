@@ -1,0 +1,111 @@
+{
+ "name": "Blue Motor",
+ "category": "Bells",
+ "description": "Struck metal that melts into a slow bow",
+ "samples": "bowed_vibes/map.json",
+ "parameters": {
+  "release": 2.6,
+  "dynamics": 0.42,
+  "space": 0.4,
+  "spaceLength": 7.5,
+  "spaceType": 1,
+  "width": 0.6,
+  "chorus": 0.12,
+  "chorusRate": 0.2
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -18.5,
+   "attack": 0.15,
+   "release": 2.2
+  },
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 1.3,
+   "hardCutoff": 3.4,
+   "minimumHz": 250
+  },
+  "fm": {
+   "gainDb": -9.5,
+   "release": 2,
+   "attack": 0.004,
+   "touch": 0.8,
+   "detuneCents": 0.4,
+   "width": 0.9
+  },
+  "fm1": {
+   "level": 1,
+   "ratio": 1,
+   "modRatio": 4,
+   "index": 0.45,
+   "indexDecay": 0.5,
+   "indexSustain": 0.05,
+   "decay": 6
+  },
+  "fm2": {
+   "level": 0.4,
+   "ratio": 2,
+   "modRatio": 3.4,
+   "index": 0.35,
+   "indexDecay": 1.2,
+   "decay": 9
+  },
+  "fm3": {
+   "level": 0.14,
+   "ratio": 3.98,
+   "modRatio": 5.4,
+   "index": 0.3,
+   "indexDecay": 0.4,
+   "decay": 2
+  },
+  "synth": {
+   "gainDb": -2,
+   "unison": 1,
+   "driftCents": 0.8,
+   "width": 0.2,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 0
+  },
+  "ampEnv": {
+   "attack": 0.5,
+   "decay": 1,
+   "sustain": 1,
+   "release": 2.4
+  },
+  "eq": {
+   "highpassHz": 70,
+   "lowShelfHz": 270,
+   "lowShelfDb": 4,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "mix": 0.32,
+   "decay": 5,
+   "predelayMs": 28,
+   "dampingHz": 4800,
+   "size": 1.4,
+   "modulation": 0.5,
+   "lowCutHz": 240
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -5.5
+  },
+  "ladder": {
+   "cutoffHz": 300,
+   "keyTrack": 0,
+   "touch": 0,
+   "motion": 0,
+   "drive": 0,
+   "resonance": 0
+  }
+ }
+}
