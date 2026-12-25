@@ -16,6 +16,7 @@ struct Patch
         float gainDb = 0.0f;
         float attack = 0.0f;
         float release = 0.0f;
+        float aligned = 0.0f;
     } sample;
 
     struct Felt
@@ -275,6 +276,7 @@ inline std::vector<PatchField> patchFields (Patch& p)
         { "sample.gainDb", -96.0f, 24.0f, &p.sample.gainDb },
         { "sample.attack", 0.0f, 10.0f, &p.sample.attack },
         { "sample.release", 0.0f, 20.0f, &p.sample.release },
+        { "sample.aligned", 0.0f, 1.0f, &p.sample.aligned },
         { "felt.enabled", 0.0f, 1.0f, &p.felt.enabled },
         { "felt.softCutoff", 1.0f, 64.0f, &p.felt.softCutoff },
         { "felt.hardCutoff", 1.0f, 200.0f, &p.felt.hardCutoff },

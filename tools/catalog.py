@@ -50,7 +50,7 @@ def phrase() -> list[Note]:
 
 def bass_phrase() -> list[Note]:
     """Eight seconds of a low line inside E2 to E4 as FL Studio names them, long and short notes, some tied."""
-    return [Note(0.5 * i, 0.55 if i % 4 == 0 else 0.4, n, 100 if i % 4 == 0 else 84) for i, n in enumerate(BASS_LINE)]
+    return [Note(0.5 * i, 0.55 if i % 4 == 0 and BASS_LINE[i + 1] != n else 0.4, n, 100 if i % 4 == 0 else 84) for i, n in enumerate(BASS_LINE)]
 
 
 def lead_phrase() -> list[Note]:
@@ -252,7 +252,7 @@ def measure(preset: Path, folder: Path, pictures: Path | None = None) -> dict:
     }
 
 
-def catalogue(presets: list[Path], folder: Path, pictures: Path | None = None, others: list[dict] | None = None) -> list[dict]:
+def catalogue(presets: list[Path], folder: Path, pictures: Path | None = None, others: list[dict] | None = None, workers: int = WORKERS) -> list[dict]:
     """Measure the presets a few at a time and add each one's nearest neighbour among those that play the same phrase."""
     for part, notes in PHRASES.items():
         write_midi(folder / f"{part}.mid", notes())
@@ -261,7 +261,7 @@ def catalogue(presets: list[Path], folder: Path, pictures: Path | None = None, o
         write_midi(folder / f"eight-{part}.mid", [Note(0, 4, lowest + 5 * i, 95) for i in range(8)])
     for note in sorted({n for notes in REGISTERS.values() for n in notes}):
         write_midi(folder / f"note-{note}.mid", [Note(0, 1.5, note, 95)])
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(lambda p: measure(p, folder, pictures), presets))
     known = [o for o in others or [] if o["name"] not in {r["name"] for r in rows}]
     for row in rows:
@@ -335,7 +335,9 @@ def main() -> int:
     parser.add_argument("--pictures", type=Path, help="write a spectrogram of each phrase here")
     parser.add_argument("--save", type=Path, help="write everything measured as JSON")
     parser.add_argument("--against", type=Path, help="JSON written with --save: also look for neighbours there")
+    parser.add_argument("--jobs", type=int, help="renders at the same time; one for candidates, so many agents can measure at once")
     args = parser.parse_args()
+    args.jobs = args.jobs or (1 if args.folder else WORKERS)
     presets = [p for p in sorted((args.folder or PRESETS).glob("*.json")) if (not args.only or p.stem in args.only)]
     if not args.only:
         presets = [p for p in presets if not json.loads(p.read_text()).get("hidden")]
@@ -343,7 +345,7 @@ def main() -> int:
     if args.pictures:
         args.pictures.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        rows = catalogue(presets, Path(folder), args.pictures, others)
+        rows = catalogue(presets, Path(folder), args.pictures, others, args.jobs)
         for row in partners_first(rows) if args.match else []:
             if row["name"] not in APPROVED:
                 match(row, Path(folder))

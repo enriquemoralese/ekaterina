@@ -226,9 +226,10 @@ public:
 
     void releaseWithin (double seconds) noexcept { amplitude.release (seconds); }
 
-    /** Opens the envelopes again without touching the phases. */
+    /** Opens the envelopes again, and with them the pitch hit and the wait of the vibrato, without touching the phases. */
     void strikeAgain (float velocityGain, float velocity) noexcept
     {
+        age = 0.0;
         levelGoal = velocityGain;
         touch = velocity;
         amplitude.start();

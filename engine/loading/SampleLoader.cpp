@@ -115,6 +115,8 @@ juce::String loadZone (const juce::File& map, const juce::var& z, SampleFormat f
     target.loopEnd = juce::int64 (z.getProperty ("loopEnd", 0));
     if (target.loopEnd != 0 && (target.loopStart < 0 || target.loopEnd <= target.loopStart || target.loopEnd >= target.length() - 1))
         return "zone with a loop outside the sound: " + z["file"].toString();
+    target.louderLagSeconds = std::clamp (double (z.getProperty ("louderLagMs", 0.0)), -20.0, 20.0) / 1000.0;
+    target.waitSeconds = std::clamp (double (z.getProperty ("waitMs", 0.0)), 0.0, 20.0) / 1000.0;
     target.inharmonicity = std::clamp (double (z.getProperty ("inharmonicity", 0.0)), 0.0, 0.05);
     return {};
 }

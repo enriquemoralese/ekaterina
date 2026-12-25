@@ -2612,6 +2612,29 @@ void testLegatoGlide()
     const double landed = measuredFrequency (tied.left, 48000.0, 60000, 90000);
     check (middle > 270.0 && middle < 385.0 && std::abs (1200.0 * std::log2 (landed / tuning::frequencyHz (67))) < 1.0, "they slide and land in tune: " + std::to_string (middle) + ", " + std::to_string (landed) + " Hz");
     check (rig->engine.activeVoices() == 1, "one voice sings both");
+
+    SynthRig again;
+    again.program.patch.osc1.wave = 0.0f;
+    again.program.patch.synth.legato = 1.0f;
+    again.program.patch.synth.vibratoCents = 40.0f;
+    again.program.patch.synth.vibratoHz = 5.0f;
+    again.program.patch.synth.vibratoDelay = 0.5f;
+    again.program.patch.ampEnv = { 0.002f, 0.25f, 1.0f, 0.5f };
+    setExtra (again.engine.parameters, Extra::voiceMode, 1.0f);
+    const auto t = again.run (120000, { { 0, 0x90, 69, 100 }, { 67200, 0x80, 69, 0 }, { 72000, 0x90, 69, 100 } });
+    const auto sway = [&t] (size_t from)
+    {
+        double lowest = 1.0e9;
+        double highest = 0.0;
+        for (size_t i = from; i < from + 19200; i += 2400)
+        {
+            const double hz = measuredFrequency (t.left, 48000.0, i, i + 2400);
+            lowest = std::min (lowest, hz);
+            highest = std::max (highest, hz);
+        }
+        return 1200.0 * std::log2 (highest / lowest);
+    };
+    check (sway (48000) > 40.0 && sway (72480) < 4.0, "a note struck during the last one waits for its vibrato again (" + std::to_string (sway (48000)) + " and " + std::to_string (sway (72480)) + " cents)");
 }
 
 void testSynthLeavesOthersAlone()
@@ -2767,6 +2790,111 @@ void testFirstNoteHasItsLevel()
     check (difference < 1.0e-4f, "the first note of an export has its level from the first sample (" + std::to_string (difference) + ")");
 }
 
+/** Two takes of a note out of phase cancel in the middle of the crossfade; an aligned preset waits for the later one. */
+void testAlignedLayersNeverCancel()
+{
+    const double rate = 48000.0;
+    const double hz = 261.6256;
+    Fixture both;
+    both.set.zones.push_back (std::move (sineFixture (60, hz, rate, 1.0, 0.0, 0.4f, 1, 64)->set.zones[0]));
+    both.set.zones.push_back (std::move (sineFixture (60, hz, rate, 1.0, 2.8, 0.4f, 65, 127)->set.zones[0]));
+    both.set.zones[0].louderLagSeconds = 2.8 / (2.0 * M_PI * hz);
+    both.program.samples = &both.set;
+    const auto range = [&] (float aligned)
+    {
+        both.program.patch.sample.aligned = aligned;
+        double lowest = 1.0e9;
+        double highest = 0.0;
+        for (int vel = 30; vel <= 100; vel += 5)
+        {
+            Engine e;
+            e.parameters.dynamics = 0.0f;
+            e.prepare (rate);
+            e.publishProgram (&both.program);
+            waitForProgram (e, rate);
+            const double level = toneLevel (play (e, 9600, { { 0, 0x90, 60, uint8_t (vel) } }).left, hz, rate, 2400, 9600);
+            lowest = std::min (lowest, level);
+            highest = std::max (highest, level);
+        }
+        return 20.0 * std::log10 (highest / lowest);
+    };
+    const double aligned = range (1.0f);
+    const double plain = range (0.0f);
+    check (aligned < 0.2 && plain > 6.0, "aligned layers keep their level at every touch (" + std::to_string (aligned) + " dB, against " + std::to_string (plain) + ")");
+
+    Fixture three;
+    constexpr std::array<double, 3> late { 0.0, 0.006, 0.002 };
+    for (int i = 0; i < 3; ++i)
+    {
+        std::vector<float> data (24000, 0.0f);
+        const auto silent = size_t (std::lround (late[size_t (i)] * rate));
+        for (size_t n = silent; n < data.size(); ++n)
+            data[n] = 0.4f * float (std::cos (2.0 * M_PI * hz * double (n - silent) / rate));
+        const float* channels[1] = { data.data() };
+        auto z = makeZone (channels, 1, int64_t (data.size()), rate, SampleFormat::float32);
+        z.rootNote = 60;
+        z.lowVelocity = 1 + 42 * i;
+        z.highVelocity = 42 + 42 * i;
+        three.set.zones.push_back (std::move (z));
+    }
+    three.set.zones[0].louderLagSeconds = -0.006;
+    three.set.zones[0].waitSeconds = 0.006;
+    three.set.zones[1].louderLagSeconds = 0.004;
+    three.set.zones[2].waitSeconds = 0.004;
+    three.program.samples = &three.set;
+    three.program.patch.sample.aligned = 1.0f;
+    double largest = 0.0;
+    double before = 0.0;
+    for (int vel = 10; vel <= 120; ++vel)
+    {
+        Engine e;
+        e.parameters.dynamics = 0.0f;
+        e.prepare (rate);
+        e.publishProgram (&three.program);
+        waitForProgram (e, rate);
+        const auto t = play (e, 2400, { { 0, 0x90, 60, uint8_t (vel) } });
+        double start = 0.0;
+        double sum = 0.0;
+        double total = 0.0;
+        for (size_t i = 0; i < t.left.size(); ++i)
+            total += double (t.left[i]) * t.left[i];
+        for (size_t i = 0; i < t.left.size() && sum < 0.05 * total; ++i, start = double (i))
+            sum += double (t.left[i]) * t.left[i];
+        if (vel > 10)
+            largest = std::max (largest, std::abs (start - before) / rate * 1000.0);
+        before = start;
+    }
+    check (largest < 0.1, "the start of an aligned note moves gradually with touch (" + std::to_string (largest) + " ms at most)");
+}
+
+void testWaitingNoteKeepsItsVoice()
+{
+    const double rate = 48000.0;
+    const double root = 261.6256;
+    auto f = sineFixture (60, root, rate, 3.0, 0.0, 0.4f);
+    f->set.zones[0].waitSeconds = 0.008;
+    f->program.patch.sample.aligned = 1.0f;
+    Engine e;
+    e.parameters.dynamics = 1.0f;
+    e.parameters.release = 8.0f;
+    e.prepare (rate);
+    e.publishProgram (&f->program);
+    waitForProgram (e, rate);
+    std::vector<MidiEvent> events;
+    for (int i = 0; i < 48; ++i)
+        events.push_back ({ 0, 0x90, uint8_t (10 + i), 1 });
+    for (int i = 0; i < 48; ++i)
+        events.push_back ({ 4800, 0x80, uint8_t (10 + i), 0 });
+    for (int i = 0; i < 48; ++i)
+        events.push_back ({ 4800, 0x90, uint8_t (10 + i), 1 });
+    events.push_back ({ 9600, 0x90, 72, 127 });
+    events.push_back ({ 9696, 0x90, 74, 127 });
+    const auto t = play (e, 14400, events);
+    const double first = toneLevel (t.left, root * 2.0, rate, 10560, 14400);
+    const double second = toneLevel (t.left, root * std::pow (2.0, 14.0 / 12.0), rate, 10560, 14400);
+    check (first > 0.8 * second && second > 0.05, "with every voice busy, a note that still waits is not taken by the next one (" + std::to_string (first) + " and " + std::to_string (second) + ")");
+}
+
 int main (int argc, char* argv[])
 {
     std::vector<std::function<void()>> all {
@@ -2778,7 +2906,7 @@ int main (int argc, char* argv[])
         testInstantAttack, testModulationIsAudibleAndSmooth, testHumanVariesRepeatedNotes, testLayersAndStudio, testSpaceMatchesDirectConvolution,
         testSpaceSwitchesWithoutClicks, testFmIsInharmonicTunedAndEnds, testFmStaysBelowNyquist, testEveryEffectIsHeardAndSafe, testEffectsGoIdle,
         testEchoFollowsTempo, testKnobsMoveSynthLayers, testChoirHasFormants, testLoudChordsStayBelowFullScale, testCurve, testInterpolatorEdges,
-        testNoClicks, testRepeatDoesNotExtendTail, testPedalDuringLoad, testBendRangeChange, testNoAllocations, testVelocityLayers, testProgramSwitch,
+        testNoClicks, testRepeatDoesNotExtendTail, testPedalDuringLoad, testBendRangeChange, testNoAllocations, testVelocityLayers, testAlignedLayersNeverCancel, testWaitingNoteKeepsItsVoice, testProgramSwitch,
         testInt16Storage, testIdleInSilence, testFullPatchIsStable, testPartialStartsAtPhaseZero, testFeltBypassAboveNyquist, testHaloPairBeatsSlowly,
         testHaloWidthAndHarmonics, testBellTailRingsAfterRelease, testPadLowsAreMonoAndVoicesEnd, testPadMovesWithoutChangingPitch,
         testShimmerSurvivesBendAndKeepsPolyphony, testEllipticLowpass, testColorLoudnessMatched, testDegradeSilentInSilence, testColorLevelIsKept,

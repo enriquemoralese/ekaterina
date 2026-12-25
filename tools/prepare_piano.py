@@ -14,6 +14,7 @@ from scipy.signal import butter, resample_poly, sosfiltfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from align_layers import align
 from analyze_samples import partial_fit_tuning
 from tuning_curve import curve_cents
 
@@ -290,6 +291,7 @@ def main() -> None:
 
     sample_map = {"name": a.name, "credit": a.credit, "stereo": a.stereo, "zones": zones}
     (a.out / "map.json").write_text(json.dumps(sample_map, indent=1, ensure_ascii=False))
+    align(a.out)
     disk = sum(f.stat().st_size for f in a.out.glob("*.flac"))
     print(json.dumps({"zones": len(zones), "ram_mb_int16": round(ram_bytes / 1e6, 1), "disk_mb": round(disk / 1e6, 1),
                       "inharmonicity_measured_roots": sum(b is not None for b in measured_b.values()), "detail": report}))

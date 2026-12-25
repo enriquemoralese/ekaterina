@@ -31,6 +31,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - Build the studio instruments and spaces: `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -I tools/studio.py [--only NAME ...]` (writes `samples/built/studio_*` and `samples/built/spaces`)
 - Build the women's choirs from VocalSet, and the strings, horns, glasses, metal and upright from VCSL and VSCO 2: `VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python -I tools/choir.py` and the same with `tools/recorded.py [--only NAME ...]`
 - Prepare the dark piano: as the soft piano, from `samples/raw/noct` (`Noct-SalamanderGrandPiano_flat.sfz`) to `samples/built/noct_ms`
+- Write how much later each velocity layer sounds than the next (`prepare_piano.py` already does it): `.venv/bin/python -I tools/align_layers.py samples/built/accurate_ms ...`
 - Build the voices of the Samples page (needs VocalSet in `samples/raw/vocalset`): `.venv/bin/python -I tools/vocals.py [--only NAME ...]` (writes `samples/built/voices`)
 - Play or describe a voice: `build/render/ekaterina_vocal_artefacts/Release/ekaterina_vocal <kit folder | audio file> (--describe | --out o.wav --note 60,0,1 --set vocalFormant=5)`
 - Render: `build/render/ekaterina_render_artefacts/Release/ekaterina_render --preset <json> --midi <mid> --out <wav> [--samples samples/built] [--rate 48000] [--block 256] [--sample-format int16|float32] [--dry] [--set parameter=value ...] [--space ir.flac] [--presets folder]` (plays the preset's `blend` partner, looked up in that folder, and its `spaceType`)
@@ -95,7 +96,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - `stereo.monoBelowHz` removes side signal below a frequency after the reverb; `eq.presenceDb` controls 2 to 6 kHz.
 - Felt filter steps aside when its cutoff would pass 18 kHz or 0.45 of the sample rate, so every sample rate sounds the same.
 - Effects: EQ, Tone filter and a 16-line FDN reverb (6 input allpass diffusers per side, modulated taps up to 2 ms). `--dry` / `setEffectsBypassed` skips them for dry renders.
-- Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers.
+- Velocity: linear in dB, range 60 dB x Dynamics; equal-power crossfade between layers. The takes of a piano enter with different phase, so that crossfade can lose up to 10 dB between two layers; `sample.aligned` 1 delays the earlier take by the map's `louderLagMs` and crossfades linearly. It is 0 by default, so sounds from before 24/12/2026 stay bit-identical.
 - Audio thread: no allocation, no locks, no file access. Presets load on a separate thread; the program swaps only after all voices are silent. In silence the engine returns zeros without processing.
 - Plugin state: schema version (7, which adds the recipes; 6 added the drawn LFOs; 5 added the voice; 4 added the blend, the dropped space and the quality; missing Samples settings open at their defaults, with Samples off; knobs missing from an older project come from its preset) + parameters + preset name. Restoring a project loads its preset and keeps the project's own knob values; choosing a preset applies the preset's knob values. Installed presets appear to the host as programs. Old programs are freed only after the audio thread has adopted the newest one. The state stores the requested preset, even while it loads; names with a path are ignored. NaN knob values never reach the engine. Pitch bend retunes voices at most every 32 samples.
 
@@ -113,6 +114,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 | Voice kits even, clean at both ends, credited | `tests/test_vocals.py` |
 | Studio instruments in tune, seamless, mono safe | `tests/test_studio.py` |
 | Recorded sets in tune (low notes included), looped without a seam, mono safe | `tests/test_recorded.py` |
+| Velocity layers of the pianos never cancel in aligned presets | `tests/engine/tests.cpp` (`testAlignedLayersNeverCancel`), `tests/test_align_layers.py` |
 | Synth layer in tune, without aliasing, clicks nor allocations; legato, MPE slides | `tests/engine/tests.cpp` (`testSynth...`, `testLegatoGlide`, `testLadderSlope`) |
 | Hidden sounds stay out of the lists and still open, blend and save | `tests/plugin/main.cpp` (`testRetiredSoundsStillOpen`) |
 | Seven tabs, two rows, whole words | `tests/plugin/main.cpp` (`testBrowserTabs`) |

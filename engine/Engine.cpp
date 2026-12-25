@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace ekaterina
 {
@@ -606,9 +607,16 @@ Engine::Voice* Engine::findSlot() noexcept
         if (! v.isActive())
             return &v;
 
+    const auto loudness = [] (const Voice& v)
+    {
+        for (const auto& reader : v.readers)
+            if (reader.position < 0.0)
+                return std::numeric_limits<float>::max();
+        return std::abs (v.lastLeft) + std::abs (v.lastRight);
+    };
     Voice* quietest = &voices[0];
     for (auto& v : voices)
-        if (std::abs (v.lastLeft) + std::abs (v.lastRight) < std::abs (quietest->lastLeft) + std::abs (quietest->lastRight))
+        if (loudness (v) < loudness (*quietest))
             quietest = &v;
     residueLeft += quietest->lastLeft;
     residueRight += quietest->lastRight;
@@ -969,6 +977,27 @@ Choice chooseZones (const SampleSet& set, int note, int velocity, int take) noex
     }
     return { candidates[0], nullptr, 0.0f };
 }
+
+/** Kept apart and never inlined: joined in one call, sine and cosine round differently and the old sounds would change. */
+[[gnu::noinline]] float softerShare (float weight) noexcept { return std::cos (float (M_PI_2) * weight); }
+[[gnu::noinline]] float louderShare (float weight) noexcept { return std::sin (float (M_PI_2) * weight); }
+
+struct Wait
+{
+    double low = 0.0;
+    double high = 0.0;
+};
+
+/** Seconds each take waits so both sound together. A layer alone waits its own time, and between two the wait moves from one to the other. */
+Wait waitTogether (const Choice& body) noexcept
+{
+    if (body.low == nullptr || body.high == nullptr)
+        return { body.low != nullptr ? body.low->waitSeconds : 0.0, 0.0 };
+    const double lag = body.low->louderLagSeconds;
+    const double weight = double (body.highWeight);
+    const double low = std::max ({ 0.0, -lag, (1.0 - weight) * body.low->waitSeconds + weight * (body.high->waitSeconds - lag) });
+    return { low, low + lag };
+}
 }
 
 void Engine::forgetHeld (int note, int channel) noexcept
@@ -1055,8 +1084,22 @@ void Engine::startVoice (int note, int velocity, int channel, bool overlapping) 
     v->lastLeft = 0.0f;
     v->lastRight = 0.0f;
     const float sampleGain = dbToGain (patch.sample.gainDb);
-    v->readers[0] = { body.low, 0.0, 1.0, body.low != nullptr ? sampleGain * std::cos (float (M_PI_2) * body.highWeight) : 0.0f };
-    v->readers[1] = { body.high, 0.0, 1.0, body.high != nullptr ? sampleGain * std::sin (float (M_PI_2) * body.highWeight) : 0.0f };
+    v->readers[0] = { body.low, 0.0, 1.0, body.low != nullptr ? sampleGain * softerShare (body.highWeight) : 0.0f };
+    v->readers[1] = { body.high, 0.0, 1.0, body.high != nullptr ? sampleGain * louderShare (body.highWeight) : 0.0f };
+    if (patch.sample.aligned > 0.5f)
+    {
+        const auto wait = waitTogether (body);
+        if (body.low != nullptr)
+        {
+            v->readers[0].position = -wait.low * body.low->sampleRate;
+            v->readers[0].weight = sampleGain * (1.0f - body.highWeight);
+        }
+        if (body.high != nullptr)
+        {
+            v->readers[1].position = -wait.high * body.high->sampleRate;
+            v->readers[1].weight = sampleGain * body.highWeight;
+        }
+    }
     v->studioReaders = {};
     v->channel = channel;
     v->pressure = 0.0f;
@@ -1334,6 +1377,11 @@ void Engine::renderVoice (Voice& v, float* left, float* right, int numSamples) n
         {
             if (reader.zone == nullptr)
                 continue;
+            if (reader.position < 0.0)
+            {
+                reader.position += reader.increment;
+                continue;
+            }
             const auto& zone = *reader.zone;
             if (zone.loopEnd > 0 && reader.position >= double (zone.loopEnd))
                 reader.position -= double (zone.loopEnd - zone.loopStart);

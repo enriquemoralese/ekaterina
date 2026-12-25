@@ -31,6 +31,8 @@ struct SampleZone
     int sideDecimation = 0;
     float sideScale = 0.0f;
     double inharmonicity = 0.0;
+    double louderLagSeconds = 0.0;
+    double waitSeconds = 0.0;
     int take = -1;
     int64_t loopStart = 0;
     int64_t loopEnd = 0;

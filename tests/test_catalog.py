@@ -265,3 +265,10 @@ def test_every_partial_shows_in_the_picture(tmp_path, monkeypatch, hz):
     image = np.frombuffer(seen["raw"], np.uint8).reshape(420, -1)[:, 1:].reshape(420, 900, 3).astype(int).sum(2)
     row = 419 - int(np.argmin(np.abs(np.geomspace(30, 16000, 420) - hz)))
     assert image[row - 2 : row + 3, 100].max() > 550
+
+
+@pytest.mark.parametrize("part", list(catalog.PHRASES))
+def test_no_phrase_strikes_a_key_that_is_still_down(part):
+    notes = catalog.PHRASES[part]()
+    for a in notes:
+        assert not any(b is not a and b.note == a.note and a.start <= b.start < a.start + a.duration for b in notes)

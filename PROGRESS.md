@@ -4,7 +4,12 @@
 Goal: 27 Keys, 30 Pads, 29 Bells, 10 Synths, 5 Bass. Enrique approves interface and sounds at the end, before the merge to `main`.
 - [x] Phase 1, engine and measuring. Synth layer (`engine/Synth.h`): three band-limited oscillators, up to 5 unison voices each, drift, 24 dB ladder, filter envelope, sub, vowels, legato glide. New last parameter `layerSynth`. Nine new recorded sets. `blend` and `spaceType` play in the renderer. Browser with seven tabs in two rows. Four sounds hidden (`"hidden": true`); old songs that use them still open. All sounds at -30 LUFS except the hidden ones. The 30 old sounds rendered bit-identical before the drive and gain changes (60 renders).
 - [x] Phase 2, sound map: `docs/SOUNDMAP.md`, 76 cards.
-- [ ] Phase 3, swarm: one agent per card, work in `build/swarm/<name>/`.
+- [ ] Phase 3, swarm: one agent per card, work in `build/swarm/<name>/`. A card is done when its `final/` holds two levelled finalists and its agent reported.
+  - Done (24/12/2026, 21:55): every Key, every Pad but First Light, and Silver Thread, Moon Chimes and Pearl.
+  - Not started: the Bells Star Dust, Obsidian, Snow Globe, Prism, Blue Motor, Rain Temple and Titan; the 10 Synths; the 5 Basses.
+  - Pianos: `sample.aligned` 1 in every finalist that plays accurate_ms, noct_ms or knight_ms (it keeps the level even from soft to hard touch).
+  - To repair in the sets: the strike of hand_chimes root 81 (9 dB over its neighbours) and glockenspiel 108, then level again the finalists that use them.
+  - For the judges: Attic Upright, Cold Hands and Old Photographs are close to each other (3.3 to 4.6).
 - [ ] Phase 4, judges, three per family.
 - [ ] Phase 5, tests, install, docs, delivery.
 
