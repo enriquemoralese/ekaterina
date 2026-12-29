@@ -1,0 +1,79 @@
+{
+ "name": "Distant Shore",
+ "category": "Duets",
+ "description": "Floating shimmer and a horn far away",
+ "blend": "Far Horns",
+ "parameters": {
+  "attack": 5,
+  "release": 2.0,
+  "dynamics": 0.35,
+  "space": 0.3,
+  "spaceLength": 5,
+  "chorus": 0.3,
+  "chorusRate": 0.2,
+  "air": 0,
+  "echo": 0,
+  "echoTime": 6,
+  "echoRepeats": 0.6,
+  "studioSource": 4,
+  "width": 0.64,
+  "blend": 0.36,
+  "blendOctave": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "stereo": {
+   "monoBelowHz": 200
+  },
+  "shimmer": {
+   "gainDb": -2,
+   "attack": 1.8,
+   "sustain": 0,
+   "release": 5,
+   "brightness": 0.7,
+   "motion": 1,
+   "motionSeconds": 5,
+   "width": 1
+  },
+  "halo": {
+   "gainDb": -7,
+   "attack": 0.12,
+   "sustain": 5,
+   "release": 4,
+   "detuneCents": 4,
+   "brightness": 0.3,
+   "width": 1,
+   "harmonics": 3
+  },
+  "air": {
+   "gainDb": -34,
+   "attack": 1.5,
+   "decay": 20,
+   "q": 9
+  },
+  "eq": {
+   "highpassHz": 140,
+   "lowShelfHz": 250,
+   "lowShelfDb": -3,
+   "highShelfHz": 6000,
+   "highShelfDb": 0,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.7,
+   "decay": 12,
+   "predelayMs": 25,
+   "dampingHz": 10000,
+   "size": 2,
+   "modulation": 1.0,
+   "lowCutHz": 350
+  },
+  "master": {
+   "gainDb": -7.3
+  }
+ }
+}

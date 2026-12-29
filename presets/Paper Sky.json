@@ -1,0 +1,134 @@
+{
+ "name": "Paper Sky",
+ "category": "Duets",
+ "description": "Light pluck lifted by slow strings",
+ "blend": "Slow Strings",
+ "parameters": {
+  "attack": 6,
+  "release": 1.3,
+  "dynamics": 0.4,
+  "drive": 0,
+  "space": 0.12,
+  "spaceLength": 2.2,
+  "spaceType": 0,
+  "width": 1.1,
+  "blend": 0.58,
+  "blendOctave": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 70,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -2
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "predelayMs": 26,
+   "dampingHz": 4500,
+   "size": 1.3,
+   "modulation": 0.5
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": 0.8
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 1.5,
+   "width": 0.3,
+   "pulseWidth": 0.5,
+   "pulseMotion": 0.04,
+   "pulseHz": 0.13
+  },
+  "osc1": {
+   "level": 1.0,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.3,
+   "wave": 0
+  },
+  "ladder": {
+   "cutoffHz": 340,
+   "resonance": 0.4,
+   "drive": 0,
+   "keyTrack": 0.95,
+   "envOctaves": 3.4,
+   "touch": 1.6,
+   "motion": 0.1,
+   "motionSeconds": 8
+  },
+  "filterEnv": {
+   "attack": 0.004,
+   "decay": 1.5,
+   "sustain": 0.0,
+   "release": 0.7
+  },
+  "ampEnv": {
+   "attack": 0.009,
+   "decay": 0.95,
+   "sustain": 0.0,
+   "release": 0.5
+  },
+  "fm": {
+   "gainDb": -17,
+   "attack": 0.4,
+   "release": 3,
+   "tailRings": 1,
+   "touch": 0.5,
+   "detuneCents": 1.2,
+   "width": 0.5
+  },
+  "fm1": {
+   "level": 1.0,
+   "ratio": 1.0,
+   "modRatio": 2.0,
+   "index": 0.8,
+   "indexDecay": 12,
+   "indexSustain": 0.7,
+   "decay": 9
+  },
+  "fm2": {
+   "level": 0.15,
+   "ratio": 3.0,
+   "modRatio": 2.0,
+   "index": 0.3,
+   "indexDecay": 12,
+   "indexSustain": 0.7,
+   "decay": 17
+  },
+  "pad": {
+   "gainDb": -96,
+   "attack": 0.6,
+   "release": 14,
+   "shape": 0.5,
+   "wave": 1,
+   "cutoffHz": 1700,
+   "q": 0.7,
+   "detuneCents": 6,
+   "driftCents": 4,
+   "motion": 0.5,
+   "motionSeconds": 7,
+   "width": 0.9,
+   "sub": 0
+  },
+  "air": {
+   "gainDb": -19,
+   "attack": 0.03,
+   "decay": 2.8,
+   "q": 14
+  },
+  "halo": {
+   "release": 4
+  }
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "name": "Jet Lag",
+ "category": "Duets",
+ "description": "Long synth chords with a far bell",
+ "blend": "Future Bell",
+ "parameters": {
+  "attack": 5,
+  "release": 1.4,
+  "dynamics": 0.3,
+  "drive": 0,
+  "echo": 0.0,
+  "echoTime": 5,
+  "echoRepeats": 0.35,
+  "space": 0.1,
+  "spaceLength": 4.5,
+  "spaceType": 0,
+  "chorus": 0.25,
+  "chorusRate": 0.1,
+  "width": 1.5,
+  "blend": 0.09,
+  "blendOctave": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 70,
+   "lowShelfHz": 240,
+   "lowShelfDb": -1.5,
+   "presenceHz": 3200,
+   "presenceDb": -2,
+   "highShelfHz": 6500,
+   "highShelfDb": -3
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "dampingHz": 6000,
+   "predelayMs": 28,
+   "lowCutHz": 280,
+   "modulation": 0.5,
+   "size": 1.3
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 0.4,
+   "driftCents": 1.5,
+   "freePhase": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1.6
+  },
+  "osc2": {
+   "level": 0.8,
+   "wave": 1.2,
+   "semitones": 12,
+   "cents": 1.5
+  },
+  "ladder": {
+   "cutoffHz": 560,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.75,
+   "envOctaves": 3.1,
+   "touch": 1.3,
+   "motion": 0.2,
+   "motionSeconds": 4
+  },
+  "filterEnv": {
+   "attack": 2.8,
+   "decay": 8,
+   "sustain": 0.92,
+   "release": 2.5
+  },
+  "ampEnv": {
+   "attack": 0.14,
+   "decay": 6,
+   "sustain": 0.94,
+   "release": 1.9
+  },
+  "fm": {
+   "gainDb": -11.5,
+   "attack": 1.4,
+   "release": 9,
+   "tailRings": 0,
+   "touch": 1.0,
+   "detuneCents": 1.5,
+   "width": 1
+  },
+  "fm1": {
+   "level": 0.6,
+   "ratio": 4,
+   "modRatio": 1,
+   "index": 0.5,
+   "indexDecay": 2,
+   "indexSustain": 1,
+   "decay": 0
+  },
+  "fm2": {
+   "level": 0.3,
+   "ratio": 2,
+   "modRatio": 1,
+   "index": 0.3,
+   "indexDecay": 2,
+   "indexSustain": 1,
+   "decay": 0
+  },
+  "master": {
+   "gainDb": -8.7
+  }
+ }
+}

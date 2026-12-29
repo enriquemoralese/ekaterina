@@ -795,3 +795,100 @@ Synths must not feel like a piano: they have a front of their own, hold, and mov
 - **Layers:** Warm low pluck with weight, clear pitch down to 36.
 - **Attack:** Instant, round. **Brightness:** Dark warm. **Movement:** Filter fall and touch. **Space:** Dry, small room. **Register:** MIDI 33 to 67.
 - **Next to Velvet Knock:** full, with sub and a longer body. **Next to Deep Body:** a pluck with harmonics that speaks on small speakers.
+
+# Third round: 60 duets (25/12/2026)
+
+Two sounds of the catalogue at once, with the blend that already existed: the main one is written in the preset's own file and the second plays as shipped, with only its level and its octave of its own. Every duet has one leader and gives the second sound one job: a body, a tail, an answer or a shadow. None may be closer than 4.0 to any other sound, its parents included. Built by eleven agents, judged by two with clean context. 65 were built; Soft Current, Blue Smoke, Summer Ghost, Quiet Prayer and Sea of Glass stayed out because another duet already said the same.
+
+## Piano and voices
+
+- **First Snowfall**: Paper Moon, with Choir Above, an octave up. Lullaby; the choir is light on the ceiling.
+- **Last Train**: Soft Piano, with Far Horns, an octave down. Leaving at night; the horns arrive late and low, never brassy.
+- **Bare Trees**: Attic Upright, with Bowed Moon, an octave up. Winter solitude; one bowed line behind an old upright.
+- **Open Sky**: Penthouse, with First Light, an octave up. Hope; the strings open under a clear piano.
+- **Stone Garden**: Stone Floor, with Midnight Mass. Sacred and dark; the low choir is the floor.
+
+## Piano and synths
+
+- **Slow Sunrise**: Soft Piano, with Golden Hour. Felt piano that warms up as a chord is held.
+- **Blue Room**: Toronto Nights, with Under Water, an octave up. Muffled, late, everything behind glass.
+- **Paper Boats**: Low Tide, with Paper Moon, an octave up. Small melody over a dark moving sea.
+- **Old Film**: Old Photographs, with Silver Screen, an octave down. Nostalgia; tape and old strings.
+- **Night Highway**: Midnight Echo, with Violet Analog. Lights passing; echoes over a slow analog bed.
+- **Cold Light**: Slow Snow, with Polar Lights, an octave up. Glass air over a clear piano.
+
+## Electric pianos
+
+- **Rooftop Bar**: Velvet Rhodes, with Warm Pad. Chords for a warm slow beat.
+- **After the Rain**: Sunset Tines, with Raindrop Pluck, an octave up. Two round attacks, one an octave above, drops on tines.
+- **Slow Dance**: Crystal EP, with Evening Choir. Eighties ballad at midnight.
+- **Dim Lights**: Afterhours, with Vapor Voices. Dark electric piano, a synthetic voice answering.
+- **Low Season**: Sunset Tines, with Tape Garden, an octave up. Empty beach, sun-bleached.
+- **Velvet Rope**: Velvet Rhodes, with Slow Strings. Soul chords with strings leaning in.
+
+## Bells and pads
+
+- **Winter Sun**: Pearl, with Warm Pad. One round bell, warmth arriving under it.
+- **Deep Field**: Future Bell, with Slow Comet. Trap lead bell with a slow sky behind.
+- **Black Swan**: Red Eye, with Eclipse Strings, an octave down. Dark melody with low strings swelling.
+- **Snow Angel**: Snow Globe, with Lullaby Cloud, an octave down. Music box asleep on a cloud.
+- **North Window**: Glass Rain, with Frozen Breath. Drops outside, breath on the glass.
+- **Lost Temple**: Rain Temple, with Ash Cloud. Bronze bowl in a dark wind.
+
+## Bells and voices
+
+- **Holy Water**: Night Chapel, with Cathedral Ahh. Tubular bell answered by a far choir.
+- **Guardian**: Halo Bell, with Choir Above, an octave up. Light above light; must stay soft on top.
+- **Silver Tears**: Silver Thread, with Slow Strings, an octave down. Small bell crying over strings.
+- **Moon Garden**: Moon Chimes, with Ooh Choir, an octave down. Round chime, closed voices.
+- **Violet Smoke**: Purple Orbit, with Vapor Voices. Hypnotic, hazy loop.
+- **Dark Opera**: Dark Toll, with Whispered Choir. Iron bell, whispers in a large room.
+
+## Bells and keys
+
+- **Frozen Keys**: Soft Piano, with Pearl, an octave up. The piano plays, the bell doubles it an octave above, far quieter.
+- **Lullaby Street**: Velvet Rhodes, with Snow Globe, an octave up. Electric piano with a toy music box remembering it.
+- **Glass Stairs**: Ambient Piano, with Star Dust. Tiny lights scattering after each piano note.
+- **Two Lanterns**: Raindrop Pluck, with Frost Lantern, an octave up. Short round pluck, cold light that stays.
+- **Night Mallets**: Small Hours, with Velvet Vibes, an octave up. Mallets over a hollow late organ, for deep house.
+- **Neon Pool**: Crystal EP, with Neon Vibes, an octave up. Spinning metal and clean electric piano, one leads clearly.
+
+## Pads
+
+- **Big Sky**: Warm Pad, with Choir Above, an octave up. Floating warmth with light on top.
+- **Golden Choir**: Golden Hour, with Evening Choir, an octave up. Analog chords and women at dusk.
+- **Slow Horizon**: Slow Comet, with First Light. Hollow opening into strings.
+- **Blue Cathedral**: Candle Organ, with Sisters, an octave up. Small pipes and close humming.
+- **Distant Shore**: Weightless, with Far Horns. Shimmer without floor and a horn on the horizon.
+
+## Held synths
+
+- **Rose Garden**: Rose Static, with Slow Strings, an octave up. Romantic modern poly with strings arriving.
+- **Light Body**: Hologram, with Choir Above. Weightless, sacred, digital.
+- **Open Water**: Open Window, with Low Tide, an octave down. Air above, sea below.
+- **Gold Dust**: Low Sun, with Tape Garden, an octave up. Sunset chords with a sun-bleached shadow.
+
+## Leads and long synths
+
+- **Midnight Confession**: Neon Confession, with Violet Analog, an octave down. Vowel lead with an analog shadow an octave below.
+- **High Wire**: Glider, with Eclipse Strings, an octave down. Sliding lead over low strings that follow it.
+- **Jet Lag**: Vapor Trail, with Future Bell, an octave up. Long poly notes with a far bell on each front.
+- **Undersea Light**: Undertow, with Polar Lights, two octaves up. Deep resonant poly, glass light far above.
+- **Silk and Smoke**: Silk Lead, with Whispered Choir. Round lead with breath around it.
+
+## Plucks
+
+- **Shoreline**: Salt Air, with Golden Hour. Sunset deep house: pluck in front, warm chord behind.
+- **City Rain**: Neon Rain, with Vapor Voices, an octave up. Trap melody with a synthetic voice behind.
+- **Glass Garden**: Glass Skin, with Glass Pad. Liquid pluck, clear air.
+- **Warm Hands**: Velvet Knock, with Small Hours, an octave down. Round knock with a hollow organ body for off-beats.
+- **Summer Field**: Slow Firefly, with Ooh Choir, an octave down. Slow lights over closed voices.
+- **Tide and Moon**: Tidewater, with Bowed Moon, an octave up. Moving pluck, lonely bowed note behind.
+
+## Night plucks
+
+- **First Words**: Small Talk, with Sisters. Talking pluck, humming answer.
+- **Paper Sky**: Paper Lantern, with Slow Strings. Light pluck lifted by strings.
+- **Night Train**: Silver Rail, with Night Pulse. Pluck in motion over a pad that breathes with the beat.
+- **Last Call**: Lowlight, with Afterhours, an octave up. Dark house chord, two short fronts, one leads clearly.
+- **Sunset Crowd**: Terrace Chord, with Evening Choir. House stab that leaves a choir hanging.

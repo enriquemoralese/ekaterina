@@ -1,0 +1,86 @@
+{
+ "name": "Tide and Moon",
+ "category": "Duets",
+ "description": "Moving pluck with a lonely bowed note behind",
+ "blend": "Bowed Moon",
+ "parameters": {
+  "attack": 3,
+  "release": 0.6,
+  "dynamics": 0.36,
+  "drive": 0,
+  "echo": 0.14,
+  "echoTime": 5,
+  "echoRepeats": 0.35,
+  "space": 0.1,
+  "spaceLength": 1.8,
+  "spaceType": 1,
+  "chorus": 0.14,
+  "chorusRate": 0.15,
+  "blend": 0.38,
+  "blendOctave": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "driftCents": 2,
+   "freePhase": 0,
+   "width": 0.5,
+   "pulseWidth": 0.27,
+   "pulseMotion": 0.12,
+   "pulseHz": 0.11
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 3
+  },
+  "osc2": {
+   "level": 0.25,
+   "wave": 3,
+   "semitones": 12
+  },
+  "ladder": {
+   "cutoffHz": 275,
+   "resonance": 0.56,
+   "drive": 0,
+   "keyTrack": 0.82,
+   "envOctaves": 3.0,
+   "touch": 1.1,
+   "motion": 0.22,
+   "motionSeconds": 8
+  },
+  "filterEnv": {
+   "attack": 0.06,
+   "decay": 2.7,
+   "sustain": 0,
+   "release": 2.4
+  },
+  "ampEnv": {
+   "attack": 0.022,
+   "decay": 2.1,
+   "sustain": 0,
+   "release": 1.1
+  },
+  "eq": {
+   "highpassHz": 55,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 6000,
+   "highShelfDb": -3
+  },
+  "reverb": {
+   "lowCutHz": 240,
+   "predelayMs": 22,
+   "dampingHz": 4800
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": 1.0
+  }
+ }
+}

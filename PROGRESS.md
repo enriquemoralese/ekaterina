@@ -5,7 +5,10 @@ Enrique is away and asked for the four parts in a row, without stops. He reviews
 - [x] 1. Spoken bank: 150 whole phrases (conversations, interviews, radio, old films) for deep house, in the Samples page. The 14 voices of today stay. Only public domain or free licences, each phrase with its source.
 - [x] 2. About 25 author reverbs, besides the five of today.
 - [x] 3. 20 sounds: 10 plucks and 10 synths that do not feel like a piano. Faded Summer rebuilt, because it sounds like one.
-- [ ] 4. Duets: about 60 new sounds in their own category, two existing sounds each. The existing ones are not touched.
+- [x] 4. Duets: 60 sounds in their own category, two existing sounds each (`docs/SOUNDMAP.md`, third round). The existing ones are not touched. 65 built by eleven agents, five dropped by the judges.
+  - Every one is at least 4.0 from any other sound, its parents included. The closest pairs, up to 4.5: Night Train and Night Pulse, Cold Light and Slow Snow, Frozen Keys and Penthouse, Night Highway and Midnight Echo, Stone Garden and Stone Floor, Blue Room and Paper Moon, Deep Field and Future Bell, Rose Garden and Rose Static, Slow Sunrise and Soft Piano.
+  - Known and kept: Shoreline touches the limiter by 0.01 dB in a chord of eight hard notes; Dim Lights has a step of 3.3 dB between two neighbour notes; Rose Garden and Distant Shore are bright in long high chords; Frozen Keys and Last Train lean about 12 dB at MIDI 74 and 75, as their piano does.
+- [ ] Install, once FL Studio is closed. [ ] Enrique approves, then it goes to `main`.
 - Authorised by him on 25/12/2026: up to 10 GB of public archive audio, deleted at the end; a local transcription program inside the project; the Duets tab and a phrases section in Samples, in the design of today.
 
 ## 101 sounds (24/12/2026, on `main` since 25/12/2026)

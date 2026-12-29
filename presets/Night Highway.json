@@ -1,0 +1,80 @@
+{
+ "name": "Night Highway",
+ "category": "Duets",
+ "description": "Piano echoes passing over a slow analog bed",
+ "samples": "accurate_ms/map.json",
+ "blend": "Violet Analog",
+ "parameters": {
+  "echo": 0.55,
+  "echoTime": 4,
+  "echoRepeats": 0.58,
+  "chorus": 0.1,
+  "chorusRate": 0.25,
+  "release": 0.7,
+  "space": 0.15,
+  "spaceLength": 3,
+  "air": 1,
+  "studioSource": 4,
+  "blend": 0.84,
+  "blendOctave": 0
+ },
+ "patch": {
+  "felt": {
+   "enabled": 0,
+   "softCutoff": 4,
+   "hardCutoff": 30,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 170,
+   "lowShelfHz": 250,
+   "lowShelfDb": -5,
+   "highShelfHz": 6000,
+   "highShelfDb": 4,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.4,
+   "decay": 6,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "halo": {
+   "gainDb": -26,
+   "attack": 0.7,
+   "sustain": 9,
+   "release": 3.5,
+   "detuneCents": 5,
+   "brightness": 0.7,
+   "width": 1,
+   "harmonics": 6
+  },
+  "glass": {
+   "gainDb": -11,
+   "ratio": 3,
+   "decay": 4,
+   "detuneCents": 6
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "master": {
+   "gainDb": -2.8
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

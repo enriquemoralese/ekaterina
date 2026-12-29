@@ -1,0 +1,82 @@
+{
+ "name": "Rose Garden",
+ "category": "Duets",
+ "description": "Silky chords lifted by late strings",
+ "blend": "Slow Strings",
+ "parameters": {
+  "attack": 5,
+  "release": 0.9,
+  "dynamics": 0.25,
+  "drive": 0,
+  "space": 0.12,
+  "spaceLength": 1.8,
+  "spaceType": 0,
+  "chorus": 0.35,
+  "chorusRate": 0.24,
+  "width": 0.9,
+  "blend": 0.47,
+  "blendOctave": 1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "width": 0.4,
+   "driftCents": 1,
+   "freePhase": 0,
+   "vibratoCents": 3.5,
+   "vibratoHz": 5.7,
+   "vibratoDelay": 0
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.42,
+   "wave": 2,
+   "semitones": 12
+  },
+  "ladder": {
+   "cutoffHz": 2200,
+   "resonance": 0.04,
+   "drive": 0,
+   "keyTrack": 0.25,
+   "envOctaves": 0,
+   "touch": 0.6,
+   "motion": 0.12,
+   "motionSeconds": 9
+  },
+  "ampEnv": {
+   "attack": 0.085,
+   "decay": 4,
+   "sustain": 0.96,
+   "release": 1.1
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 260,
+   "lowShelfDb": -2.5,
+   "presenceHz": 3000,
+   "presenceDb": -2,
+   "highShelfHz": 5000,
+   "highShelfDb": -9
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "dampingHz": 4800,
+   "predelayMs": 18,
+   "lowCutHz": 240,
+   "modulation": 0.5,
+   "size": 1.0
+  },
+  "master": {
+   "gainDb": -11.4
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "name": "First Words",
+ "category": "Duets",
+ "description": "A talking pluck and its humming answer",
+ "blend": "Sisters",
+ "parameters": {
+  "attack": 8,
+  "release": 0.4,
+  "dynamics": 0.4,
+  "drive": 0,
+  "echo": 0,
+  "echoTime": 1,
+  "echoRepeats": 0.22,
+  "space": 0.08,
+  "spaceLength": 1.0,
+  "spaceType": 1,
+  "blend": 0.42,
+  "blendOctave": 0
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "driftCents": 2,
+   "width": 0.4,
+   "pulseWidth": 0.14,
+   "pulseMotion": 0.03,
+   "pulseHz": 0.17,
+   "formant": 0.62,
+   "vowel": 0.0,
+   "vowelEnv": 0.6
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 2.8
+  },
+  "ladder": {
+   "cutoffHz": 720,
+   "resonance": 0.05,
+   "drive": 0,
+   "keyTrack": 1.0,
+   "envOctaves": 2.6,
+   "touch": 1.6,
+   "motion": 0.05,
+   "motionSeconds": 5
+  },
+  "filterEnv": {
+   "attack": 0.01,
+   "decay": 1.6,
+   "sustain": 0,
+   "release": 0.4
+  },
+  "ampEnv": {
+   "attack": 0.008,
+   "decay": 1.8,
+   "sustain": 0,
+   "release": 0.38
+  },
+  "eq": {
+   "highpassHz": 80,
+   "presenceHz": 3000,
+   "presenceDb": -2.5,
+   "highShelfHz": 6000,
+   "highShelfDb": -3,
+   "lowShelfHz": 500,
+   "lowShelfDb": 5
+  },
+  "reverb": {
+   "lowCutHz": 260,
+   "predelayMs": 24,
+   "dampingHz": 4500
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "master": {
+   "gainDb": 0.7
+  }
+ }
+}

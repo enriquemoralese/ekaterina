@@ -1,0 +1,90 @@
+{
+ "name": "Low Season",
+ "category": "Duets",
+ "description": "Sun-bleached tines on an empty beach",
+ "samples": "studio_tine/map.json",
+ "blend": "Tape Garden",
+ "parameters": {
+  "release": 0.9,
+  "dynamics": 0.5,
+  "chorus": 0.2,
+  "chorusRate": 0.25,
+  "echo": 0,
+  "echoTime": 4,
+  "echoRepeats": 0.3,
+  "space": 0.2,
+  "spaceLength": 3.4,
+  "spaceType": 0,
+  "width": 1.0,
+  "blend": 0.48,
+  "blendOctave": 1
+ },
+ "patch": {
+  "sample": {
+   "gainDb": -20
+  },
+  "eq": {
+   "highpassHz": 50,
+   "lowShelfHz": 220,
+   "lowShelfDb": -1.5,
+   "highShelfHz": 4500,
+   "highShelfDb": 0,
+   "presenceHz": 2300,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.2,
+   "decay": 3.4,
+   "predelayMs": 22,
+   "dampingHz": 6500,
+   "size": 1.1,
+   "modulation": 0.8,
+   "lowCutHz": 260
+  },
+  "stereo": {
+   "monoBelowHz": 150
+  },
+  "master": {
+   "gainDb": -2.7
+  },
+  "synth": {
+   "gainDb": -24,
+   "unison": 2,
+   "unisonCents": 9,
+   "width": 0.9,
+   "driftCents": 5
+  },
+  "osc1": {
+   "level": 0.7,
+   "wave": 2
+  },
+  "osc2": {
+   "level": 0.5,
+   "wave": 1,
+   "cents": 5
+  },
+  "ladder": {
+   "cutoffHz": 1500,
+   "resonance": 0.08,
+   "drive": 0,
+   "keyTrack": 0.6,
+   "envOctaves": 2.0,
+   "touch": 0.6,
+   "motion": 0.25,
+   "motionSeconds": 8
+  },
+  "filterEnv": {
+   "attack": 0.01,
+   "decay": 1.8,
+   "sustain": 0.2,
+   "release": 0.8
+  },
+  "ampEnv": {
+   "attack": 0.03,
+   "decay": 9,
+   "sustain": 0.3,
+   "release": 1.3
+  }
+ }
+}

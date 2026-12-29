@@ -1,6 +1,6 @@
 # Ekaterina
 
-VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 121 sounds in five families: 27 Keys, 30 Pads, 29 Bells, 30 Synths, 5 Bass (the map is `docs/SOUNDMAP.md`).
+VST3 + AU + Standalone instrument for FL Studio on Mac, for melodic trap, dark trap and ambient. Hybrid engine: a few shaped recordings plus synthesized layers. 181 sounds in six families: 27 Keys, 30 Pads, 29 Bells, 30 Synths, 5 Bass and 60 Duets, which play two of the others at once (the map is `docs/SOUNDMAP.md`).
 Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.md` where they differ. The 40 presets both mention became 30 on 21/12/2026. Architecture: `docs/PLAN.md`. Sound reference: `docs/OVO40.md`. Effects design and their quality bar: `docs/EFFECTS.md`.
 
 ## At the start of every session
@@ -51,7 +51,7 @@ Source of truth: `docs/DIRECTION.md` (17/12/2026), which overrides `docs/BRIEF.m
 - `render/`: CLI that renders preset + MIDI to WAV with the same engine and prints CPU, RAM and load time.
 - `tools/`: offline Python (analysis, sample preparation, gates, loudness, listening kits). Environment in `.venv` (uv, Python 3.12).
 - `approved/`: locked renders of approved sounds and their list (`approved.json`). `references/` is Enrique's own audio for measuring, out of git.
-- `presets/`: 121 shipped presets, and four hidden ones (`"hidden": true`: Dust Sampler, Smoked Wurli, Worn Cassette, Lost Signal) that only old songs and blends reach, with `category` and `description`; Soft Piano, Ambient Piano, Warm Pad and Glass Pad are approved and locked; `presets/lab/` holds comparison presets that are not installed.
+- `presets/`: 181 shipped presets, and four hidden ones (`"hidden": true`: Dust Sampler, Smoked Wurli, Worn Cassette, Lost Signal) that only old songs and blends reach, with `category` and `description`; Soft Piano, Ambient Piano, Warm Pad and Glass Pad are approved and locked; `presets/lab/` holds comparison presets that are not installed.
 - `samples/`: `raw/` (one folder per source), `inbox/`, `downloads/`, `built/` (prepared sets). Out of git.
 - `listening/round-XX/`: listening kits (WAVs out of git).
 

@@ -17,7 +17,7 @@ import catalog
 EVERY = [json.loads(p.read_text()) for p in sorted((ROOT / "presets").glob("*.json"))]
 PRESETS = [p for p in EVERY if not p.get("hidden")]
 RETIRED = {"Dust Sampler", "Smoked Wurli", "Worn Cassette", "Lost Signal"}
-FAMILIES = {"Keys": 27, "Pads": 30, "Bells": 29, "Synths": 30, "Bass": 5}
+FAMILIES = {"Keys": 27, "Pads": 30, "Bells": 29, "Synths": 30, "Bass": 5, "Duets": 60}
 SR = 48000
 EFFECTS = ("drive", "lofi", "tape", "chorus", "echo", "pump")
 
@@ -36,7 +36,21 @@ def test_every_new_sound_arrives_with_effects_and_a_description():
         assert p["description"]
         if p["name"] not in catalog.APPROVED and p["category"] != "Bass":
             assert p["parameters"]["space"] > 0
-            assert any(p["parameters"].get(e, 0) > 0 for e in EFFECTS) or p["parameters"].get("air", 0) != 0 or "width" in p["parameters"]
+            sounding = [p, next(e for e in EVERY if e["name"] == p["blend"])] if p["category"] == "Duets" else [p]
+            knobs = [s["parameters"] for s in sounding]
+            assert any(k.get(e, 0) > 0 for k in knobs for e in EFFECTS) or any(k.get("air", 0) != 0 or "width" in k for k in knobs)
+
+
+def test_every_duet_joins_two_shipped_sounds():
+    whole = {p["name"]: p for p in PRESETS if p["category"] != "Duets"}
+    duets = [p for p in PRESETS if p["category"] == "Duets"]
+    for p in duets:
+        assert p["blend"] in whole, p["name"]
+        assert "blend" not in whole[p["blend"]], p["name"]
+        assert 0 < p["parameters"]["blend"] <= 1, p["name"]
+        assert p["parameters"].get("blendOctave", 0) in range(-2, 3), p["name"]
+        assert 4 <= len(p["description"].split()) <= 8, p["name"]
+    assert len({p["description"] for p in duets}) == len(duets)
 
 
 def test_fingerprint_ignores_level_but_not_brightness():

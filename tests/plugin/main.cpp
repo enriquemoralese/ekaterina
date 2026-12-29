@@ -201,7 +201,7 @@ void testSharedDecode()
 }
 }
 
-const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 27 }, { "Pads", 30 }, { "Bells", 29 }, { "Synths", 30 }, { "Bass", 5 } };
+const std::vector<std::pair<juce::String, int>> familySizes { { "Keys", 27 }, { "Pads", 30 }, { "Bells", 29 }, { "Synths", 30 }, { "Bass", 5 }, { "Duets", 60 } };
 const int shippedSounds = std::accumulate (familySizes.begin(), familySizes.end(), 0, [] (int sum, const auto& family) { return sum + family.second; });
 
 void testCatalogue()
@@ -1903,6 +1903,27 @@ void testSpokenPage()
     check (! asBefore (reopened), "a song saved with speech opens with it");
     reopened.chooseVoice ("Ruby");
     check (asBefore (reopened), "leaving speech in a song opened again plays a singer as before");
+    const auto openedWith = [&] (const juce::String& voice)
+    {
+        auto xml = juce::AudioProcessor::getXmlFromBinary (song.getData(), int (song.getSize()));
+        xml->setAttribute ("voice", voice);
+        juce::MemoryBlock changed;
+        juce::AudioProcessor::copyXmlToBinary (*xml, changed);
+        auto q = std::make_unique<Processor>();
+        q->prepareToPlay (48000.0, 256);
+        q->setStateInformation (changed.getData(), int (changed.getSize()));
+        q->openVoices();
+        return q;
+    };
+    const auto absent = openedWith ("A Speaker From Another Mac");
+    absent->chooseVoice (spoken);
+    absent->chooseVoice ("Ruby");
+    check (asBefore (*absent), "a song whose speaker is not installed still plays a singer as before");
+    const auto stale = openedWith ("Ruby");
+    stale->setKnob ("vocalMode", 0.0f);
+    stale->setKnob ("vocalWhole", 1.0f);
+    stale->chooseVoice ("Ivory");
+    check (stale->knob ("vocalMode") < 0.5f && stale->knob ("vocalWhole") > 0.5f, "going from singer to singer keeps the way it is played, whatever an older version left in the song");
     Processor steps;
     steps.prepareToPlay (48000.0, 256);
     steps.openVoices();

@@ -1,0 +1,67 @@
+{
+ "name": "Open Sky",
+ "category": "Duets",
+ "description": "Clear piano while hopeful strings slowly open",
+ "samples": "accurate_ms/map.json",
+ "blend": "First Light",
+ "parameters": {
+  "release": 0.45,
+  "dynamics": 0.5,
+  "echo": 0,
+  "echoTime": 2,
+  "echoRepeats": 0.3,
+  "space": 0.13,
+  "spaceLength": 1.8,
+  "spaceType": 1,
+  "width": 0.95,
+  "blend": 0.25,
+  "blendOctave": 1
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 5,
+   "hardCutoff": 70,
+   "minimumHz": 1400
+  },
+  "eq": {
+   "highpassHz": 130,
+   "lowShelfHz": 260,
+   "lowShelfDb": -3.5,
+   "highShelfHz": 4200,
+   "highShelfDb": 2,
+   "presenceHz": 2600,
+   "presenceDb": 1,
+   "presenceQ": 0.5
+  },
+  "reverb": {
+   "mix": 0.22,
+   "decay": 2.2,
+   "predelayMs": 22,
+   "dampingHz": 6000,
+   "size": 1.0,
+   "modulation": 0.4,
+   "lowCutHz": 260
+  },
+  "stereo": {
+   "spread": 0.15,
+   "monoBelowHz": 150
+  },
+  "shimmer": {
+   "gainDb": -30,
+   "attack": 0.18,
+   "sustain": 4.5,
+   "release": 0.8,
+   "brightness": 0,
+   "motion": 0.6,
+   "motionSeconds": 5,
+   "width": 0.9
+  },
+  "master": {
+   "gainDb": -3.3
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

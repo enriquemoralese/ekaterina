@@ -39,5 +39,5 @@ Read on 17/12/2026 from https://www.pianobook.co.uk/terms-conditions/ ("Updated 
 - Spoken phrases, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Our modifications: cutting, room noise lowered, equalisation, evening, level, fades, 16-bit dither.
   - Future Knowledge podcast by Internet Archive and Authors Alliance: episodes 10, 17, 36 and 43, https://archive.org/details/future-knowledge-episode-10 (and -17, -36, -43).
   - Amiga Ireland podcast: https://archive.org/details/amigairelands01e05.1eddycarrollinterview and https://archive.org/details/amigairelands01e07.1banjoguyollieinterview
-  - Trust and Innocence by Desmond Thompson and Greedy Man Never Prosper by Marie Wray-Williams, Ground Provisions: https://archive.org/details/ground-provisions-trust-and-innocence and https://archive.org/details/ground-provisions-greedy-man-never-prosper
+  - Trust and Innocence by Desmond Thompson, Ground Provisions: https://archive.org/details/ground-provisions-trust-and-innocence
   - Artists and Hackers podcast, Public Domain Day episode: https://artistsandhackers.org/public-domain

@@ -1342,13 +1342,16 @@ void Processor::chooseVoice (const juce::String& name)
         const auto last = named (voiceRequest);
         speaks = next->isSpoken();
         spoke = last != voices.end() && last->isSpoken();
+        if (last != voices.end() && ! spoke)
+            sungSettings.reset();
         voiceRequest = name;
     }
     if (speaks && ! spoke)
     {
         {
             const juce::ScopedLock lock (messageLock);
-            sungSettings = std::pair (knob ("vocalMode"), knob ("vocalWhole"));
+            if (! sungSettings.has_value())
+                sungSettings = std::pair (knob ("vocalMode"), knob ("vocalWhole"));
         }
         setKnob ("vocalMode", 1.0f);
         setKnob ("vocalWhole", 1.0f);

@@ -1,0 +1,81 @@
+{
+ "name": "Blue Room",
+ "category": "Duets",
+ "description": "Muffled piano behind glass, late at night",
+ "samples": "accurate_ms/map.json",
+ "blend": "Under Water",
+ "parameters": {
+  "tone": 2400,
+  "lofi": 0.35,
+  "lofiGrit": 0.02,
+  "tape": 0.08,
+  "tapeAge": 0.4,
+  "drive": 0.06,
+  "driveTone": 0.2,
+  "chorus": 0.08,
+  "release": 1.4,
+  "space": 0.16,
+  "spaceLength": 3,
+  "studioSource": 3,
+  "blend": 0.76,
+  "blendOctave": 1
+ },
+ "patch": {
+  "felt": {
+   "enabled": 1,
+   "softCutoff": 3,
+   "hardCutoff": 16,
+   "minimumHz": 350
+  },
+  "eq": {
+   "highpassHz": 60,
+   "lowShelfHz": 250,
+   "lowShelfDb": 4,
+   "highShelfHz": 6000,
+   "highShelfDb": -6,
+   "presenceHz": 3000,
+   "presenceDb": 0,
+   "presenceQ": 0.6
+  },
+  "reverb": {
+   "mix": 0.42,
+   "decay": 5.5,
+   "predelayMs": 25,
+   "dampingHz": 4500,
+   "size": 1.2,
+   "modulation": 0.6,
+   "lowCutHz": 200
+  },
+  "stereo": {
+   "spread": 0,
+   "monoBelowHz": 140
+  },
+  "halo": {
+   "gainDb": -22,
+   "attack": 1.0,
+   "sustain": 14,
+   "release": 5,
+   "detuneCents": 5,
+   "brightness": 0.35,
+   "width": 0.8
+  },
+  "glass": {
+   "gainDb": -26.5,
+   "ratio": 2,
+   "decay": 1.4,
+   "detuneCents": 2
+  },
+  "air": {
+   "gainDb": -32.5,
+   "attack": 0.12,
+   "decay": 3,
+   "q": 14
+  },
+  "master": {
+   "gainDb": -3.0
+  },
+  "sample": {
+   "aligned": 1
+  }
+ }
+}

@@ -1,0 +1,107 @@
+{
+ "name": "Open Water",
+ "category": "Duets",
+ "description": "Airy synth over a dark, slow sea",
+ "blend": "Low Tide",
+ "parameters": {
+  "attack": 5,
+  "release": 1.1,
+  "dynamics": 0.3,
+  "drive": 0,
+  "space": 0.15,
+  "spaceLength": 2.4,
+  "spaceType": 0,
+  "width": 1.2,
+  "blend": 0.43,
+  "blendOctave": -1
+ },
+ "patch": {
+  "sample": {
+   "enabled": 0
+  },
+  "eq": {
+   "highpassHz": 200,
+   "presenceHz": 3000,
+   "presenceDb": -1.5,
+   "highShelfHz": 5500,
+   "highShelfDb": -6
+  },
+  "stereo": {
+   "monoBelowHz": 160
+  },
+  "reverb": {
+   "dampingHz": 6000,
+   "predelayMs": 26,
+   "lowCutHz": 280,
+   "modulation": 0.6,
+   "size": 1.4
+  },
+  "synth": {
+   "gainDb": 0,
+   "unison": 1,
+   "freePhase": 0,
+   "width": 0.5,
+   "driftCents": 2,
+   "noise": 0.08
+  },
+  "osc1": {
+   "level": 1,
+   "wave": 1
+  },
+  "osc2": {
+   "level": 0.55,
+   "wave": 2,
+   "semitones": 12
+  },
+  "osc3": {
+   "level": 0.24,
+   "wave": 0,
+   "semitones": 19,
+   "cents": 1.96
+  },
+  "ladder": {
+   "cutoffHz": 260,
+   "resonance": 0.22,
+   "drive": 0,
+   "keyTrack": 0.9,
+   "envOctaves": 3.3,
+   "touch": 1.0,
+   "motion": 0.8,
+   "motionSeconds": 2.6
+  },
+  "filterEnv": {
+   "attack": 0.5,
+   "decay": 5,
+   "sustain": 0.88,
+   "release": 1.0
+  },
+  "ampEnv": {
+   "attack": 0.16,
+   "decay": 5,
+   "sustain": 0.95,
+   "release": 1.1
+  },
+  "air": {
+   "gainDb": -19,
+   "attack": 0.012,
+   "decay": 20,
+   "q": 11
+  },
+  "halo": {
+   "release": 1.6
+  },
+  "shimmer": {
+   "gainDb": -18,
+   "attack": 1.4,
+   "sustain": 0,
+   "release": 1.6,
+   "brightness": 0.3,
+   "motion": 0.9,
+   "motionSeconds": 4,
+   "width": 1
+  },
+  "master": {
+   "gainDb": -8.6
+  }
+ }
+}
