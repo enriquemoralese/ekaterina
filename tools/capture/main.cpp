@@ -150,6 +150,15 @@ int main (int argc, char* argv[])
             saved = save (editor, folder.getChildFile (name + " half-time.png")) && saved;
             for (const auto* id : { "halfTime", "echo", "pump", "drive" })
                 processor.setKnob (id, 0.0f);
+            editor.show (Editor::View::moves);
+            run (processor, editor, 2, {});
+            saved = save (editor, folder.getChildFile (name + " moves empty.png")) && saved;
+            processor.setMoveLane (ekaterina::MoveKind::underwater, { { 0, 8, true }, { 32, 40, false } });
+            processor.setMoveLane (ekaterina::MoveKind::fullReverb, { { 0, 4, true }, { 40, 41, true } });
+            run (processor, editor, 2, { 53, 60, 64 });
+            saved = save (editor, folder.getChildFile (name + " moves.png")) && saved;
+            for (const auto kind : { ekaterina::MoveKind::underwater, ekaterina::MoveKind::fullReverb })
+                processor.setMoveLane (kind, {});
             editor.show (Editor::View::eq);
             run (processor, editor, 50, { 41, 53, 60, 64 });
             saved = save (editor, folder.getChildFile (name + " eq off.png")) && saved;

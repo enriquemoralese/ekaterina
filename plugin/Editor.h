@@ -2,6 +2,7 @@
 
 #include "Eclipse.h"
 #include "EqPage.h"
+#include "MovesPage.h"
 #include "Pages.h"
 #include "Processor.h"
 #include "Samples.h"
@@ -19,7 +20,7 @@ public:
     static constexpr int baseWidth = 1180;
     static constexpr int baseHeight = 790;
 
-    enum class View { play, sound, motion, effects, eq, samples };
+    enum class View { play, sound, motion, effects, moves, eq, samples };
 
     explicit Editor (Processor&);
     ~Editor() override;
@@ -86,7 +87,7 @@ private:
     MessageLine message;
     ArrowButton previous;
     ArrowButton next;
-    std::array<std::unique_ptr<TextButton>, 6> tabs;
+    std::array<std::unique_ptr<TextButton>, 7> tabs;
     ArrowButton undoButton;
     ArrowButton redoButton;
     TextButton saveButton;
@@ -94,6 +95,7 @@ private:
     SettingsPanel settings;
     SoundPage soundPage;
     MotionPage motionPage;
+    MovesPage movesPage;
     EqPage eqPage;
     SamplesPage samplesPage;
     VoiceBrowser voiceBrowser;

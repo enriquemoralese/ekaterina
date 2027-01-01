@@ -34,6 +34,13 @@ public:
         ic2 = 0.0f;
     }
 
+    /** As if it had been hearing this level for a while, so it can enter under a note without a jump. */
+    void settle (float x) noexcept
+    {
+        ic1 = 0.0f;
+        ic2 = x;
+    }
+
     inline float lowpass (float x) noexcept
     {
         tick (x);

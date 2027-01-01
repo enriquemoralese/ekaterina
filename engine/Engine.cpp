@@ -23,6 +23,11 @@ constexpr double feltBypassHz = 18000.0;
 constexpr double maxPairBeatHz = 0.8;
 constexpr int maxHaloHarmonics = 8;
 constexpr int bodyDriftInterval = 256;
+constexpr double moveSeconds = 0.02;
+constexpr double surfaceHz = 20000.0;
+constexpr double bottomHz = 180.0;
+constexpr float washedSeconds = 6.0f;
+constexpr float drownedDry = 0.65f;
 
 struct BellMode
 {
@@ -360,14 +365,93 @@ EffectSettings Engine::effectSettings() const noexcept
     return s;
 }
 
+/** What was ringing when the song stopped keeps the move of that place, until everything is silent or a key is played. */
+void Engine::followMoves (int numSamples, bool immediately) noexcept
+{
+    if (moves == nullptr)
+        return;
+    if (rollingNow)
+        moveBar = (effects.beatNow() + 0.5 * numSamples * effects.tempo() / (60.0 * fs)) / moves->beatsPerBar.load (std::memory_order_relaxed);
+    else if (immediately)
+        moveBar = -1.0;
+    const float share = float (1.0 - std::exp (-double (numSamples) / (moveSeconds * fs)));
+    for (size_t i = 0; i < moveKinds; ++i)
+    {
+        const float goal = moves->amount (MoveKind (i), moveBar);
+        inMove[i] = immediately || std::abs (goal - inMove[i]) < 1.0e-4f ? goal : inMove[i] + share * (goal - inMove[i]);
+    }
+}
+
+/** In silence there is nothing to glide from: the next note begins with the move already there, and with nothing of the last one. */
+void Engine::settleMoves (int numSamples) noexcept
+{
+    const float& wash = inMove[size_t (MoveKind::fullReverb)];
+    const float before = wash;
+    followMoves (numSamples, true);
+    if (current != nullptr && (before > 0.0f || wash > 0.0f))
+        followSpace (0, true);
+    for (auto& side : water)
+        for (auto& f : side)
+            f.reset();
+    waterMix = waterWanted();
+    dryDrop = drownedDry * inMove[size_t (MoveKind::fullReverb)];
+}
+
+float Engine::waterWanted() const noexcept { return std::min (1.0f, inMove[size_t (MoveKind::underwater)] / 0.03f); }
+
+/** The highs go away as when the head goes under water: four poles that come down. */
+void Engine::sink (float* left, float* right, int numSamples) noexcept
+{
+    const float deep = inMove[size_t (MoveKind::underwater)];
+    if (deep <= 0.0f)
+    {
+        if (waterMix > 0.0f)
+            for (auto& side : water)
+                for (auto& f : side)
+                    f.reset();
+        waterMix = 0.0f;
+        return;
+    }
+    const double cutoff = surfaceHz * std::pow (bottomHz / surfaceHz, double (deep));
+    for (auto& side : water)
+    {
+        side[0].setup (cutoff, fs, 0.5412);
+        side[1].setup (cutoff, fs, 1.3066);
+    }
+    if (waterMix <= 0.0f)
+        for (int i = 0; i < 2; ++i)
+        {
+            water[0][size_t (i)].settle (left[0]);
+            water[1][size_t (i)].settle (right[0]);
+        }
+    const float from = waterMix;
+    waterMix = waterWanted();
+    const float step = (waterMix - from) / float (numSamples);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float mix = from + step * float (i + 1);
+        left[i] += mix * (water[0][1].lowpass (water[0][0].lowpass (left[i])) - left[i]);
+        right[i] += mix * (water[1][1].lowpass (water[1][0].lowpass (right[i])) - right[i]);
+    }
+}
+
+/** The reverb of the sound, taken towards its top by the song. */
+float Engine::washed (float mix) const noexcept
+{
+    const float wash = inMove[size_t (MoveKind::fullReverb)];
+    return wash > 0.0f ? mix + wash * (1.0f - mix) : mix;
+}
+
 void Engine::followSpace (int numSamples, bool immediately) noexcept
 {
     const auto& preset = current->patch.reverb;
     const float knobMix = parameters.space.load();
     const float knobLength = parameters.spaceLength.load();
     const bool convolved = pendingSpace.load (std::memory_order_relaxed) != nullptr;
-    const float mix = convolved ? 0.0f : live (indexOf ("space"), knobMix >= 0.0f ? knobMix : preset.mix);
-    const float length = live (indexOf ("spaceLength"), knobLength > 0.0f ? knobLength : preset.decay);
+    const float mix = convolved ? 0.0f : washed (live (indexOf ("space"), knobMix >= 0.0f ? knobMix : preset.mix));
+    const float still = live (indexOf ("spaceLength"), knobLength > 0.0f ? knobLength : preset.decay);
+    const float wash = inMove[size_t (MoveKind::fullReverb)];
+    const float length = wash > 0.0f && still < washedSeconds ? still * std::pow (washedSeconds / still, wash) : still;
     if (immediately)
     {
         liveSpace = preset;
@@ -478,6 +562,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
         }
         smoothedGain = wantedGain();
         modulateMaster (numSamples);
+        settleMoves (numSamples);
         adoptSpace (numSamples);
         smoothedCutoff = live (indexOf ("tone"), parameters.tone.load());
         effects.snap (effectSettings());
@@ -489,6 +574,7 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
         idle = true;
         return;
     }
+    bool resting = idle && moves != nullptr;
     idle = false;
 
     int position = 0;
@@ -505,6 +591,11 @@ void Engine::process (float* left, float* right, int numSamples, const MidiEvent
             end = std::min (end, std::max (position + 1, events[nextEvent].sample));
 
         modulateMaster (end - position);
+        if (resting)
+            settleMoves (end - position);
+        else
+            followMoves (end - position, false);
+        resting = resting && nextEvent == 0 && insertLeft == nullptr;
         adoptSpace (end - position);
         render (left, right, position, end - position);
         samplesUntilBend = std::max (0, samplesUntilBend - (end - position));
@@ -521,7 +612,10 @@ void Engine::handleEvent (const MidiEvent& e) noexcept
     const int channel = e.status & 0x0F;
     const auto lane = size_t (usesChannels() ? channel : 0);
     if (type == 0x90 && e.data2 > 0)
+    {
+        keyPlayed();
         noteOn (e.data1, e.data2, channel);
+    }
     else if (type == 0x80 || (type == 0x90 && e.data2 == 0))
         noteOff (e.data1, channel);
     else if (type == 0xB0 && e.data1 == 64)
@@ -1313,11 +1407,28 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
     {
         effects.motion (l, r, numSamples);
         followSpace (numSamples, false);
+        const float drop = drownedDry * inMove[size_t (MoveKind::fullReverb)];
+        std::array<std::array<float, internalBlock>, 2> dry;
+        if (drop > 0.0f)
+        {
+            std::copy (l, l + numSamples, dry[0].begin());
+            std::copy (r, r + numSamples, dry[1].begin());
+        }
         reverb.process (l, r, numSamples);
         if (space != nullptr)
         {
             const float knob = parameters.space.load();
-            convolver.process (l, r, numSamples, *space, spaceFade * live (indexOf ("space"), knob >= 0.0f ? knob : current->patch.reverb.mix));
+            convolver.process (l, r, numSamples, *space, spaceFade * washed (live (indexOf ("space"), knob >= 0.0f ? knob : current->patch.reverb.mix)));
+        }
+        if (drop > 0.0f || dryDrop > 0.0f)
+        {
+            const float step = (drop - dryDrop) / float (numSamples);
+            for (int i = 0; i < numSamples && drop > 0.0f; ++i)
+            {
+                l[i] -= (dryDrop + step * float (i + 1)) * dry[0][size_t (i)];
+                r[i] -= (dryDrop + step * float (i + 1)) * dry[1][size_t (i)];
+            }
+            dryDrop = drop;
         }
     }
 
@@ -1336,6 +1447,7 @@ void Engine::render (float* left, float* right, int start, int numSamples) noexc
     {
         halfTime.process (l, r, numSamples, parameters.get (Extra::halfTime), int (std::lround (parameters.get (Extra::halfTimeLength))), effects.beatNow(), effects.tempo(), rollingNow);
         effects.finish (l, r, numSamples);
+        sink (l, r, numSamples);
         equalizer.process (l, r, numSamples, eqSettings ([this] (size_t offset) { return parameters.get (Extra::eq, int (offset)); }));
     }
 

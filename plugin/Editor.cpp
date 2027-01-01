@@ -38,6 +38,7 @@ Editor::Editor (Processor& p)
       settings (p, [this] { showSettings (false); }),
       soundPage (p),
       motionPage (p),
+      movesPage (p),
       eqPage (p),
       samplesPage (p),
       voiceBrowser (p),
@@ -53,7 +54,7 @@ Editor::Editor (Processor& p)
     canvas.setComponentID (theme::canvasId);
     styleMenus (menuLook);
     setLookAndFeel (&menuLook);
-    const juce::StringArray names { "Play", "Sound", "Motion", "Effects", "EQ", "Samples" };
+    const juce::StringArray names { "Play", "Sound", "Motion", "Effects", "Moves", "EQ", "Samples" };
     for (int i = 0; i < int (tabs.size()); ++i)
         tabs[size_t (i)] = std::make_unique<TextButton> (names[i], [this, i] { show (View (i)); });
     addAndMakeVisible (canvas);
@@ -61,7 +62,7 @@ Editor::Editor (Processor& p)
     if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
         keyboard.playFromComputerKeys();
     canvas.setBounds (0, 0, baseWidth, baseHeight);
-    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(), tabs[4].get(), tabs[5].get(),
+    for (auto* c : std::initializer_list<juce::Component*> { &eclipse, &browser, &plate, &previous, &next, tabs[0].get(), tabs[1].get(), tabs[2].get(), tabs[3].get(), tabs[4].get(), tabs[5].get(), tabs[6].get(),
                                                                   &undoButton, &redoButton, &saveButton, &settingsButton, &volume, &keyboard, &bendStrip, &wheelStrip })
         canvas.addAndMakeVisible (c);
     using ekaterina::Source;
@@ -72,6 +73,7 @@ Editor::Editor (Processor& p)
     }
     canvas.addChildComponent (soundPage);
     canvas.addChildComponent (motionPage);
+    canvas.addChildComponent (movesPage);
     canvas.addChildComponent (eqPage);
     canvas.addChildComponent (samplesPage);
     canvas.addChildComponent (voiceBrowser);
@@ -116,7 +118,7 @@ Editor::Editor (Processor& p)
     rootDown.setBounds (stageLeft + 6, eclipse.getBottom() - 34, 92, 28);
     rootUp.setBounds (stageLeft + 104, eclipse.getBottom() - 34, 80, 28);
     for (int i = 0; i < int (tabs.size()); ++i)
-        tabs[size_t (i)]->setBounds (stageLeft + i * 80, 14, 78, 32);
+        tabs[size_t (i)]->setBounds (stageLeft + i * 69, 14, 67, 32);
     volume.setBounds (baseWidth - margin - 196, 16, 196, 28);
     saveButton.setBounds (volume.getX() - 86, 14, 64, 32);
     redoButton.setBounds (saveButton.getX() - 40, 14, 34, 32);
@@ -125,6 +127,7 @@ Editor::Editor (Processor& p)
     settings.setBounds (margin, headerHeight, browserWidth, stageHeight);
     soundPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     motionPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
+    movesPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     eqPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     samplesPage.setBounds (stageLeft, headerHeight, stageWidth, stageHeight);
     voiceBrowser.setBounds (margin, headerHeight, browserWidth, columnHeight);
@@ -187,6 +190,7 @@ void Editor::show (View v)
         module->setVisible (view == View::effects);
     soundPage.setVisible (view == View::sound);
     motionPage.setVisible (view == View::motion);
+    movesPage.setVisible (view == View::moves);
     eqPage.setVisible (view == View::eq);
     owner.scope().watch (view == View::eq);
     samplesPage.setVisible (view == View::samples);
@@ -338,7 +342,7 @@ void Editor::tick (float seconds)
         if (view == View::play)
             knob->followModulation();
     }
-    for (auto* page : std::initializer_list<Page*> { &soundPage, &motionPage, &eqPage })
+    for (auto* page : std::initializer_list<Page*> { &soundPage, &motionPage, &movesPage, &eqPage })
         if (page->isVisible())
         {
             page->setAccent (accent);

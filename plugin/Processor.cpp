@@ -206,12 +206,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameters()
     for (size_t i = halfTime; i < ekaterina::parameterDescriptions.size(); ++i)
         addKnob (i);
     addVocal (ekaterina::vocalDescriptions[fit], 8);
+    for (const auto& d : ekaterina::moveDescriptions)
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { d.id, 9 }, d.name, juce::NormalisableRange<float> (0.0f, 1.0f, d.stepped ? 1.0f : 0.0f), d.initial,
+                                                                 juce::AudioParameterFloatAttributes {}.withStringFromValueFunction ([d] (float value, int)
+                                                                 { return d.stepped ? juce::String (value > 0.5f ? "On" : "Off") : juce::String (juce::roundToInt (100.0f * value)) + " %"; })));
     return layout;
 }
 }
 
 namespace
 {
+constexpr std::array<const char*, ekaterina::moveKinds> laneNames { "underwaterBars", "fullReverbBars" };
+
+/** Every section as its first bar, the bar where it is over and its way: "0 8 clears". */
+juce::String laneText (const ekaterina::MoveLane& lane)
+{
+    juce::StringArray all;
+    for (const auto& s : lane)
+        all.add (juce::String (s.from) + " " + juce::String (s.to) + (s.clears ? " clears" : " comes"));
+    return all.joinIntoString (",");
+}
+
+ekaterina::MoveLane laneFrom (const juce::String& text)
+{
+    ekaterina::MoveLane lane;
+    for (const auto& one : juce::StringArray::fromTokens (text, ",", {}))
+        if (const auto parts = juce::StringArray::fromTokens (one, " ", {}); parts.size() == 3 && lane.size() < ekaterina::mostSections)
+            lane.push_back ({ parts[0].getIntValue(), parts[1].getIntValue(), parts[2] == "clears" });
+    return ekaterina::tidy (std::move (lane));
+}
+
 juce::File favoritesFile() { return ekaterina::installedDataFolder().getChildFile ("favorites.txt"); }
 
 /** The recipe a project carries comes first; the installed preset is used when there is none or it cannot be built. */
@@ -380,6 +404,10 @@ Processor::Processor()
         rawValues[i] = parameters.getRawParameterValue (ekaterina::parameterDescriptions[i].id);
     for (size_t i = 0; i < ekaterina::vocalCount; ++i)
         vocalValues[i] = parameters.getRawParameterValue (ekaterina::vocalDescriptions[i].id);
+    for (size_t i = 0; i < moveValues.size(); ++i)
+        moveValues[i] = parameters.getRawParameterValue (ekaterina::moveDescriptions[i].id);
+    for (auto* e : { &engine, &partner })
+        e->setMoves (&moves);
     events.reserve (size_t (eventCapacity + reservedForReleases));
     scanVoices();
     scanPresets();
@@ -779,6 +807,10 @@ void Processor::followTransport()
     if (! position.hasValue())
         return;
     const auto beat = position->getPpqPosition();
+    const auto bars = position->getTimeSignature();
+    const double perBar = bars.hasValue() && bars->numerator > 0 && bars->denominator > 0 ? 4.0 * bars->numerator / bars->denominator : 4.0;
+    moves.beatsPerBar = perBar;
+    shownBar = position->getIsPlaying() && beat.hasValue() ? *beat / perBar : -1.0;
     const double bpm = position->getBpm().orFallback (hostTempo.load());
     if (std::isfinite (bpm) && bpm >= 10.0 && bpm <= 600.0)
         hostTempo = bpm;
@@ -863,6 +895,10 @@ void Processor::renderSounds (float* left, float* right, int numSamples, const s
         if (alone && before != 1)
             soundEvents.push_back ({ 0, 0xB0, 123, 0 });
         for (const auto& e : given)
+            if (alone && (e.status & 0xF0) == 0x90 && e.data2 > 0)
+                for (auto* one : { &engine, &partner })
+                    one->keyPlayed();
+        for (const auto& e : given)
             if (const int type = e.status & 0xF0; ! alone || ! (type == 0x90 && e.data2 > 0))
                 soundEvents.push_back (e);
     }
@@ -898,6 +934,8 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
 
     for (size_t i = 0; i < ekaterina::vocalCount; ++i)
         vocal.set (i, vocalValues[i]->load (std::memory_order_relaxed));
+    for (size_t i = 0; i < moveValues.size(); ++i)
+        moves.setKnob (i, moveValues[i]->load (std::memory_order_relaxed));
 
     events.clear();
     const auto read = keyboardFifo.read (keyboardFifo.getNumReady());
@@ -982,6 +1020,8 @@ void Processor::getStateInformation (juce::MemoryBlock& destData)
     saved.setProperty ("voice", voiceName(), nullptr);
     for (int i = 0; i < 2; ++i)
         saved.setProperty ("lfo" + juce::String (i + 1) + "Wave", drawingText (wave (i)), nullptr);
+    for (size_t i = 0; i < ekaterina::moveKinds; ++i)
+        saved.setProperty (laneNames[i], laneText (moveLane (ekaterina::MoveKind (i))), nullptr);
     saved.setProperty ("quality", qualityChoice.load(), nullptr);
     if (auto xml = saved.createXml())
         copyXmlToBinary (*xml, destData);
@@ -1000,7 +1040,7 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         if (child.isValid() && ! std::isfinite (float (child.getProperty ("value", d.range.defaultValue))))
             child.setProperty ("value", d.range.defaultValue, nullptr);
     }
-    for (const auto& d : ekaterina::vocalDescriptions)
+    const auto complete = [&restored] (const auto& d)
     {
         auto child = restored.getChildWithProperty ("id", juce::String (d.id));
         if (! child.isValid())
@@ -1012,7 +1052,11 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
         }
         else if (! std::isfinite (float (child.getProperty ("value", d.initial))))
             child.setProperty ("value", d.initial, nullptr);
-    }
+    };
+    for (const auto& d : ekaterina::vocalDescriptions)
+        complete (d);
+    for (const auto& d : ekaterina::moveDescriptions)
+        complete (d);
     const auto kept = restored.getProperty ("recipe").toString();
     bool needsLoading = false;
     {
@@ -1035,6 +1079,8 @@ void Processor::setStateInformation (const void* data, int sizeInBytes)
             ekaterina::drawingFromVar (juce::JSON::parse (text), drawing);
         storeWave (i, drawing);
     }
+    for (size_t i = 0; i < ekaterina::moveKinds; ++i)
+        storeMoveLane (ekaterina::MoveKind (i), laneFrom (restored.getProperty (laneNames[i]).toString()));
     setQuality (Quality (juce::jlimit (0, 2, int (restored.getProperty ("quality", 0)))));
     {
         const juce::ScopedLock lock (messageLock);
@@ -1578,6 +1624,29 @@ void Processor::setWave (int lfo, const ekaterina::Drawing& drawing)
         updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
 }
 
+ekaterina::MoveLane Processor::moveLane (ekaterina::MoveKind kind) const
+{
+    const juce::ScopedLock lock (messageLock);
+    return lanes[size_t (kind)];
+}
+
+bool Processor::storeMoveLane (ekaterina::MoveKind kind, const ekaterina::MoveLane& lane)
+{
+    const auto clean = ekaterina::tidy (lane);
+    const juce::ScopedLock lock (messageLock);
+    if (lanes[size_t (kind)] == clean)
+        return false;
+    lanes[size_t (kind)] = clean;
+    moves.set (kind, clean);
+    return true;
+}
+
+void Processor::setMoveLane (ekaterina::MoveKind kind, const ekaterina::MoveLane& lane)
+{
+    if (storeMoveLane (kind, lane))
+        updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+}
+
 ekaterina::Drawing Processor::wave (int lfo) const
 {
     const juce::ScopedLock lock (messageLock);
@@ -1677,6 +1746,10 @@ Processor::Snapshot Processor::capture() const
         s.values[i] = rawValues[i]->load();
     for (size_t i = 0; i < s.vocal.size(); ++i)
         s.vocal[i] = vocalValues[i]->load();
+    for (size_t i = 0; i < ekaterina::moveKinds; ++i)
+        s.moves[i] = moveLane (ekaterina::MoveKind (i));
+    for (size_t i = 0; i < s.moveValues.size(); ++i)
+        s.moveValues[i] = moveValues[i]->load();
     return s;
 }
 
@@ -1703,6 +1776,10 @@ void Processor::apply (const Snapshot& s)
         setKnob (ekaterina::parameterDescriptions[i].id, s.values[i]);
     for (size_t i = 0; i < s.vocal.size(); ++i)
         setKnob (ekaterina::vocalDescriptions[i].id, s.vocal[i]);
+    for (size_t i = 0; i < ekaterina::moveKinds; ++i)
+        setMoveLane (ekaterina::MoveKind (i), s.moves[i]);
+    for (size_t i = 0; i < s.moveValues.size(); ++i)
+        setKnob (ekaterina::moveDescriptions[i].id, s.moveValues[i]);
     for (int i = 0; i < 2; ++i)
         setWave (i, s.waves[size_t (i)]);
     {
@@ -1736,6 +1813,9 @@ void Processor::swapSides()
     side = 1 - side;
     if (! sideFilled[size_t (side)])
         return;
+    const auto& last = sides[size_t (1 - side)];
+    sides[size_t (side)].moves = last.moves;
+    sides[size_t (side)].moveValues = last.moveValues;
     apply (sides[size_t (side)]);
     remember();
 }

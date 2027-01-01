@@ -140,6 +140,8 @@ void testBadState()
     check (std::isfinite (parameterValue (p, "release")), "a NaN knob value in a project is replaced");
     for (const auto& d : ekaterina::parameterDescriptions)
         p.state().getParameter (d.id)->setValueNotifyingHost (std::numeric_limits<float>::quiet_NaN());
+    for (const auto& d : ekaterina::moveDescriptions)
+        p.state().getParameter (d.id)->setValueNotifyingHost (std::numeric_limits<float>::quiet_NaN());
     juce::AudioBuffer<float> buffer (2, 256);
     bool finite = true;
     for (int block = 0; block < 400; ++block)
@@ -873,6 +875,234 @@ void testEqInSongs()
     usersounds::folder().getChildFile (saved + ".json").deleteFile();
 }
 
+bool waitForVoice (Processor& p, const juce::String& name, int milliseconds = 15000);
+
+struct Song final : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setPpqPosition (beat);
+        info.setBpm (120.0);
+        info.setIsPlaying (rolling);
+        info.setTimeSignature (TimeSignature { beatsInBar, 4 });
+        return info;
+    }
+
+    double beat = 0.0;
+    int beatsInBar = 4;
+    bool rolling = true;
+};
+
+void testMovesPage()
+{
+    using ekaterina::MoveKind;
+    using ekaterina::MoveLane;
+    Processor p;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    Editor editor (p);
+    editor.show (Editor::View::moves);
+    pump (p, 50);
+    std::vector<MoveGraph*> graphs;
+    gather (editor, graphs);
+    std::vector<MovePanel*> panels;
+    gather (editor, panels);
+    check (graphs.size() == 2 && panels.size() == 2, "Moves has a lane for each effect");
+    if (graphs.size() != 2 || panels.size() != 2)
+        return;
+    auto& graph = *graphs[0];
+    check (p.moveLane (MoveKind::underwater).empty() && p.moveLane (MoveKind::fullReverb).empty(), "the lanes begin empty");
+    const auto event = [&graph] (juce::Point<float> at, juce::Point<float> from, int buttons = juce::ModifierKeys::leftButtonModifier, int clicks = 1)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return juce::MouseEvent { juce::Desktop::getInstance().getMainMouseSource(), at, juce::ModifierKeys (buttons), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &graph, &graph, now, from, now, clicks, at != from };
+    };
+    const auto at = [&graph] (double bar) { return juce::Point<float> { graph.xOf (bar), graph.screen().getCentreY() }; };
+    const auto drag = [&] (double from, double to)
+    {
+        graph.mouseDown (event (at (from), at (from)));
+        graph.mouseDrag (event (at (0.5 * (from + to)), at (from)));
+        graph.mouseDrag (event (at (to), at (from)));
+        graph.mouseUp (event (at (to), at (from)));
+        pump (p, 60);
+        editor.tick (0.016f);
+    };
+    const auto lane = [&p] { return p.moveLane (MoveKind::underwater); };
+    drag (1.5, 1.5);
+    check (lane() == MoveLane { { 0, 8, true } }, "a click on an empty bar adds eight bars");
+    drag (34.5, 34.5);
+    check (lane() == MoveLane { { 0, 8, true }, { 32, 40, true } }, "and another one further on");
+    drag (8.0, 12.0);
+    check (lane()[0] == ekaterina::MoveSection { 0, 12, true }, "its end is dragged");
+    drag (12.0, 50.0);
+    check (lane()[0] == ekaterina::MoveSection { 0, 32, true }, "up to where the next one begins");
+    p.undo();
+    pump (p, 60);
+    check (lane()[0] == ekaterina::MoveSection { 0, 12, true }, "one undo takes the whole drag back");
+    drag (36.0, 46.0);
+    check (lane()[1] == ekaterina::MoveSection { 42, 50, true }, "the middle moves the whole section");
+    graph.turn (false);
+    pump (p, 60);
+    check (! lane()[1].clears && lane()[0].clears, "the menu turns only the chosen section");
+    check (p.moveLane (MoveKind::fullReverb).empty(), "each effect has its own bars");
+
+    p.choosePreset ("Ooh Choir");
+    waitFor (p, "Ooh Choir", 20000);
+    p.setKnob ("underwaterDepth", 0.4f);
+    p.choosePreset ("Soft Piano");
+    waitFor (p, "Soft Piano", 20000);
+    pump (p, 200);
+    const auto kept = lane();
+    check (kept.size() == 2 && std::abs (p.knob ("underwaterDepth") - 0.4f) < 1.0e-3f, "another sound keeps the moves of the song");
+
+    juce::MemoryBlock block;
+    p.getStateInformation (block);
+    Processor again;
+    again.prepareToPlay (48000.0, 256);
+    waitFor (again, "Soft Piano", 20000);
+    restore (again, block);
+    pump (again, 300);
+    check (again.moveLane (MoveKind::underwater) == kept && std::abs (again.knob ("underwaterDepth") - 0.4f) < 1.0e-3f, "a project keeps its moves");
+    auto old = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (block.getData(), int (block.getSize())));
+    old.removeProperty ("underwaterBars", nullptr);
+    old.removeProperty ("fullReverbBars", nullptr);
+    for (const auto& d : ekaterina::moveDescriptions)
+        old.removeChild (old.getChildWithProperty ("id", d.id), nullptr);
+    juce::AudioProcessor::copyXmlToBinary (*old.createXml(), block);
+    restore (again, block);
+    pump (again, 300);
+    check (again.moveLane (MoveKind::underwater).empty() && std::abs (again.knob ("underwaterDepth") - 0.8f) < 1.0e-3f, "a project from before the moves opens without them");
+    old.setProperty ("underwaterBars", "5 2 clears,a b c,-9 4 comes,,1 2,900000 4 clears", nullptr);
+    juce::AudioProcessor::copyXmlToBinary (*old.createXml(), block);
+    restore (again, block);
+    pump (again, 100);
+    check (again.moveLane (MoveKind::underwater) == MoveLane { { 0, 4, false } }, "damaged bars leave only what makes sense");
+
+    graph.mouseDoubleClick (event (at (44.0), at (44.0), juce::ModifierKeys::leftButtonModifier, 2));
+    pump (p, 60);
+    check (lane() == MoveLane { { 0, 12, true } }, "a double click removes a section");
+    p.undo();
+    pump (p, 60);
+    check (lane() == kept, "and undo brings it back");
+    for (const int clicks : { 1, 2 })
+    {
+        graph.mouseDown (event (at (57.0), at (57.0), juce::ModifierKeys::leftButtonModifier, clicks));
+        graph.mouseUp (event (at (57.0), at (57.0), juce::ModifierKeys::leftButtonModifier, clicks));
+    }
+    graph.mouseDoubleClick (event (at (57.0), at (57.0), juce::ModifierKeys::leftButtonModifier, 2));
+    pump (p, 60);
+    check (lane().size() == 3 && lane()[2] == ekaterina::MoveSection { 56, 64, true }, "a double click on an empty bar adds one and keeps it");
+    juce::MouseWheelDetails down {};
+    down.deltaY = -0.5f;
+    graph.mouseWheelMove (event (at (4.0), at (4.0), 0), down);
+    check (graph.firstBar() == 16 && graphs[1]->firstBar() == 16, "the wheel shows later bars in both lanes");
+    down.isReversed = true;
+    graph.mouseWheelMove (event (at (4.0), at (4.0), 0), down);
+    check (graph.firstBar() == 32, "and goes the way of every list on the Mac with natural scrolling");
+    graph.showFrom (100);
+    const auto press = [&] (juce::Point<float> where, int clicks)
+    {
+        graph.mouseDown (event (where, where, juce::ModifierKeys::leftButtonModifier, clicks));
+        graph.mouseUp (event (where, where, juce::ModifierKeys::leftButtonModifier, clicks));
+        if (clicks > 1)
+            graph.mouseDoubleClick (event (where, where, juce::ModifierKeys::leftButtonModifier, clicks));
+        pump (p, 20);
+        editor.tick (0.016f);
+    };
+    press ({ float (graph.getWidth()) - 1.0f, graph.screen().getCentreY() }, 1);
+    check (lane().back() == ekaterina::MoveSection { 160, 168, true }, "a click at the edge adds the last bar on the screen");
+    for (const int clicks : { 1, 2, 3 })
+        press (at (121.5), clicks);
+    const auto clicked = lane();
+    check (std::count (clicked.begin(), clicked.end(), ekaterina::MoveSection { 120, 128, true }) == 1, "three quick clicks on an empty bar leave one section");
+    for (const auto& [section, left] : { std::pair { ekaterina::MoveSection { 100, 104, true }, true }, std::pair { ekaterina::MoveSection { 100, 116, true }, true }, std::pair { ekaterina::MoveSection { 156, 164, false }, false } })
+    {
+        p.setMoveLane (MoveKind::underwater, { section });
+        press ({ left ? 0.0f : float (graph.getWidth()), graph.screen().getCentreY() }, 1);
+        check (lane() == MoveLane { section } && graph.chosenSection() == 0, "a click at the edge on a section only chooses it");
+    }
+    p.setMoveLane (MoveKind::underwater, { { 104, 112, true }, { 112, 120, true } });
+    for (const int clicks : { 1, 2 })
+        graph.mouseDown (event (at (112.0), at (112.0), juce::ModifierKeys::rightButtonModifier, clicks));
+    graph.mouseDoubleClick (event (at (112.0), at (112.0), juce::ModifierKeys::rightButtonModifier, 2));
+    check (lane().size() == 1, "a right double click removes one section, never its neighbour");
+    p.swapSides();
+    p.setMoveLane (MoveKind::underwater, { { 110, 111, true } });
+    p.swapSides();
+    pump (p, 60);
+    check (lane() == MoveLane { { 110, 111, true } }, "comparing A and B keeps the moves of the song");
+    drag (110.5, 115.5);
+    check (lane() == MoveLane { { 115, 116, true } }, "a section of one bar can be moved by its middle");
+    drag (116.0, 118.0);
+    check (lane() == MoveLane { { 115, 118, true } }, "and made longer by its end");
+    struct Changes final : juce::AudioProcessorListener
+    {
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override { count += d.nonParameterStateChanged ? 1 : 0; }
+        int count = 0;
+    } changes;
+    p.getStateInformation (block);
+    p.setMoveLane (MoveKind::underwater, {});
+    p.addListener (&changes);
+    restore (p, block);
+    check (changes.count == 0 && lane() == MoveLane { { 115, 118, true } }, "opening a project does not mark it as changed");
+    p.removeListener (&changes);
+    pump (p, 300);
+    graph.showFrom (100000);
+    check (graph.firstBar() == ekaterina::lastSongBar - MoveGraph::barsShown, "up to the end of the longest song");
+}
+
+void testMovesFollowTheSong()
+{
+    Processor p;
+    Song song;
+    p.prepareToPlay (48000.0, 256);
+    waitFor (p, "Soft Piano", 20000);
+    p.choosePartner ("Ooh Choir");
+    pump (p, 1200);
+    p.setKnob ("blend", 0.5f);
+    p.setPlayHead (&song);
+    p.setMoveLane (ekaterina::MoveKind::underwater, { { 0, 8, true } });
+    const auto heard = [&] (double beat)
+    {
+        song.beat = beat;
+        pump (p, 200);
+        return loudness (p, 96, 400, 100);
+    };
+    const float intro = heard (0.0);
+    const float later = heard (32.0);
+    check (later > 0.0f && intro < 0.1f * later, "both sounds of a blend go under water in the intro and not after it: " + juce::String (intro / later, 4));
+    check (std::abs (p.songBar() - 8.0) < 1.0e-6, "the window knows the bar of the song");
+    song.beatsInBar = 3;
+    pump (p, 50);
+    check (std::abs (p.songBar() - 32.0 / 3.0) < 1.0e-6, "and counts the bars of the time signature");
+    song.rolling = false;
+    pump (p, 50);
+    check (p.songBar() < 0.0, "nothing is marked while the song is stopped");
+
+    p.choosePartner ({});
+    p.setKnob ("vocalOn", 1.0f);
+    p.setKnob ("underwaterDepth", 1.0f);
+    check (waitForVoice (p, Processor::defaultVoice), "a voice is ready to sing alone");
+    pump (p, 1500);
+    const auto sungAfterStopping = [&]
+    {
+        song.beat = 0.0;
+        song.rolling = true;
+        loudness (p, 84, 60, 20);
+        song.rolling = false;
+        return loudness (p, 84, 60, 20);
+    };
+    const float under = sungAfterStopping();
+    p.setMoveLane (ekaterina::MoveKind::underwater, {});
+    pump (p, 1500);
+    const float plain = sungAfterStopping();
+    check (plain > 0.0f && under > 0.8f * plain, "with Samples alone a key also sounds as it is once the song stops: " + juce::String (under / plain, 3));
+    p.setPlayHead (nullptr);
+}
+
 void testKnobSaysWhatMovesIt()
 {
     Processor p;
@@ -1527,7 +1757,7 @@ void testComputerKeyboard()
     testComputerKeysComeBack (*editor, *keyboards.front());
 }
 
-bool waitForVoice (Processor& p, const juce::String& name, int milliseconds = 15000)
+bool waitForVoice (Processor& p, const juce::String& name, int milliseconds)
 {
     const auto end = juce::Time::getMillisecondCounter() + juce::uint32 (milliseconds);
     while (juce::Time::getMillisecondCounter() < end)
@@ -2809,6 +3039,8 @@ int main (int argc, char* argv[])
         testHeatmap();
         testEqTexts();
         testEqInSongs();
+        testMovesPage();
+        testMovesFollowTheSong();
     }
     if (part == "projects" || part == "all")
     {

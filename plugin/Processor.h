@@ -43,13 +43,15 @@ public:
         std::array<ekaterina::Drawing, 2> waves;
         std::array<float, ekaterina::parameterDescriptions.size()> values {};
         std::array<float, ekaterina::vocalCount> vocal {};
+        std::array<ekaterina::MoveLane, ekaterina::moveKinds> moves;
+        std::array<float, ekaterina::moveDescriptions.size()> moveValues {};
         std::optional<std::pair<float, float>> sung;
         juce::String recipe;
         juce::String partnerRecipe;
         /** The recipes follow the names and arrive with the load, and `sung` follows the voice, so they are not a change of their own. */
         bool operator== (const Snapshot& o) const
         {
-            return preset == o.preset && partner == o.partner && spaceFile == o.spaceFile && voice == o.voice && waves == o.waves && values == o.values && vocal == o.vocal;
+            return preset == o.preset && partner == o.partner && spaceFile == o.spaceFile && voice == o.voice && waves == o.waves && values == o.values && vocal == o.vocal && moves == o.moves && moveValues == o.moveValues;
         }
     };
 
@@ -160,6 +162,11 @@ public:
     void setWave (int lfo, const ekaterina::Drawing& drawing);
     /** Closes an edit made with the mouse, so undo returns to before it. */
     void finishWave();
+    /** What an effect does along the song. It belongs to the song, so choosing another sound keeps it. */
+    ekaterina::MoveLane moveLane (ekaterina::MoveKind kind) const;
+    void setMoveLane (ekaterina::MoveKind kind, const ekaterina::MoveLane& lane);
+    /** Where the song is, in bars from 0, or less than 0 while it is stopped. */
+    double songBar() const noexcept { return shownBar.load (std::memory_order_relaxed); }
     double shownCycles (int lfo) const noexcept { return engine.shownCycles (lfo); }
     uint32_t shownSeed (int lfo) const noexcept { return engine.shownSeed (lfo); }
     int routeFor (size_t target, ekaterina::Source source = ekaterina::Source::none) const;
@@ -304,6 +311,11 @@ private:
 
     std::array<std::atomic<float>*, ekaterina::vocalCount> vocalValues {};
     ekaterina::VocalPlayer vocal;
+    std::array<std::atomic<float>*, ekaterina::moveDescriptions.size()> moveValues {};
+    bool storeMoveLane (ekaterina::MoveKind kind, const ekaterina::MoveLane& lane);
+    ekaterina::Moves moves;
+    std::array<ekaterina::MoveLane, ekaterina::moveKinds> lanes;
+    std::atomic<double> shownBar { -1.0 };
     std::vector<float> vocalLeft, vocalRight;
     std::vector<ekaterina::MidiEvent> soundEvents, partEvents;
     int samplesBefore = 0;

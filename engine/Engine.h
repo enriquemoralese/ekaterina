@@ -13,6 +13,7 @@
 #include "Interpolator.h"
 #include "Limiter.h"
 #include "Modulation.h"
+#include "Moves.h"
 #include "Partials.h"
 #include "Patch.h"
 #include "Reverb.h"
@@ -337,6 +338,14 @@ public:
     /** Where the shown LFO is, in cycles, and what its random shapes start from. */
     double shownCycles (int lfo) const noexcept { return lfoShown[size_t (lfo)].load (std::memory_order_relaxed); }
     uint32_t shownSeed (int lfo) const noexcept { return seedShown[size_t (lfo)].load (std::memory_order_relaxed); }
+    /** What the effects do along the song. Without it they only follow their knobs. */
+    void setMoves (const Moves* m) noexcept { moves = m; }
+    /** With the song stopped, a key sounds as it is, also when another player has the note. */
+    void keyPlayed() noexcept
+    {
+        if (! rollingNow)
+            moveBar = -1.0;
+    }
     void setEffectsBypassed (bool bypassed) noexcept { effectsBypassed = bypassed; }
 
     Parameters parameters;
@@ -501,6 +510,11 @@ private:
     void adoptSpace (int numSamples) noexcept;
     void configureMaster (const Patch& patch) noexcept;
     void followSpace (int numSamples, bool immediately) noexcept;
+    void followMoves (int numSamples, bool immediately) noexcept;
+    void settleMoves (int numSamples) noexcept;
+    float washed (float mix) const noexcept;
+    float waterWanted() const noexcept;
+    void sink (float* left, float* right, int numSamples) noexcept;
     EffectSettings effectSettings() const noexcept;
     double attackScale() const noexcept;
     double releaseScale() const noexcept;
@@ -521,6 +535,13 @@ private:
     EffectsRack effects;
     HalfTime halfTime;
     Equalizer equalizer;
+    const Moves* moves = nullptr;
+    /** How much of each move there is now. Zero leaves the sound as it was, bit by bit. */
+    std::array<float, moveKinds> inMove {};
+    double moveBar = -1.0;
+    float waterMix = 0.0f;
+    float dryDrop = 0.0f;
+    std::array<std::array<StateVariableFilter, 2>, 2> water;
     Patch::ReverbSettings liveSpace;
     Degrade degrade;
     Amp amp;

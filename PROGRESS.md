@@ -1,5 +1,10 @@
 # Progress
 
+## Moves (31/12/2026, on `main`)
+- Underwater and Full Reverb along the bars of the song, in their own tab. Enrique approved the sketch and the finished page on 31/12/2026.
+- Cost, 8 notes at 96 kHz, synthesized layers: 3.75 to 3.85 % of a core with both moving.
+- Not checked: how it sounds, and inside FL Studio that a section plays once in SONG mode. Tested only with a simulated song.
+
 ## Phrases, spaces, synths, duets (branch `phrases-spaces-synths-duets`, on `main` since 28/12/2026)
 Enrique is away and asked for the four parts in a row, without stops. He reviews at the end; nothing goes to `main` before that.
 - [x] 1. Spoken bank: 150 whole phrases (conversations, interviews, radio, old films) for deep house, in the Samples page. The 14 voices of today stay. Only public domain or free licences, each phrase with its source.

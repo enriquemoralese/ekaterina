@@ -97,6 +97,9 @@ Steps Steps::of (const juce::RangedAudioParameter& p)
     for (const auto& d : ekaterina::vocalDescriptions)
         if (p.paramID == d.id)
             whole = d.stepped;
+    for (const auto& d : ekaterina::moveDescriptions)
+        if (p.paramID == d.id)
+            whole = d.stepped;
     const auto wanted = choose (p.paramID, unit, range.start, range.end, whole);
     return { inside (wanted.values, range.start, range.end, true), inside (wanted.marks, range.start, range.end, false) };
 }

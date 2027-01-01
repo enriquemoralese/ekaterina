@@ -1594,6 +1594,217 @@ void testHalfTime()
     check (watchedAllocations.load() == 0, "half-time allocates nothing while it plays");
 }
 
+void testMoves()
+{
+    constexpr int bar = 96000;
+    const auto rms = [] (const std::vector<float>& x, int from, int to)
+    {
+        double sum = 0.0;
+        for (int i = from; i < to; ++i)
+            sum += double (x[size_t (i)]) * double (x[size_t (i)]);
+        return std::sqrt (sum / double (to - from));
+    };
+    const auto rigFor = [] (const Moves* moves, float space)
+    {
+        auto patch = purePatch();
+        patch.reverb.mix = space;
+        auto rig = std::make_unique<Rig> (patch);
+        rig->engine.parameters.space = space;
+        rig->engine.setMoves (moves);
+        return rig;
+    };
+    const std::vector<MidiEvent> high { { 0, 0x90, 93, 100 } };
+    watchedAllocations = 0;
+    {
+        Moves none;
+        Moves later;
+        later.set (MoveKind::underwater, { { 4, 8, true } });
+        later.set (MoveKind::fullReverb, { { 4, 8, true } });
+        Moves off;
+        off.set (MoveKind::underwater, { { 0, 8, true } });
+        off.setKnob (size_t (Move::underwaterOn), 0.0f);
+        const auto plain = playSong (rigFor (nullptr, 0.2f)->engine, bar, high, 120.0);
+        check (rms (plain.left, 0, bar) > 0.01 && playSong (rigFor (&none, 0.2f)->engine, bar, high, 120.0).left == plain.left, "a song without sections sounds the same, bit by bit");
+        check (playSong (rigFor (&later, 0.2f)->engine, bar, high, 120.0).left == plain.left, "before its bars a section changes nothing, bit by bit");
+        check (playSong (rigFor (&off, 0.2f)->engine, bar, high, 120.0).left == plain.left, "turned off, its sections change nothing, bit by bit");
+    }
+    {
+        Moves moves;
+        moves.set (MoveKind::underwater, { { 0, 2, true } });
+        auto rig = rigFor (&moves, 0.0f);
+        auto dry = rigFor (nullptr, 0.0f);
+        const auto t = playSong (rig->engine, 3 * bar, high, 120.0);
+        const auto u = playSong (dry->engine, 3 * bar, high, 120.0);
+        const auto share = [&] (double from, double to) { return rms (t.left, int (from * bar), int (to * bar)) / rms (u.left, int (from * bar), int (to * bar)); };
+        check (share (0.05, 0.2) < 0.05 && share (0.5, 0.7) > 2.0 * share (0.05, 0.2) && share (0.5, 0.7) < 0.7 && share (1.7, 1.9) > 0.95, "underwater begins without highs and clears along its bars: " + std::to_string (share (0.05, 0.2)) + ", " + std::to_string (share (0.5, 0.7)) + ", " + std::to_string (share (1.7, 1.9)));
+        check (std::equal (t.left.begin() + 2 * bar + 24000, t.left.end(), u.left.begin() + 2 * bar + 24000), "after its bars the sound is the one from before, bit by bit");
+        moves.set (MoveKind::underwater, { { 0, 2, false } });
+        auto other = rigFor (&moves, 0.0f);
+        const auto v = playSong (other->engine, 2 * bar, high, 120.0);
+        check (rms (v.left, int (0.05 * bar), int (0.2 * bar)) > 0.9 * rms (u.left, int (0.05 * bar), int (0.2 * bar)) && rms (v.left, int (1.8 * bar), int (1.95 * bar)) < 0.05 * rms (u.left, int (1.8 * bar), int (1.95 * bar)), "the other way it comes in little by little");
+        const auto steepest = [] (const std::vector<float>& x, size_t from)
+        {
+            float most = 0.0f;
+            for (size_t i = from; i < x.size(); ++i)
+                most = std::max (most, std::abs (x[i] - x[i - 1]));
+            return most;
+        };
+        auto jumping = rigFor (&moves, 0.0f);
+        auto whole = playSong (jumping->engine, bar, high, 120.0, 4.0 * 1.9 - 4.0);
+        for (const double beat : { 7.8, 0.0, 7.9, 40.0 })
+        {
+            const auto part = playSong (jumping->engine, 24000, {}, 120.0, beat);
+            whole.left.insert (whole.left.end(), part.left.begin(), part.left.end());
+        }
+        check (steepest (whole.left, 1) < 1.5f * steepest (u.left, 1), "a loop or a jump in the song never clicks");
+    }
+    {
+        const std::vector<MidiEvent> shortNote { { 0, 0x90, 69, 100 }, { 9600, 0x80, 69, 0 } };
+        Moves moves;
+        moves.set (MoveKind::fullReverb, { { 0, 8, true } });
+        auto rig = rigFor (&moves, 0.1f);
+        auto dry = rigFor (nullptr, 0.1f);
+        rig->engine.parameters.release = dry->engine.parameters.release = 0.05f;
+        const auto t = playSong (rig->engine, bar, shortNote, 120.0);
+        const auto u = playSong (dry->engine, bar, shortNote, 120.0);
+        check (rms (t.left, 48000, bar) > 3.0 * rms (u.left, 48000, bar), "full reverb leaves a much longer tail: " + std::to_string (rms (t.left, 48000, bar) / rms (u.left, 48000, bar)));
+        check (rms (t.left, 0, bar) < 2.0 * rms (u.left, 0, bar), "and it does not jump in level");
+        const auto after = playSong (rig->engine, 20 * bar, {}, 120.0, 40.0);
+        check (rig->engine.isIdle() && rms (after.left, 19 * bar, 20 * bar) == 0.0, "it lets the engine sleep when its bars are over");
+    }
+    {
+        Moves moves;
+        moves.set (MoveKind::underwater, { { 0, 8, true } });
+        moves.set (MoveKind::fullReverb, { { 0, 8, true } });
+        auto stopped = rigFor (&moves, 0.1f);
+        auto plain = rigFor (nullptr, 0.1f);
+        stopped->engine.setTransport (120.0, 0.0, false);
+        plain->engine.setTransport (120.0, 0.0, false);
+        check (play (stopped->engine, bar, high).left == play (plain->engine, bar, high).left, "with the song stopped the keys sound as they are");
+        moves.beatsPerBar = 3.0;
+        moves.set (MoveKind::underwater, { { 2, 3, true } });
+        check (moves.amount (MoveKind::underwater, 1.99) <= 0.0f && moves.amount (MoveKind::underwater, 2.0) > 0.79f && moves.amount (MoveKind::underwater, 3.0) <= 0.0f, "a section covers its own bars and no more");
+        check (moves.amount (MoveKind::underwater, std::nan ("")) <= 0.0f && moves.amount (MoveKind::underwater, -1.0) <= 0.0f && moves.amount (MoveKind::underwater, 1.0e18) <= 0.0f, "an impossible place in the song asks for nothing");
+    }
+    for (const auto kind : { MoveKind::underwater, MoveKind::fullReverb })
+    {
+        const std::string name = kind == MoveKind::underwater ? "underwater" : "full reverb";
+        Moves moves;
+        moves.set (kind, { { 0, 8, true } });
+        {
+            auto rig = rigFor (&moves, 0.1f);
+            auto dry = rigFor (nullptr, 0.1f);
+            for (auto* e : { &rig->engine, &dry->engine })
+            {
+                e->setTransport (120.0, 0.0, false);
+                play (*e, 9600, {});
+            }
+            const double first = rms (playSong (rig->engine, 480, high, 120.0).left, 0, 480) / rms (playSong (dry->engine, 480, high, 120.0).left, 0, 480);
+            check (first < (kind == MoveKind::underwater ? 0.05 : 0.6), name + " is there from the first note of the song: " + std::to_string (first));
+        }
+        for (const int note : { 45, 57 })
+        {
+            auto rig = rigFor (&moves, 0.1f);
+            auto whole = playSong (rig->engine, 48000, { { 0, 0x90, uint8_t (note), 100 } }, 120.0, 40.0).left;
+            for (const double beat : { 0.0, 50.0, 2.0, 30.0, 60.0 })
+            {
+                const auto part = playSong (rig->engine, 24000, {}, 120.0, beat).left;
+                whole.insert (whole.end(), part.begin(), part.end());
+            }
+            std::array<StateVariableFilter, 2> above;
+            for (auto& f : above)
+                f.setup (5000.0, 48000.0);
+            float tick = 0.0f;
+            float loud = 0.0f;
+            for (size_t i = 0; i < whole.size(); ++i)
+            {
+                const float x = above[1].highpass (above[0].highpass (whole[i]));
+                if (i > 24000)
+                {
+                    tick = std::max (tick, std::abs (x));
+                    loud = std::max (loud, std::abs (whole[i]));
+                }
+            }
+            const double level = 20.0 * std::log10 (double (tick / loud));
+            check (level < -50.0, name + " does not tick when the song jumps under a low note: " + std::to_string (level) + " dB");
+        }
+        {
+            auto rig = rigFor (&moves, 0.0f);
+            auto dry = rigFor (nullptr, 0.0f);
+            playSong (rig->engine, 48000, high, 120.0);
+            playSong (dry->engine, 48000, high, 120.0);
+            const auto next = [&] (const std::vector<MidiEvent>& events)
+            {
+                rig->engine.setTransport (120.0, 2.0, false);
+                dry->engine.setTransport (120.0, 2.0, false);
+                const auto t = play (rig->engine, 24000, events);
+                const auto u = play (dry->engine, 24000, events);
+                return rms (t.left, 12000, 24000) / rms (u.left, 12000, 24000);
+            };
+            const double held = next ({});
+            moves.setKnob (2 * size_t (kind), 0.0f);
+            const double off = next ({});
+            moves.setKnob (2 * size_t (kind), 1.0f);
+            const double on = next ({});
+            moves.set (kind, {});
+            const double gone = next ({});
+            moves.set (kind, { { 0, 8, true } });
+            check (held < 0.9 && on < 0.9 && std::abs (off - 1.0) < 0.01 && std::abs (gone - 1.0) < 0.01, name + " stays on a note that was ringing when the song stopped, until it is turned off or its section goes");
+            const double fresh = next ({ { 0, 0x90, 95, 100 } });
+            check (std::abs (fresh - 1.0) < 0.01, name + " lets go when a key is played with the song stopped");
+        }
+        for (const bool enters : { true, false })
+        {
+            Moves later;
+            later.set (kind, { enters ? MoveSection { 1, 8, true } : MoveSection { 0, 1, false } });
+            for (const int block : { 480, 2048 })
+            {
+                auto rig = rigFor (&later, 0.1f);
+                auto dry = rigFor (nullptr, 0.1f);
+                const std::vector<MidiEvent> onTheBar { { bar, 0x90, 93, 100 } };
+                const auto t = playSong (rig->engine, 2 * bar, onTheBar, 120.0, 0.0, block).left;
+                const auto u = playSong (dry->engine, 2 * bar, onTheBar, 120.0, 0.0, block).left;
+                if (enters)
+                    check (rms (t, bar, bar + 480) < (kind == MoveKind::underwater ? 0.05 : 0.6) * rms (u, bar, bar + 480), name + " is whole on the first note after a silence, in blocks of " + std::to_string (block));
+                else
+                    check (t == u && rms (u, bar, bar + 480) > 0.0, name + " leaves nothing on a note after its bars, bit by bit, in blocks of " + std::to_string (block));
+            }
+        }
+        {
+            auto rig = rigFor (&moves, 0.0f);
+            auto dry = rigFor (nullptr, 0.0f);
+            std::vector<float> voice (256);
+            for (size_t i = 0; i < voice.size(); ++i)
+                voice[i] = 0.1f * float (std::sin (2.0 * M_PI * 3000.0 * double (i) / 48000.0));
+            const auto sung = [&] (Engine& e, int blocks, bool rolling)
+            {
+                Take t;
+                for (int i = 0; i < blocks; ++i)
+                {
+                    e.setTransport (120.0, 1.0, rolling);
+                    e.setInsert (voice.data(), voice.data());
+                    t = play (e, 256, {});
+                }
+                return rms (t.left, 0, 256);
+            };
+            sung (rig->engine, 100, true);
+            const double plain = sung (dry->engine, 300, false);
+            const double ringing = sung (rig->engine, 100, false);
+            rig->engine.keyPlayed();
+            const double played = sung (rig->engine, 200, false);
+            check (ringing < 0.9 * plain && std::abs (played / plain - 1.0) < 0.01, name + " lets go of a voice too when a key is played with the song stopped");
+        }
+        moves.setKnob (2 * size_t (kind) + 1, std::nanf (""));
+        check (std::isfinite (moves.amount (kind, 1.0)), name + " never takes a depth that is not a number");
+    }
+    {
+        const auto lane = tidy ({ { 10, 20, true }, { -4, 6, false }, { 15, 30, false }, { 8, 8, true }, { 1020, 4000, true }, { 9, 3, true } });
+        check (lane == MoveLane { { 0, 6, false }, { 10, 20, true }, { 20, 30, false }, { 1020, 1024, true } }, "damaged sections are put in order without touching each other");
+        check (tidy (MoveLane (100, MoveSection { 0, 1, true })).size() == 1, "a section on top of another does not stay");
+    }
+    check (watchedAllocations.load() == 0, "the moves allocate nothing while they play");
+}
+
 void testEveryRouteIsSafe()
 {
     watchedAllocations = 0;
@@ -2982,7 +3193,7 @@ int main (int argc, char* argv[])
         testVocalWholeAndAudition, testChopFollowsHostLoops, testChopStepsOnce, testWholeTurnedOffLater, testWholeTurnedOnWhileLooping,
         testImpossiblePositions, testVocalPatternIsRebuilt, testVocalCancels, testInsertLevel, testSynthPitchAndAliasing, testLadderSlope,
         testSynthEnvelopesAndClicks, testLegatoGlide, testSynthEdges, testFirstNoteHasItsLevel, testSynthLeavesOthersAlone, testSampleLayerOwnEnvelope, testBlendAddsTwoSounds, testGlideAndMono,
-        testMpeBendsOneNote, testWheelAddsVibrato, testHalfTime, testEqCurves, testEqMute, testEqualizer, testEveryRouteIsSafe, testDrawnWave,
+        testMpeBendsOneNote, testWheelAddsVibrato, testHalfTime, testMoves, testEqCurves, testEqMute, testEqualizer, testEveryRouteIsSafe, testDrawnWave,
         testInstantAttack, testModulationIsAudibleAndSmooth, testHumanVariesRepeatedNotes, testLayersAndStudio, testSpaceMatchesDirectConvolution,
         testSpaceSwitchesWithoutClicks, testFmIsInharmonicTunedAndEnds, testFmStaysBelowNyquist, testEveryEffectIsHeardAndSafe, testEffectsGoIdle,
         testEchoFollowsTempo, testKnobsMoveSynthLayers, testChoirHasFormants, testLoudChordsStayBelowFullScale, testCurve, testInterpolatorEdges,
